@@ -46,7 +46,10 @@ namespace Attendance_Payroll
             {
                 Icon = new BitmapImage(new Uri("pack://application:,,,/TTP.png"));
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Logger.Warn("Could not load window icon", ex);
+            }
         }
 
         private void LoadActivityTypes()

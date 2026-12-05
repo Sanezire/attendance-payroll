@@ -80,7 +80,10 @@ namespace Attendance_Payroll
             {
                 window.Background = GetBrush("AppBgBrush");
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Logger.Warn("Could not apply theme background to window " + window.GetType().Name, ex);
+            }
         }
 
         private static ResourceDictionary LoadDictionary(string theme)

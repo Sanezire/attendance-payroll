@@ -28,7 +28,7 @@ namespace Attendance_Payroll
 
         public void CancelScan()
         {
-            try { _scanCts?.Cancel(); } catch { }
+            try { _scanCts?.Cancel(); } catch { /* cleanup: the token source may already be disposed or cancelled; cancelling twice is harmless */ }
             _service?.StopCapturing();
         }
 
@@ -89,7 +89,7 @@ namespace Attendance_Payroll
                         await _service.StartIdentificationAsync(enrolled, _scanCts.Token)
                             .ConfigureAwait(false);
                     }
-                    catch (OperationCanceledException) { }
+                    catch (OperationCanceledException) { /* expected: the scan was stopped or cancelled by the user */ }
                     catch (Exception ex)
                     {
                         if (!tcs.Task.IsCompleted)
@@ -191,7 +191,7 @@ namespace Attendance_Payroll
 
         private void CleanupHardware()
         {
-            try { _scanCts?.Cancel(); } catch { }
+            try { _scanCts?.Cancel(); } catch { /* cleanup: the token source may already be disposed or cancelled; cancelling twice is harmless */ }
 
             if (_service != null)
             {

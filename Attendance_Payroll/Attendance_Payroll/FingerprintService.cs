@@ -335,9 +335,10 @@ namespace Attendance_Payroll
                                     break;
                                 }
                             }
-                            catch
+                            catch (Exception ex)
                             {
                                 // Skip any corrupted stored template and continue.
+                                Logger.Warn("Skipping unreadable stored fingerprint template for employee " + empId, ex);
                             }
                         }
 
@@ -389,7 +390,7 @@ namespace Attendance_Payroll
                     }
                 }
             }
-            catch (OperationCanceledException) { }
+            catch (OperationCanceledException) { /* expected: the scan was stopped or cancelled by the user */ }
             finally
             {
                 Interlocked.Exchange(ref _loopRunning, 0);

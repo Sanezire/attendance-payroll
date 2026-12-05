@@ -145,7 +145,7 @@ namespace Attendance_Payroll
 
         public void CancelScan()
         {
-            try { _scanCts?.Cancel(); } catch { }
+            try { _scanCts?.Cancel(); } catch { /* cleanup: the token source may already be disposed or cancelled; cancelling twice is harmless */ }
             _service.CancelScan();
             ScanStatus = "Scan cancelled. You can try again or use password sign-in.";
             IsScanning = false;

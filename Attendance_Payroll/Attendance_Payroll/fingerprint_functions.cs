@@ -179,9 +179,10 @@ namespace Attendance_Payroll
         {
             if (CurrentReader == null) return;
 
-            try { CurrentReader.CancelCapture(); } catch { }
-            try { CurrentReader.On_Captured -= callback; } catch { }
-            try { CurrentReader.Dispose(); } catch { }
+            // Teardown: each step is independent and must run even if an earlier one fails.
+            try { CurrentReader.CancelCapture(); } catch { /* cleanup: no capture running or reader already unplugged */ }
+            try { CurrentReader.On_Captured -= callback; } catch { /* cleanup: handler already detached or reader gone */ }
+            try { CurrentReader.Dispose(); } catch { /* cleanup: reader already disposed or unplugged */ }
 
             CurrentReader = null;
         }

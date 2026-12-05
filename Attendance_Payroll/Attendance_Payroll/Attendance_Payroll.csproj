@@ -118,6 +118,7 @@
     </Page>
     <Compile Include="FingerprintService.cs" />
     <Compile Include="fingerprint_functions.cs" />
+    <Compile Include="Logger.cs" />
     <Compile Include="PasswordHasher.cs" />
     <Compile Include="PayrollCalculator.cs" />
     <Compile Include="PayrollExportService.cs" />

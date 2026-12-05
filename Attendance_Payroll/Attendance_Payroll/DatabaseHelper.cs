@@ -239,7 +239,10 @@ namespace Attendance_Payroll
                     cmd.ExecuteNonQuery();
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Logger.Warn("Could not upgrade a legacy password to a BCrypt hash (login still succeeded)", ex);
+            }
         }
 
         /// <summary>
@@ -349,7 +352,10 @@ namespace Attendance_Payroll
                     }
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Logger.ErrorAndShow("Could not load the enrolled fingerprints for sign-in. Please sign in with your password.", "Failed to load staff biometric templates for login", ex);
+            }
 
             return list;
         }
@@ -470,7 +476,10 @@ namespace Attendance_Payroll
                     }
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Logger.ErrorAndShow("Could not load the employee list for account registration.", "Failed to load employees for registration", ex);
+            }
             return list;
         }
 
@@ -522,7 +531,10 @@ namespace Attendance_Payroll
                     }
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Logger.Warn("Could not write an activity log entry to the database", ex);
+            }
         }
 
         public static List<ActivityLogEntry> GetActivityLogs(
@@ -594,7 +606,10 @@ namespace Attendance_Payroll
                     }
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Logger.ErrorAndShow("Could not load the activity log.", "Failed to load activity logs", ex);
+            }
 
             return list;
         }
@@ -1135,7 +1150,10 @@ namespace Attendance_Payroll
                     }
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Logger.ErrorAndShow("Could not load the employee list for attendance.", "Failed to load employees for attendance", ex);
+            }
             return list;
         }
 
@@ -1223,7 +1241,10 @@ namespace Attendance_Payroll
                     }
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Logger.ErrorAndShow("Could not load the enrolled fingerprints. The scanner will not recognise anyone until this is fixed.", "Failed to load biometric templates for scanning", ex);
+            }
             return list;
         }
 
@@ -1269,7 +1290,10 @@ namespace Attendance_Payroll
                     }
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Logger.Warn("Could not update the fingerprint device online status", ex);
+            }
         }
 
         // ═════════════════════════════════════════
@@ -1339,7 +1363,10 @@ namespace Attendance_Payroll
                     }
                 }
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Logger.ErrorAndShow("Could not load the payroll periods.", "Failed to load payroll periods", ex);
+            }
             return list;
         }
 

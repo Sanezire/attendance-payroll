@@ -119,7 +119,10 @@ namespace Attendance_Payroll
                 var uri = new Uri("pack://application:,,,/TTP.png");
                 this.Icon = new System.Windows.Media.Imaging.BitmapImage(uri);
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Logger.Warn("Could not load main window icon", ex);
+            }
         }
 
         private void NormalizeSidebarIcons()
@@ -219,11 +222,12 @@ namespace Attendance_Payroll
             }
             catch (Exception ex)
             {
-                try { StatEmployees.Text = "-"; } catch { }
-                try { StatPresent.Text = "-"; } catch { }
-                try { StatLeave.Text = "-"; } catch { }
-                try { StatUsers.Text = "-"; } catch { }
-                try { SubGreeting.Text += $"  (DB: {ex.Message})"; } catch { }
+                Logger.Error("Dashboard refresh failed", ex);
+                try { StatEmployees.Text = "-"; } catch { /* best-effort label fallback; the original error is logged above */ }
+                try { StatPresent.Text = "-"; } catch { /* best-effort label fallback; the original error is logged above */ }
+                try { StatLeave.Text = "-"; } catch { /* best-effort label fallback; the original error is logged above */ }
+                try { StatUsers.Text = "-"; } catch { /* best-effort label fallback; the original error is logged above */ }
+                try { SubGreeting.Text += $"  (DB: {ex.Message})"; } catch { /* best-effort label fallback; the original error is logged above */ }
             }
         }
 
@@ -1860,7 +1864,10 @@ namespace Attendance_Payroll
                 cmbManualEmployee.ItemsSource = items;
                 if (items.Count > 0) cmbManualEmployee.SelectedIndex = 0;
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Logger.ErrorAndShow("Could not load the employee list for manual attendance entry.", "Failed to load employees into manual attendance combo", ex);
+            }
         }
 
         private void ClearManualAttForm()
@@ -2304,12 +2311,12 @@ namespace Attendance_Payroll
 
         // Status relay for the registration panel (keeps UI responsive)
         private void OnRegScannerStatus(object sender, string status)
-            => Dispatcher.Invoke(() => { try { FpScanStatus.Text = status; } catch { } });
+            => Dispatcher.Invoke(() => { try { FpScanStatus.Text = status; } catch (Exception ex) { Logger.Warn("Could not update fingerprint scan status label", ex); } });
 
         private void OnRegScannerError(object sender, string error)
             => Dispatcher.Invoke(() =>
             {
-                try { FpScanStatus.Text = "âš   " + error; } catch { }
+                try { FpScanStatus.Text = "âš   " + error; } catch (Exception ex) { Logger.Warn("Could not show fingerprint scanner error on screen: " + error, ex); }
             });
 
         private void BtnDeleteFingerprint_Click(object sender, RoutedEventArgs e)
@@ -2484,7 +2491,7 @@ namespace Attendance_Payroll
                 {
                     await _fingerprintService.StartIdentificationAsync(templates, _scanCts.Token);
                 }
-                catch (OperationCanceledException) { }
+                catch (OperationCanceledException) { /* expected: the attendance session was stopped by the user */ }
                 catch (Exception ex)
                 {
                     Dispatcher.Invoke(() => OnScannerError(null, ex.Message));
@@ -3140,7 +3147,7 @@ namespace Attendance_Payroll
                 IsTextSearchEnabled = true
             };
 
-            try { combo.Style = (Style)Application.Current.FindResource("FormComboStyle"); } catch { }
+            try { combo.Style = (Style)Application.Current.FindResource("FormComboStyle"); } catch (Exception ex) { Logger.Warn("Could not apply FormComboStyle to combo box", ex); }
             return combo;
         }
 
