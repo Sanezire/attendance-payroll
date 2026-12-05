@@ -1,0 +1,1916 @@
+using MySql.Data.MySqlClient;
+using System;
+using System.Collections.Generic;
+using System.Configuration;
+using System.Data;
+using System.Linq;
+
+namespace Attendance_Payroll
+{
+    // ─────────────────────────────────────────────────────────────────
+    //  Employee data model — mirrors employee_infos table
+    // ─────────────────────────────────────────────────────────────────
+    public class EmployeeInfo
+    {
+        public string EmployeeId { get; set; }
+        public string FirstName { get; set; }
+        public string LastName { get; set; }
+        public string Position { get; set; }
+        public string Gender { get; set; }
+        public DateTime? DateOfBirth { get; set; }
+        public DateTime? DateHired { get; set; }
+        public string Email { get; set; }
+        public string PhoneNumber { get; set; }
+        public decimal MonthlyRate { get; set; }
+        public string SssNum { get; set; }
+        public string TinNum { get; set; }
+        public string PhilhealthNum { get; set; }
+        public string HdmfNum { get; set; }
+        public bool IsActive { get; set; } = true;
+
+        public string FullName => $"{FirstName} {LastName}";
+        public string StatusStr => IsActive ? "Active" : "Inactive";
+        public string DateHiredStr => DateHired?.ToString("yyyy-MM-dd") ?? "";
+        public string DateOfBirthStr => DateOfBirth?.ToString("yyyy-MM-dd") ?? "";
+        public string MonthlyRateStr => MonthlyRate.ToString("N2");
+
+        public override string ToString()
+            => string.IsNullOrWhiteSpace(FullName) ? EmployeeId : FullName;
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    //  Lightweight model used by the Register window employee picker
+    // ─────────────────────────────────────────────────────────────────
+    public class EmployeeRegistrationItem
+    {
+        public string EmployeeId { get; set; }
+        public string FullName { get; set; }
+        public string Position { get; set; }
+        public bool HasAccount { get; set; }
+
+        public string DisplayLabel => $"{EmployeeId}  —  {FullName}  ({Position})";
+        public string BadgeText => HasAccount ? "Registered" : "Available";
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    //  Activity log entry — activity_logs + joined username
+    // ─────────────────────────────────────────────────────────────────
+    public class StaffBiometricTemplate
+    {
+        public string EmployeeId { get; set; }
+        public byte[] Template { get; set; }
+    }
+
+    public class ActivityLogEntry
+    {
+        public int ActivityId { get; set; }
+        public int? UserId { get; set; }
+        public string ActivityType { get; set; }
+        public string Description { get; set; }
+        public string Username { get; set; }
+        public string IpAddress { get; set; }
+        public DateTime ActivityTime { get; set; }
+
+        public string TimeStr => ActivityTime.ToString("MMM d, yyyy  hh:mm tt");
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    //  AttendanceLog — mirrors attendance_logs + joined employee name
+    // ─────────────────────────────────────────────────────────────────
+    public class AttendanceLog
+    {
+        public long LogId { get; set; }
+        public string EmployeeId { get; set; }
+        public string EmployeeName { get; set; }   // joined from employee_infos
+        public int DeviceId { get; set; }
+        public string LogType { get; set; }   // IN|OUT|BREAK_START|BREAK_END|LATE
+        public DateTime LogTime { get; set; }
+        public string VerificationMethod { get; set; }   // Biometric|Manual|Card
+        public decimal? ConfidenceScore { get; set; }
+        public string Notes { get; set; }
+        public bool IsVerified { get; set; }
+        public string SyncStatus { get; set; }
+
+        // ── Display helpers ──
+        public string LogDateStr => LogTime.ToString("yyyy-MM-dd");
+        public string LogTimeStr => LogTime.ToString("HH:mm:ss");
+        public string LogDateTimeStr => LogTime.ToString("yyyy-MM-dd HH:mm");
+        public string DisplayName => !string.IsNullOrEmpty(EmployeeName) ? EmployeeName : EmployeeId;
+
+        public string LogTypeDisplay
+        {
+            get
+            {
+                switch (LogType)
+                {
+                    case "IN": return "Clock In";
+                    case "OUT": return "Clock Out";
+                    case "BREAK_START": return "Break Start";
+                    case "BREAK_END": return "Break End";
+                    case "LATE": return "Late Arrival";
+                    default: return LogType ?? "";
+                }
+            }
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    //  Lightweight employee item for attendance combos
+    // ─────────────────────────────────────────────────────────────────
+    public class AttendanceEmployeeItem
+    {
+        public string EmployeeId { get; set; }
+        public string FullName { get; set; }
+        public string Position { get; set; }
+        public bool HasTemplate { get; set; }
+
+        public string DisplayLabel =>
+            $"{EmployeeId}  —  {FullName}";
+
+        public string FingerprintBadge =>
+            HasTemplate ? "✅ Enrolled" : "⬜ Not Enrolled";
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    //  Database helper — all DB operations
+    // ─────────────────────────────────────────────────────────────────
+    public static class DatabaseHelper
+    {
+        private static readonly string _connectionString =
+            ConfigurationManager.ConnectionStrings["TTPDatabase"]?.ConnectionString
+            ?? "Server=localhost;Port=3306;Database=final_attendancepayrollsystem;Uid=root;Pwd=;CharSet=utf8mb4;";
+
+        // ── Session state ──
+        public static int CurrentUserId { get; set; }
+        public static string CurrentUsername { get; set; }
+        public static string CurrentUserRole { get; set; }
+        public static string CurrentEmployeeId { get; set; }
+        public static string CurrentFullName { get; set; }
+
+        public static MySqlConnection GetConnection()
+            => new MySqlConnection(_connectionString);
+
+        // ═════════════════════════════════════════
+        //  Authentication
+        // ═════════════════════════════════════════
+        private static readonly string[] DashboardRoles = { "Admin", "HR", "Manager", "Payroll" };
+
+        public static string AuthenticateUser(string username, string password)
+        {
+            try
+            {
+                using (var conn = GetConnection())
+                {
+                    conn.Open();
+                    const string sql = @"
+                        SELECT su.user_id, su.username, su.employee_id, su.user_role,
+                               ei.first_name, ei.last_name
+                        FROM   system_users su
+                        JOIN   employee_infos ei ON su.employee_id = ei.employee_id
+                        WHERE  su.username  = @uname
+                          AND  su.password  = @pwd
+                          AND  su.is_active = 1
+                        LIMIT  1";
+
+                    using (var cmd = new MySqlCommand(sql, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@uname", username.Trim());
+                        cmd.Parameters.AddWithValue("@pwd", password);
+
+                        using (var reader = cmd.ExecuteReader())
+                        {
+                            if (!reader.Read()) return null;
+                            return PopulateSessionFromUserReader(reader);
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                throw new Exception("Login failed: " + ex.Message, ex);
+            }
+        }
+
+        /// <summary>
+        /// Establishes the application session after a fingerprint match (staff roles only).
+        /// </summary>
+        public static string EstablishSessionForEmployee(string employeeId)
+        {
+            if (string.IsNullOrWhiteSpace(employeeId))
+                return null;
+
+            try
+            {
+                using (var conn = GetConnection())
+                {
+                    conn.Open();
+                    const string sql = @"
+                        SELECT su.user_id, su.username, su.employee_id, su.user_role,
+                               ei.first_name, ei.last_name
+                        FROM   system_users su
+                        JOIN   employee_infos ei ON su.employee_id = ei.employee_id
+                        WHERE  su.employee_id = @eid
+                          AND  su.is_active = 1
+                        LIMIT  1";
+
+                    using (var cmd = new MySqlCommand(sql, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@eid", employeeId.Trim());
+                        using (var reader = cmd.ExecuteReader())
+                        {
+                            if (!reader.Read()) return null;
+                            string role = PopulateSessionFromUserReader(reader);
+                            if (role == null) return null;
+                            if (!IsDashboardRole(CurrentUserRole)) return null;
+                            return role;
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                throw new Exception("Biometric login failed: " + ex.Message, ex);
+            }
+        }
+
+        public static bool IsDashboardRole(string role)
+        {
+            if (string.IsNullOrWhiteSpace(role)) return false;
+            return DashboardRoles.Any(r => string.Equals(r, role, StringComparison.OrdinalIgnoreCase));
+        }
+
+        public static bool IsCurrentUserAdmin()
+        {
+            return string.Equals(CurrentUserRole, "Admin", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static string PopulateSessionFromUserReader(MySqlDataReader reader)
+        {
+            CurrentUserId = reader.GetInt32("user_id");
+            CurrentEmployeeId = reader.IsDBNull(reader.GetOrdinal("employee_id"))
+                ? "" : reader.GetString("employee_id");
+            CurrentUserRole = reader.IsDBNull(reader.GetOrdinal("user_role"))
+                ? "" : reader.GetString("user_role");
+            CurrentUsername = reader.IsDBNull(reader.GetOrdinal("username"))
+                ? "" : reader.GetString("username");
+
+            int fnOrd = reader.GetOrdinal("first_name");
+            int lnOrd = reader.GetOrdinal("last_name");
+            string fn = reader.IsDBNull(fnOrd) ? "" : reader.GetString(fnOrd);
+            string ln = reader.IsDBNull(lnOrd) ? "" : reader.GetString(lnOrd);
+            CurrentFullName = (fn + " " + ln).Trim();
+
+            if (string.IsNullOrEmpty(CurrentUserRole)) return null;
+            return CurrentUserRole;
+        }
+
+        /// <summary>
+        /// Active fingerprint templates for staff accounts that may use the dashboard.
+        /// </summary>
+        public static List<StaffBiometricTemplate> GetStaffBiometricTemplatesForLogin()
+        {
+            var list = new List<StaffBiometricTemplate>();
+            try
+            {
+                using (var conn = GetConnection())
+                {
+                    conn.Open();
+                    const string sql = @"
+                        SELECT bt.employee_id, bt.template_data
+                        FROM   biometric_templates bt
+                        INNER JOIN system_users su ON su.employee_id = bt.employee_id
+                        WHERE  bt.is_active = 1
+                          AND  su.is_active = 1
+                          AND  su.user_role IN ('Admin', 'HR', 'Manager', 'Payroll')";
+
+                    using (var cmd = new MySqlCommand(sql, conn))
+                    using (var r = cmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                        {
+                            string eid = r.GetString("employee_id");
+                            long len = r.GetBytes(r.GetOrdinal("template_data"), 0, null, 0, 0);
+                            if (len <= 0) continue;
+                            var data = new byte[len];
+                            r.GetBytes(r.GetOrdinal("template_data"), 0, data, 0, (int)len);
+                            list.Add(new StaffBiometricTemplate { EmployeeId = eid, Template = data });
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            return list;
+        }
+
+        public static void UpdateLastLogin(int userId)
+        {
+            try
+            {
+                using (var conn = GetConnection())
+                {
+                    conn.Open();
+                    const string sql = "UPDATE system_users SET last_login = NOW() WHERE user_id = @uid";
+                    using (var cmd = new MySqlCommand(sql, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@uid", userId);
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+            }
+            catch { /* non-critical */ }
+        }
+
+        // ═════════════════════════════════════════
+        //  User / registration helpers
+        // ═════════════════════════════════════════
+        public static bool UsernameExists(string username)
+        {
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+                const string sql = "SELECT COUNT(*) FROM system_users WHERE username = @uname";
+                using (var cmd = new MySqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@uname", username.Trim());
+                    return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+                }
+            }
+        }
+
+        public static bool EmployeeHasAccount(string employeeId)
+        {
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+                const string sql = "SELECT COUNT(*) FROM system_users WHERE employee_id = @eid";
+                using (var cmd = new MySqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@eid", employeeId.Trim());
+                    return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+                }
+            }
+        }
+
+        public static bool EmployeeExists(string employeeId)
+        {
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+                const string sql = "SELECT COUNT(*) FROM employee_infos WHERE employee_id = @eid AND is_active = 1";
+                using (var cmd = new MySqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@eid", employeeId.Trim());
+                    return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+                }
+            }
+        }
+
+        public static string GetEmployeeName(string employeeId)
+        {
+            try
+            {
+                using (var conn = GetConnection())
+                {
+                    conn.Open();
+                    const string sql = "SELECT CONCAT(first_name,' ',last_name) FROM employee_infos WHERE employee_id = @eid";
+                    using (var cmd = new MySqlCommand(sql, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@eid", employeeId.Trim());
+                        var result = cmd.ExecuteScalar();
+                        return result?.ToString() ?? string.Empty;
+                    }
+                }
+            }
+            catch { return string.Empty; }
+        }
+
+        public static List<EmployeeRegistrationItem> GetEmployeesForRegistration()
+        {
+            var list = new List<EmployeeRegistrationItem>();
+            try
+            {
+                using (var conn = GetConnection())
+                {
+                    conn.Open();
+                    const string sql = @"
+                        SELECT  ei.employee_id,
+                                CONCAT(ei.first_name, ' ', ei.last_name) AS full_name,
+                                ei.position,
+                                CASE WHEN su.employee_id IS NOT NULL THEN 1 ELSE 0 END AS has_account
+                        FROM    employee_infos ei
+                        LEFT JOIN system_users su ON su.employee_id = ei.employee_id
+                        WHERE   ei.is_active = 1
+                        ORDER   BY has_account ASC, ei.employee_id ASC";
+
+                    using (var cmd = new MySqlCommand(sql, conn))
+                    using (var r = cmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                        {
+                            list.Add(new EmployeeRegistrationItem
+                            {
+                                EmployeeId = r.GetString("employee_id"),
+                                FullName = r.GetString("full_name"),
+                                Position = r.GetString("position"),
+                                HasAccount = r.GetInt32("has_account") == 1
+                            });
+                        }
+                    }
+                }
+            }
+            catch { }
+            return list;
+        }
+
+        public static bool RegisterUser(string employeeId, string username, string password, string userRole)
+        {
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+                const string sql = @"
+                    INSERT INTO system_users
+                        (employee_id, username, password, user_role, is_active, created_at, updated_at)
+                    VALUES
+                        (@eid, @uname, @pwd, @role, 1, NOW(), NOW())";
+
+                using (var cmd = new MySqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@eid", employeeId.Trim());
+                    cmd.Parameters.AddWithValue("@uname", username.Trim());
+                    cmd.Parameters.AddWithValue("@pwd", password);
+                    cmd.Parameters.AddWithValue("@role", userRole);
+                    return cmd.ExecuteNonQuery() > 0;
+                }
+            }
+        }
+
+        // ═════════════════════════════════════════
+        //  Activity log
+        // ═════════════════════════════════════════
+        public static void LogActivity(string activityType, string description)
+        {
+            try
+            {
+                using (var conn = GetConnection())
+                {
+                    conn.Open();
+                    const string sql = @"
+                        INSERT INTO activity_logs
+                            (user_id, employee_id, activity_type, description, ip_address, activity_time)
+                        VALUES
+                            (@uid, @eid, @type, @desc, '127.0.0.1', NOW())";
+
+                    using (var cmd = new MySqlCommand(sql, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@uid", CurrentUserId == 0 ? (object)DBNull.Value : CurrentUserId);
+                        cmd.Parameters.AddWithValue("@eid", string.IsNullOrEmpty(CurrentEmployeeId) ? (object)DBNull.Value : CurrentEmployeeId);
+                        cmd.Parameters.AddWithValue("@type", activityType);
+                        cmd.Parameters.AddWithValue("@desc", description);
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+            }
+            catch { }
+        }
+
+        public static List<ActivityLogEntry> GetActivityLogs(
+            DateTime? from = null,
+            DateTime? to = null,
+            string activityTypeFilter = null,
+            string search = null,
+            int limit = 500)
+        {
+            var list = new List<ActivityLogEntry>();
+            try
+            {
+                using (var conn = GetConnection())
+                {
+                    conn.Open();
+                    var sql = @"
+                        SELECT al.activity_id, al.user_id, al.activity_type, al.description,
+                               al.ip_address, al.activity_time,
+                               COALESCE(su.username, 'System') AS username
+                        FROM   activity_logs al
+                        LEFT JOIN system_users su ON al.user_id = su.user_id
+                        WHERE  1 = 1";
+
+                    if (from.HasValue)
+                        sql += " AND DATE(al.activity_time) >= @from";
+                    if (to.HasValue)
+                        sql += " AND DATE(al.activity_time) <= @to";
+                    if (!string.IsNullOrWhiteSpace(activityTypeFilter) &&
+                        !activityTypeFilter.Equals("All Types", StringComparison.OrdinalIgnoreCase))
+                        sql += " AND al.activity_type = @type";
+                    if (!string.IsNullOrWhiteSpace(search))
+                        sql += @" AND (al.description LIKE @search
+                                   OR al.activity_type LIKE @search
+                                   OR su.username LIKE @search)";
+
+                    sql += " ORDER BY al.activity_time DESC LIMIT @limit";
+
+                    using (var cmd = new MySqlCommand(sql, conn))
+                    {
+                        if (from.HasValue)
+                            cmd.Parameters.AddWithValue("@from", from.Value.Date);
+                        if (to.HasValue)
+                            cmd.Parameters.AddWithValue("@to", to.Value.Date);
+                        if (!string.IsNullOrWhiteSpace(activityTypeFilter) &&
+                            !activityTypeFilter.Equals("All Types", StringComparison.OrdinalIgnoreCase))
+                            cmd.Parameters.AddWithValue("@type", activityTypeFilter.Trim());
+                        if (!string.IsNullOrWhiteSpace(search))
+                            cmd.Parameters.AddWithValue("@search", "%" + search.Trim() + "%");
+                        cmd.Parameters.AddWithValue("@limit", limit);
+
+                        using (var r = cmd.ExecuteReader())
+                        {
+                            while (r.Read())
+                            {
+                                list.Add(new ActivityLogEntry
+                                {
+                                    ActivityId = r.GetInt32("activity_id"),
+                                    UserId = r.IsDBNull(r.GetOrdinal("user_id"))
+                                        ? (int?)null : r.GetInt32("user_id"),
+                                    ActivityType = r.GetString("activity_type"),
+                                    Description = r.GetString("description"),
+                                    IpAddress = r.IsDBNull(r.GetOrdinal("ip_address"))
+                                        ? "" : r.GetString("ip_address"),
+                                    Username = r.GetString("username"),
+                                    ActivityTime = r.GetDateTime("activity_time")
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+            catch { }
+
+            return list;
+        }
+
+        public static bool UpdateActivityLog(
+            int activityId,
+            string activityType,
+            string description,
+            DateTime activityTime,
+            string ipAddress = null)
+        {
+            if (activityId <= 0)
+                throw new ArgumentException("Invalid activity log id.");
+            if (string.IsNullOrWhiteSpace(activityType))
+                throw new ArgumentException("Activity type is required.");
+            if (string.IsNullOrWhiteSpace(description))
+                throw new ArgumentException("Description is required.");
+
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+                const string sql = @"
+                    UPDATE activity_logs
+                    SET    activity_type = @type,
+                           description   = @desc,
+                           ip_address    = @ip,
+                           activity_time = @time
+                    WHERE  activity_id   = @id";
+
+                using (var cmd = new MySqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@id", activityId);
+                    cmd.Parameters.AddWithValue("@type", activityType.Trim());
+                    cmd.Parameters.AddWithValue("@desc", description.Trim());
+                    cmd.Parameters.AddWithValue("@ip", string.IsNullOrWhiteSpace(ipAddress) ? "127.0.0.1" : ipAddress.Trim());
+                    cmd.Parameters.AddWithValue("@time", activityTime);
+                    return cmd.ExecuteNonQuery() > 0;
+                }
+            }
+        }
+
+        public static bool DeleteActivityLog(int activityId)
+        {
+            if (activityId <= 0)
+                throw new ArgumentException("Invalid activity log id.");
+
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+                const string sql = "DELETE FROM activity_logs WHERE activity_id = @id";
+                using (var cmd = new MySqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@id", activityId);
+                    return cmd.ExecuteNonQuery() > 0;
+                }
+            }
+        }
+
+        public static int ClearAllActivityLogs()
+        {
+            if (!IsCurrentUserAdmin())
+                throw new UnauthorizedAccessException("Only administrators can clear all activity logs.");
+
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+                using (var tx = conn.BeginTransaction())
+                {
+                    try
+                    {
+                        int deletedCount;
+                        using (var countCmd = new MySqlCommand("SELECT COUNT(*) FROM activity_logs", conn, tx))
+                        {
+                            deletedCount = Convert.ToInt32(countCmd.ExecuteScalar());
+                        }
+
+                        using (var deleteCmd = new MySqlCommand("DELETE FROM activity_logs", conn, tx))
+                        {
+                            deleteCmd.ExecuteNonQuery();
+                        }
+
+                        tx.Commit();
+                        return deletedCount;
+                    }
+                    catch
+                    {
+                        tx.Rollback();
+                        throw;
+                    }
+                }
+            }
+        }
+
+        public static void ClearSession()
+        {
+            CurrentUserId = 0;
+            CurrentUsername = null;
+            CurrentUserRole = null;
+            CurrentEmployeeId = null;
+            CurrentFullName = null;
+        }
+
+        // ═════════════════════════════════════════
+        //  EMPLOYEE CRUD
+        // ═════════════════════════════════════════
+
+        public static List<EmployeeInfo> GetAllEmployees(string search = "", string statusFilter = "All")
+        {
+            var list = new List<EmployeeInfo>();
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+                string sql = @"
+                    SELECT employee_id, first_name, last_name, position, gender,
+                           date_of_birth, date_hired, email, phone_number,
+                           monthly_rate, sss_num, tin_num, philhealth_num, hdmf_num, is_active
+                    FROM   employee_infos
+                    WHERE  1=1";
+
+                if (statusFilter == "Active") sql += " AND is_active = 1";
+                if (statusFilter == "Inactive") sql += " AND is_active = 0";
+
+                if (!string.IsNullOrWhiteSpace(search))
+                {
+                    sql += @" AND (employee_id  LIKE @s
+                               OR first_name   LIKE @s
+                               OR last_name    LIKE @s
+                               OR position     LIKE @s
+                               OR phone_number LIKE @s)";
+                }
+
+                sql += " ORDER BY employee_id";
+
+                using (var cmd = new MySqlCommand(sql, conn))
+                {
+                    if (!string.IsNullOrWhiteSpace(search))
+                        cmd.Parameters.AddWithValue("@s", $"%{search.Trim()}%");
+
+                    using (var r = cmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                        {
+                            list.Add(new EmployeeInfo
+                            {
+                                EmployeeId = r.GetString("employee_id"),
+                                FirstName = r.GetString("first_name"),
+                                LastName = r.GetString("last_name"),
+                                Position = r.GetString("position"),
+                                Gender = r.IsDBNull(r.GetOrdinal("gender")) ? "" : r.GetString("gender"),
+                                DateOfBirth = r.IsDBNull(r.GetOrdinal("date_of_birth")) ? (DateTime?)null : r.GetDateTime("date_of_birth"),
+                                DateHired = r.IsDBNull(r.GetOrdinal("date_hired")) ? (DateTime?)null : r.GetDateTime("date_hired"),
+                                Email = r.IsDBNull(r.GetOrdinal("email")) ? "" : r.GetString("email"),
+                                PhoneNumber = r.GetString("phone_number"),
+                                MonthlyRate = r.GetDecimal("monthly_rate"),
+                                SssNum = r.GetString("sss_num"),
+                                TinNum = r.GetString("tin_num"),
+                                PhilhealthNum = r.GetString("philhealth_num"),
+                                HdmfNum = r.GetString("hdmf_num"),
+                                IsActive = r.GetBoolean("is_active")
+                            });
+                        }
+                    }
+                }
+            }
+            return list;
+        }
+
+        public static bool AddEmployee(EmployeeInfo emp)
+        {
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+                const string sql = @"
+                    INSERT INTO employee_infos
+                        (employee_id, first_name, last_name, position, gender,
+                         date_of_birth, date_hired, email, phone_number,
+                         monthly_rate, sss_num, tin_num, philhealth_num, hdmf_num,
+                         is_active, created_at, updated_at)
+                    VALUES
+                        (@eid, @fn, @ln, @pos, @gen,
+                         @dob, @dh, @email, @phone,
+                         @rate, @sss, @tin, @ph, @hdmf,
+                         1, NOW(), NOW())";
+
+                using (var cmd = new MySqlCommand(sql, conn))
+                {
+                    BindEmployeeParams(cmd, emp);
+                    return cmd.ExecuteNonQuery() > 0;
+                }
+            }
+        }
+
+        public static bool UpdateEmployee(EmployeeInfo emp)
+        {
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+                const string sql = @"
+                    UPDATE employee_infos SET
+                        first_name     = @fn,
+                        last_name      = @ln,
+                        position       = @pos,
+                        gender         = @gen,
+                        date_of_birth  = @dob,
+                        date_hired     = @dh,
+                        email          = @email,
+                        phone_number   = @phone,
+                        monthly_rate   = @rate,
+                        sss_num        = @sss,
+                        tin_num        = @tin,
+                        philhealth_num = @ph,
+                        hdmf_num       = @hdmf,
+                        is_active      = @active,
+                        updated_at     = NOW()
+                    WHERE employee_id  = @eid";
+
+                using (var cmd = new MySqlCommand(sql, conn))
+                {
+                    BindEmployeeParams(cmd, emp);
+                    cmd.Parameters.AddWithValue("@active", emp.IsActive ? 1 : 0);
+                    return cmd.ExecuteNonQuery() > 0;
+                }
+            }
+        }
+
+        public static bool SetEmployeeActive(string employeeId, bool active)
+        {
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+                const string sql = "UPDATE employee_infos SET is_active = @active, updated_at = NOW() WHERE employee_id = @eid";
+                using (var cmd = new MySqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@active", active ? 1 : 0);
+                    cmd.Parameters.AddWithValue("@eid", employeeId.Trim());
+                    return cmd.ExecuteNonQuery() > 0;
+                }
+            }
+        }
+
+        public static string GenerateNextEmployeeId()
+        {
+            try
+            {
+                using (var conn = GetConnection())
+                {
+                    conn.Open();
+                    const string sql = @"
+                        SELECT employee_id FROM employee_infos
+                        WHERE  employee_id REGEXP '^EMP[0-9]+$'
+                        ORDER  BY CAST(SUBSTRING(employee_id,4) AS UNSIGNED) DESC
+                        LIMIT  1";
+
+                    using (var cmd = new MySqlCommand(sql, conn))
+                    {
+                        var result = cmd.ExecuteScalar();
+                        if (result == null) return "EMP00001";
+                        string last = result.ToString();
+                        int num = int.Parse(last.Substring(3));
+                        return $"EMP{(num + 1):D5}";
+                    }
+                }
+            }
+            catch { return "EMP00001"; }
+        }
+
+        private static void BindEmployeeParams(MySqlCommand cmd, EmployeeInfo emp)
+        {
+            cmd.Parameters.AddWithValue("@eid", emp.EmployeeId.Trim().ToUpper());
+            cmd.Parameters.AddWithValue("@fn", emp.FirstName.Trim());
+            cmd.Parameters.AddWithValue("@ln", emp.LastName.Trim());
+            cmd.Parameters.AddWithValue("@pos", emp.Position.Trim());
+            cmd.Parameters.AddWithValue("@gen", string.IsNullOrEmpty(emp.Gender) ? (object)DBNull.Value : emp.Gender);
+            cmd.Parameters.AddWithValue("@dob", emp.DateOfBirth.HasValue ? (object)emp.DateOfBirth.Value : DBNull.Value);
+            cmd.Parameters.AddWithValue("@dh", emp.DateHired.HasValue ? (object)emp.DateHired.Value : DBNull.Value);
+            cmd.Parameters.AddWithValue("@email", string.IsNullOrEmpty(emp.Email) ? (object)DBNull.Value : emp.Email.Trim());
+            cmd.Parameters.AddWithValue("@phone", emp.PhoneNumber.Trim());
+            cmd.Parameters.AddWithValue("@rate", emp.MonthlyRate);
+            cmd.Parameters.AddWithValue("@sss", emp.SssNum.Trim());
+            cmd.Parameters.AddWithValue("@tin", emp.TinNum.Trim());
+            cmd.Parameters.AddWithValue("@ph", emp.PhilhealthNum.Trim());
+            cmd.Parameters.AddWithValue("@hdmf", emp.HdmfNum.Trim());
+        }
+
+        // ═════════════════════════════════════════
+        //  ATTENDANCE CRUD
+        // ═════════════════════════════════════════
+
+        // ─────────────────────────────────────────
+        //  Read — list attendance logs with optional filters
+        // ─────────────────────────────────────────
+        public static List<AttendanceLog> GetAttendanceLogs(
+            DateTime? dateFrom = null,
+            DateTime? dateTo = null,
+            string employeeId = null,
+            string logType = null,
+            string search = null,
+            int limit = 500)
+        {
+            var list = new List<AttendanceLog>();
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+                string sql = @"
+                    SELECT al.log_id, al.employee_id,
+                           CONCAT(ei.first_name,' ',ei.last_name) AS emp_name,
+                           al.device_id, al.log_type, al.log_time,
+                           al.verification_method, al.confidence_score,
+                           al.notes, al.is_verified, al.sync_status
+                    FROM   attendance_logs al
+                    JOIN   employee_infos  ei ON ei.employee_id = al.employee_id
+                    WHERE  1=1";
+
+                if (dateFrom.HasValue)
+                    sql += " AND DATE(al.log_time) >= @df";
+                if (dateTo.HasValue)
+                    sql += " AND DATE(al.log_time) <= @dt";
+                if (!string.IsNullOrWhiteSpace(employeeId))
+                    sql += " AND al.employee_id = @eid";
+                if (!string.IsNullOrWhiteSpace(logType) && logType != "All")
+                    sql += " AND al.log_type = @lt";
+                if (!string.IsNullOrWhiteSpace(search))
+                    sql += @" AND (al.employee_id LIKE @s
+                                OR ei.first_name  LIKE @s
+                                OR ei.last_name   LIKE @s)";
+
+                sql += $" ORDER BY al.log_time DESC LIMIT {limit}";
+
+                using (var cmd = new MySqlCommand(sql, conn))
+                {
+                    if (dateFrom.HasValue)
+                        cmd.Parameters.AddWithValue("@df", dateFrom.Value.ToString("yyyy-MM-dd"));
+                    if (dateTo.HasValue)
+                        cmd.Parameters.AddWithValue("@dt", dateTo.Value.ToString("yyyy-MM-dd"));
+                    if (!string.IsNullOrWhiteSpace(employeeId))
+                        cmd.Parameters.AddWithValue("@eid", employeeId.Trim());
+                    if (!string.IsNullOrWhiteSpace(logType) && logType != "All")
+                        cmd.Parameters.AddWithValue("@lt", logType);
+                    if (!string.IsNullOrWhiteSpace(search))
+                        cmd.Parameters.AddWithValue("@s", $"%{search.Trim()}%");
+
+                    using (var r = cmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                        {
+                            list.Add(new AttendanceLog
+                            {
+                                LogId = r.GetInt64("log_id"),
+                                EmployeeId = r.GetString("employee_id"),
+                                EmployeeName = r.IsDBNull(r.GetOrdinal("emp_name")) ? "" : r.GetString("emp_name"),
+                                DeviceId = r.GetInt32("device_id"),
+                                LogType = r.GetString("log_type"),
+                                LogTime = r.GetDateTime("log_time"),
+                                VerificationMethod = r.IsDBNull(r.GetOrdinal("verification_method")) ? "Manual" : r.GetString("verification_method"),
+                                ConfidenceScore = r.IsDBNull(r.GetOrdinal("confidence_score")) ? (decimal?)null : r.GetDecimal("confidence_score"),
+                                Notes = r.IsDBNull(r.GetOrdinal("notes")) ? "" : r.GetString("notes"),
+                                IsVerified = !r.IsDBNull(r.GetOrdinal("is_verified")) && r.GetBoolean("is_verified"),
+                                SyncStatus = r.IsDBNull(r.GetOrdinal("sync_status")) ? "Pending" : r.GetString("sync_status")
+                            });
+                        }
+                    }
+                }
+            }
+            return list;
+        }
+
+        // ─────────────────────────────────────────
+        //  Create — insert a new log entry
+        // ─────────────────────────────────────────
+        public static long AddAttendanceLog(AttendanceLog log)
+        {
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+                int deviceId = EnsureDefaultDevice(conn);
+
+                const string sql = @"
+                    INSERT INTO attendance_logs
+                        (employee_id, device_id, log_type, log_time,
+                         verification_method, confidence_score, notes,
+                         is_verified, sync_status, created_at)
+                    VALUES
+                        (@eid, @did, @lt, @ltime,
+                         @vm, @cs, @notes,
+                         @iv, 'Synced', NOW())";
+
+                using (var cmd = new MySqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@eid", log.EmployeeId.Trim());
+                    cmd.Parameters.AddWithValue("@did", log.DeviceId > 0 ? log.DeviceId : deviceId);
+                    cmd.Parameters.AddWithValue("@lt", log.LogType);
+                    cmd.Parameters.AddWithValue("@ltime", log.LogTime.ToString("yyyy-MM-dd HH:mm:ss"));
+                    cmd.Parameters.AddWithValue("@vm", string.IsNullOrEmpty(log.VerificationMethod) ? "Manual" : log.VerificationMethod);
+                    cmd.Parameters.AddWithValue("@cs", log.ConfidenceScore.HasValue ? (object)log.ConfidenceScore.Value : DBNull.Value);
+                    cmd.Parameters.AddWithValue("@notes", string.IsNullOrEmpty(log.Notes) ? (object)DBNull.Value : log.Notes.Trim());
+                    cmd.Parameters.AddWithValue("@iv", log.IsVerified ? 1 : 0);
+
+                    cmd.ExecuteNonQuery();
+                    return cmd.LastInsertedId;
+                }
+            }
+        }
+
+        // ─────────────────────────────────────────
+        //  Update — edit existing log entry
+        // ─────────────────────────────────────────
+        public static bool UpdateAttendanceLog(AttendanceLog log)
+        {
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+                const string sql = @"
+                    UPDATE attendance_logs SET
+                        employee_id         = @eid,
+                        log_type            = @lt,
+                        log_time            = @ltime,
+                        verification_method = @vm,
+                        notes               = @notes,
+                        is_verified         = @iv
+                    WHERE log_id = @lid";
+
+                using (var cmd = new MySqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@lid", log.LogId);
+                    cmd.Parameters.AddWithValue("@eid", log.EmployeeId.Trim());
+                    cmd.Parameters.AddWithValue("@lt", log.LogType);
+                    cmd.Parameters.AddWithValue("@ltime", log.LogTime.ToString("yyyy-MM-dd HH:mm:ss"));
+                    cmd.Parameters.AddWithValue("@vm", string.IsNullOrEmpty(log.VerificationMethod) ? "Manual" : log.VerificationMethod);
+                    cmd.Parameters.AddWithValue("@notes", string.IsNullOrEmpty(log.Notes) ? (object)DBNull.Value : log.Notes.Trim());
+                    cmd.Parameters.AddWithValue("@iv", log.IsVerified ? 1 : 0);
+                    return cmd.ExecuteNonQuery() > 0;
+                }
+            }
+        }
+
+        // ─────────────────────────────────────────
+        //  Delete — remove a log entry
+        // ─────────────────────────────────────────
+        public static bool DeleteAttendanceLog(long logId)
+        {
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+                const string sql = "DELETE FROM attendance_logs WHERE log_id = @lid";
+                using (var cmd = new MySqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@lid", logId);
+                    return cmd.ExecuteNonQuery() > 0;
+                }
+            }
+        }
+
+        // ─────────────────────────────────────────
+        //  Ensure a default biometric device exists
+        //  Returns its device_id
+        // ─────────────────────────────────────────
+        public static int EnsureDefaultDevice(MySqlConnection conn = null)
+        {
+            bool ownsConn = conn == null;
+            try
+            {
+                if (ownsConn)
+                {
+                    conn = GetConnection();
+                    conn.Open();
+                }
+
+                // Check for existing device
+                using (var cmd = new MySqlCommand(
+                    "SELECT device_id FROM biometric_devices LIMIT 1", conn))
+                {
+                    var result = cmd.ExecuteScalar();
+                    if (result != null && result != DBNull.Value)
+                        return Convert.ToInt32(result);
+                }
+
+                // Create a default device record
+                const string ins = @"
+                    INSERT INTO biometric_devices
+                        (device_name, device_model, device_serial, device_type,
+                         location, is_online, created_at, updated_at)
+                    VALUES
+                        ('Main Office Scanner','Simulation','SIM-001','Fingerprint',
+                         'Main Office', 1, NOW(), NOW())";
+
+                using (var cmd = new MySqlCommand(ins, conn))
+                {
+                    cmd.ExecuteNonQuery();
+                    return (int)cmd.LastInsertedId;
+                }
+            }
+            catch { return 1; }
+            finally
+            {
+                if (ownsConn) conn?.Dispose();
+            }
+        }
+
+        // ═════════════════════════════════════════
+        //  BIOMETRIC TEMPLATE CRUD
+        // ═════════════════════════════════════════
+
+        // ─────────────────────────────────────────
+        //  Return all active employees with template flag
+        // ─────────────────────────────────────────
+        public static List<AttendanceEmployeeItem> GetEmployeesForAttendance()
+        {
+            var list = new List<AttendanceEmployeeItem>();
+            try
+            {
+                using (var conn = GetConnection())
+                {
+                    conn.Open();
+                    const string sql = @"
+                        SELECT  ei.employee_id,
+                                CONCAT(ei.first_name,' ',ei.last_name) AS full_name,
+                                ei.position,
+                                CASE WHEN bt.employee_id IS NOT NULL THEN 1 ELSE 0 END AS has_template
+                        FROM    employee_infos ei
+                        LEFT JOIN biometric_templates bt
+                                ON bt.employee_id = ei.employee_id AND bt.is_active = 1
+                        WHERE   ei.is_active = 1
+                        ORDER   BY ei.first_name, ei.last_name";
+
+                    using (var cmd = new MySqlCommand(sql, conn))
+                    using (var r = cmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                        {
+                            list.Add(new AttendanceEmployeeItem
+                            {
+                                EmployeeId = r.GetString("employee_id"),
+                                FullName = r.GetString("full_name"),
+                                Position = r.GetString("position"),
+                                HasTemplate = r.GetInt32("has_template") == 1
+                            });
+                        }
+                    }
+                }
+            }
+            catch { }
+            return list;
+        }
+
+        // ─────────────────────────────────────────
+        //  Save / replace biometric template for an employee
+        // ─────────────────────────────────────────
+        public static bool SaveBiometricTemplate(string employeeId, byte[] templateData, int qualityScore = 0)
+        {
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+                // Use INSERT … ON DUPLICATE KEY UPDATE (unique key on employee_id)
+                const string sql = @"
+                    INSERT INTO biometric_templates
+                        (employee_id, template_type, template_data, template_version,
+                         quality_score, registered_at, is_active)
+                    VALUES
+                        (@eid, 'Fingerprint', @data, '1.0', @qs, NOW(), 1)
+                    ON DUPLICATE KEY UPDATE
+                        template_data    = @data,
+                        quality_score    = @qs,
+                        registered_at    = NOW(),
+                        is_active        = 1";
+
+                using (var cmd = new MySqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@eid", employeeId.Trim());
+                    cmd.Parameters.Add("@data", MySqlDbType.LongBlob).Value = templateData;
+                    cmd.Parameters.AddWithValue("@qs", qualityScore);
+                    return cmd.ExecuteNonQuery() > 0;
+                }
+            }
+        }
+
+        // ─────────────────────────────────────────
+        //  Check if an employee already has a template
+        // ─────────────────────────────────────────
+        public static bool HasBiometricTemplate(string employeeId)
+        {
+            try
+            {
+                using (var conn = GetConnection())
+                {
+                    conn.Open();
+                    const string sql = @"
+                        SELECT COUNT(*) FROM biometric_templates
+                        WHERE employee_id = @eid AND is_active = 1";
+                    using (var cmd = new MySqlCommand(sql, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@eid", employeeId.Trim());
+                        return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+                    }
+                }
+            }
+            catch { return false; }
+        }
+
+        // ─────────────────────────────────────────
+        //  Load all active templates for identification
+        // ─────────────────────────────────────────
+        public static List<(string EmployeeId, byte[] Template)> GetAllBiometricTemplates()
+        {
+            var list = new List<(string, byte[])>();
+            try
+            {
+                using (var conn = GetConnection())
+                {
+                    conn.Open();
+                    const string sql = @"
+                        SELECT employee_id, template_data
+                        FROM   biometric_templates
+                        WHERE  is_active = 1";
+
+                    using (var cmd = new MySqlCommand(sql, conn))
+                    using (var r = cmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                        {
+                            string eid = r.GetString("employee_id");
+                            long len = r.GetBytes(r.GetOrdinal("template_data"), 0, null, 0, 0);
+                            var data = new byte[len];
+                            r.GetBytes(r.GetOrdinal("template_data"), 0, data, 0, (int)len);
+                            list.Add((eid, data));
+                        }
+                    }
+                }
+            }
+            catch { }
+            return list;
+        }
+
+        // ─────────────────────────────────────────
+        //  Delete (deactivate) a biometric template
+        // ─────────────────────────────────────────
+        public static bool DeleteBiometricTemplate(string employeeId)
+        {
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+                const string sql = @"
+                    UPDATE biometric_templates
+                    SET    is_active = 0
+                    WHERE  employee_id = @eid";
+                using (var cmd = new MySqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@eid", employeeId.Trim());
+                    return cmd.ExecuteNonQuery() > 0;
+                }
+            }
+        }
+
+        // ─────────────────────────────────────────
+        //  Update device online status
+        // ─────────────────────────────────────────
+        public static void SetDeviceOnline(int deviceId, bool online)
+        {
+            try
+            {
+                using (var conn = GetConnection())
+                {
+                    conn.Open();
+                    const string sql = @"
+                        UPDATE biometric_devices
+                        SET    is_online = @on, last_sync = NOW(), updated_at = NOW()
+                        WHERE  device_id = @did";
+                    using (var cmd = new MySqlCommand(sql, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@on", online ? 1 : 0);
+                        cmd.Parameters.AddWithValue("@did", deviceId);
+                        cmd.ExecuteNonQuery();
+                    }
+                }
+            }
+            catch { }
+        }
+
+        // ═════════════════════════════════════════
+        //  WORK SCHEDULE
+        // ═════════════════════════════════════════
+
+        public static WorkSchedule GetDefaultSchedule()
+        {
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+                const string sql =
+                    "SELECT * FROM work_schedule WHERE is_default = 1 LIMIT 1";
+                using (var cmd = new MySqlCommand(sql, conn))
+                using (var r = cmd.ExecuteReader())
+                {
+                    if (!r.Read()) return null;
+                    return new WorkSchedule
+                    {
+                        ScheduleId = r.GetInt32("schedule_id"),
+                        ScheduleName = r.GetString("schedule_name"),
+                        ShiftStart = r.GetTimeSpan("shift_start"),
+                        ShiftEnd = r.GetTimeSpan("shift_end"),
+                        BreakDurationMinutes = r.GetInt32("break_duration_minutes"),
+                        GracePeriodMinutes = r.GetInt32("grace_period_minutes"),
+                        OtThresholdMinutes = r.GetInt32("ot_threshold_minutes"),
+                        WorkingDaysPerMonth = r.GetInt32("working_days_per_month"),
+                        StandardHoursPerDay = r.GetInt32("standard_hours_per_day")
+                    };
+                }
+            }
+        }
+
+        // ═════════════════════════════════════════
+        //  PAYROLL PERIOD helpers
+        // ═════════════════════════════════════════
+
+        public static List<PayrollPeriodItem> GetPayrollPeriods()
+        {
+            var list = new List<PayrollPeriodItem>();
+            try
+            {
+                using (var conn = GetConnection())
+                {
+                    conn.Open();
+                    const string sql = @"
+                        SELECT period_id, period_name, start_date, end_date, status
+                        FROM   payroll_periods
+                        ORDER  BY start_date DESC";
+                    using (var cmd = new MySqlCommand(sql, conn))
+                    using (var r = cmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                        {
+                            list.Add(new PayrollPeriodItem
+                            {
+                                PeriodId = r.GetInt32("period_id"),
+                                PeriodName = r.IsDBNull(r.GetOrdinal("period_name"))
+                                             ? $"Period {r.GetInt32("period_id")}"
+                                             : r.GetString("period_name"),
+                                StartDate = r.GetDateTime("start_date"),
+                                EndDate = r.GetDateTime("end_date"),
+                                Status = r.IsDBNull(r.GetOrdinal("status"))
+                                             ? "" : r.GetString("status")
+                            });
+                        }
+                    }
+                }
+            }
+            catch { }
+            return list;
+        }
+
+        public static List<PayrollExportRecord> GetPayrollExportRecords(
+            string employeeId = null,
+            int? periodId = null)
+        {
+            var list = new List<PayrollExportRecord>();
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+                const string sql = @"
+                    SELECT pc.payroll_id,
+                           pc.employee_id,
+                           COALESCE(NULLIF(TRIM(CONCAT(COALESCE(ei.first_name, ''), ' ', COALESCE(ei.last_name, ''))), ''), pc.employee_id, 'Unknown') AS employee_name,
+                           COALESCE(pp.period_name, CONCAT('Period ', pc.period_id)) AS period_name,
+                           pp.start_date,
+                           pp.end_date,
+                           pc.basic_salary,
+                           pc.allowance,
+                           pc.bonus,
+                           pc.cash_advance,
+                           pc.loan_deductions,
+                           pc.net_pay
+                    FROM   payroll_calculations pc
+                    LEFT JOIN employee_infos ei ON pc.employee_id = ei.employee_id
+                    LEFT JOIN payroll_periods pp ON pc.period_id = pp.period_id
+                    WHERE  (@eid IS NULL OR pc.employee_id = @eid)
+                      AND  (@pid IS NULL OR pc.period_id = @pid)
+                    ORDER  BY pp.start_date DESC, employee_name ASC, pc.payroll_id ASC";
+
+                using (var cmd = new MySqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@eid",
+                        string.IsNullOrWhiteSpace(employeeId) ? (object)DBNull.Value : employeeId.Trim());
+                    cmd.Parameters.AddWithValue("@pid", periodId.HasValue ? (object)periodId.Value : DBNull.Value);
+
+                    using (var r = cmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                        {
+                            var start = GetNullableDateTime(r, "start_date");
+                            var end = GetNullableDateTime(r, "end_date");
+                            string periodName = GetStringOrEmpty(r, "period_name");
+
+                            list.Add(new PayrollExportRecord
+                            {
+                                PayrollId = GetInt64OrZero(r, "payroll_id"),
+                                EmployeeId = GetStringOrEmpty(r, "employee_id"),
+                                EmployeeName = GetStringOrEmpty(r, "employee_name"),
+                                PeriodName = periodName,
+                                StartDate = start,
+                                EndDate = end,
+                                PayPeriod = BuildPayrollPeriodLabel(periodName, start, end),
+                                BasicSalary = GetDecimalOrZero(r, "basic_salary"),
+                                Allowance = GetDecimalOrZero(r, "allowance"),
+                                Bonus = GetDecimalOrZero(r, "bonus"),
+                                CashAdvance = GetDecimalOrZero(r, "cash_advance"),
+                                LoanDeductions = GetDecimalOrZero(r, "loan_deductions"),
+                                NetPay = GetDecimalOrZero(r, "net_pay")
+                            });
+                        }
+                    }
+                }
+            }
+
+            return list;
+        }
+
+        private static string BuildPayrollPeriodLabel(string periodName, DateTime? start, DateTime? end)
+        {
+            string name = string.IsNullOrWhiteSpace(periodName) ? "Payroll Period" : periodName.Trim();
+            if (start.HasValue && end.HasValue)
+                return $"{name} ({start.Value:MMM d, yyyy} - {end.Value:MMM d, yyyy})";
+            return name;
+        }
+
+        private static string GetStringOrEmpty(MySqlDataReader reader, string column)
+        {
+            int ordinal = reader.GetOrdinal(column);
+            return reader.IsDBNull(ordinal) ? "" : reader.GetValue(ordinal).ToString();
+        }
+
+        private static decimal GetDecimalOrZero(MySqlDataReader reader, string column)
+        {
+            int ordinal = reader.GetOrdinal(column);
+            return reader.IsDBNull(ordinal) ? 0m : reader.GetDecimal(ordinal);
+        }
+
+        private static long GetInt64OrZero(MySqlDataReader reader, string column)
+        {
+            int ordinal = reader.GetOrdinal(column);
+            return reader.IsDBNull(ordinal) ? 0L : Convert.ToInt64(reader.GetValue(ordinal));
+        }
+
+        private static DateTime? GetNullableDateTime(MySqlDataReader reader, string column)
+        {
+            int ordinal = reader.GetOrdinal(column);
+            return reader.IsDBNull(ordinal) ? (DateTime?)null : reader.GetDateTime(ordinal);
+        }
+
+        private static (DateTime Start, DateTime End) GetPeriodDates(int periodId)
+        {
+            try
+            {
+                using (var conn = GetConnection())
+                {
+                    conn.Open();
+                    const string sql =
+                        "SELECT start_date, end_date FROM payroll_periods WHERE period_id = @pid";
+                    using (var cmd = new MySqlCommand(sql, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@pid", periodId);
+                        using (var r = cmd.ExecuteReader())
+                        {
+                            if (!r.Read()) return (DateTime.MinValue, DateTime.MinValue);
+                            return (r.GetDateTime("start_date"), r.GetDateTime("end_date"));
+                        }
+                    }
+                }
+            }
+            catch { return (DateTime.MinValue, DateTime.MinValue); }
+        }
+
+        // ═════════════════════════════════════════
+        //  ATTENDANCE AGGREGATION ENGINE
+        // ═════════════════════════════════════════
+
+        public static List<DailyAttendanceRow> GetDailyAttendanceBreakdown(
+            string empId, DateTime startDate, DateTime endDate)
+        {
+            var list = new List<DailyAttendanceRow>();
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+                const string sql = @"
+                    SELECT
+                      DATE(log_time)                                          AS log_date,
+                      MIN(CASE WHEN log_type = 'IN'          THEN log_time END) AS time_in,
+                      MIN(CASE WHEN log_type = 'BREAK_START' THEN log_time END) AS break_start,
+                      MAX(CASE WHEN log_type = 'BREAK_END'   THEN log_time END) AS break_end,
+                      MAX(CASE WHEN log_type = 'OUT'         THEN log_time END) AS time_out
+                    FROM   attendance_logs
+                    WHERE  employee_id = @eid
+                      AND  DATE(log_time) BETWEEN @start AND @end
+                      AND  is_verified   = 1
+                    GROUP  BY DATE(log_time)
+                    ORDER  BY log_date";
+
+                using (var cmd = new MySqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@eid", empId.Trim());
+                    cmd.Parameters.AddWithValue("@start", startDate.ToString("yyyy-MM-dd"));
+                    cmd.Parameters.AddWithValue("@end", endDate.ToString("yyyy-MM-dd"));
+                    using (var r = cmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                        {
+                            list.Add(new DailyAttendanceRow
+                            {
+                                LogDate = r.GetDateTime("log_date"),
+                                TimeIn = r.IsDBNull(r.GetOrdinal("time_in")) ? (DateTime?)null : r.GetDateTime("time_in"),
+                                BreakStart = r.IsDBNull(r.GetOrdinal("break_start")) ? (DateTime?)null : r.GetDateTime("break_start"),
+                                BreakEnd = r.IsDBNull(r.GetOrdinal("break_end")) ? (DateTime?)null : r.GetDateTime("break_end"),
+                                TimeOut = r.IsDBNull(r.GetOrdinal("time_out")) ? (DateTime?)null : r.GetDateTime("time_out")
+                            });
+                        }
+                    }
+                }
+            }
+
+            // Enrich each row with holiday / leave flags
+            foreach (var row in list)
+            {
+                row.IsHoliday = IsHoliday(row.LogDate, out string htype);
+                row.HolidayType = htype;
+                row.IsApprovedLeave = HasApprovedLeave(empId, row.LogDate, out bool paid);
+                row.IsPaidLeave = paid;
+            }
+            return list;
+        }
+
+        public static bool IsHoliday(DateTime date, out string holidayType)
+        {
+            holidayType = null;
+            try
+            {
+                using (var conn = GetConnection())
+                {
+                    conn.Open();
+                    const string sql =
+                        "SELECT holiday_type FROM holidays WHERE holiday_date = @d LIMIT 1";
+                    using (var cmd = new MySqlCommand(sql, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@d", date.ToString("yyyy-MM-dd"));
+                        var result = cmd.ExecuteScalar();
+                        if (result == null || result == DBNull.Value) return false;
+                        holidayType = result.ToString();
+                        return true;
+                    }
+                }
+            }
+            catch { return false; }
+        }
+
+        public static bool HasApprovedLeave(string empId, DateTime date, out bool isPaid)
+        {
+            isPaid = false;
+            try
+            {
+                using (var conn = GetConnection())
+                {
+                    conn.Open();
+                    const string sql = @"
+                        SELECT is_paid
+                        FROM   leave_applications
+                        WHERE  employee_id = @eid
+                          AND  status      = 'Approved'
+                          AND  @d BETWEEN start_date AND end_date
+                        LIMIT  1";
+                    using (var cmd = new MySqlCommand(sql, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@eid", empId.Trim());
+                        cmd.Parameters.AddWithValue("@d", date.ToString("yyyy-MM-dd"));
+                        var result = cmd.ExecuteScalar();
+                        if (result == null || result == DBNull.Value) return false;
+                        isPaid = Convert.ToBoolean(result);
+                        return true;
+                    }
+                }
+            }
+            catch { return false; }
+        }
+
+        /// <summary>
+        /// Aggregates raw attendance_logs for one employee + period into
+        /// attendance_summary.  Returns true if saved successfully.
+        /// </summary>
+        public static bool BuildAttendanceSummary(
+            string empId, int periodId,
+            DateTime start, DateTime end,
+            WorkSchedule sched)
+        {
+            var days = GetDailyAttendanceBreakdown(empId, start, end);
+
+            int totalWorkDays = 0;
+            int daysPresent = 0;
+            int daysAbsent = 0;
+            int lateMinutes = 0;
+            int earlyDeptMinutes = 0;
+            int otMinutes = 0;
+            decimal regularHours = 0m;
+            decimal overtimeHours = 0m;
+            decimal leaveDays = 0m;
+            int holidays = 0;
+
+            for (var d = start.Date; d <= end.Date; d = d.AddDays(1))
+            {
+                // Skip Sundays (standard Philippine 6-day work week)
+                if (d.DayOfWeek == DayOfWeek.Sunday) continue;
+
+                bool isHoliday = IsHoliday(d, out _);
+                bool isLeave = HasApprovedLeave(empId, d, out _);
+
+                if (isHoliday) { holidays++; continue; }
+                if (isLeave) { leaveDays++; continue; }
+
+                totalWorkDays++;
+
+                var row = days.FirstOrDefault(r => r.LogDate.Date == d);
+                if (row == null || row.TimeIn == null || row.TimeOut == null)
+                {
+                    daysAbsent++;
+                    continue;
+                }
+
+                daysPresent++;
+
+                int breakMins = (row.BreakStart.HasValue && row.BreakEnd.HasValue)
+                    ? (int)(row.BreakEnd.Value - row.BreakStart.Value).TotalMinutes
+                    : sched.BreakDurationMinutes;
+
+                int grossMins = (int)(row.TimeOut.Value - row.TimeIn.Value).TotalMinutes;
+                int netMins = Math.Max(0, grossMins - breakMins);
+                int stdMins = sched.StandardHoursPerDay * 60;
+
+                regularHours += (decimal)Math.Min(netMins, stdMins) / 60m;
+
+                int otMins = Math.Max(0, netMins - stdMins);
+                if (otMins >= sched.OtThresholdMinutes)
+                {
+                    otMinutes += otMins;
+                    overtimeHours += (decimal)otMins / 60m;
+                }
+
+                // Late: arrival after shift_start + grace period
+                var expectedIn = d + sched.ShiftStart
+                               + TimeSpan.FromMinutes(sched.GracePeriodMinutes);
+                if (row.TimeIn.Value > expectedIn)
+                    lateMinutes += (int)(row.TimeIn.Value - expectedIn).TotalMinutes;
+
+                // Early departure: left before shift_end
+                var expectedOut = d + sched.ShiftEnd;
+                if (row.TimeOut.Value < expectedOut)
+                    earlyDeptMinutes += (int)(expectedOut - row.TimeOut.Value).TotalMinutes;
+            }
+
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+                const string sql = @"
+                    INSERT INTO attendance_summary
+                      (employee_id, period_id,
+                       total_working_days, days_present, days_absent,
+                       late_minutes, early_departure_minutes, overtime_minutes,
+                       regular_hours, overtime_hours, leave_days, holidays)
+                    VALUES
+                      (@eid,@pid,@twd,@dp,@da,@lm,@ed,@otm,@rh,@oh,@ld,@h)
+                    ON DUPLICATE KEY UPDATE
+                      total_working_days      = @twd,
+                      days_present            = @dp,
+                      days_absent             = @da,
+                      late_minutes            = @lm,
+                      early_departure_minutes = @ed,
+                      overtime_minutes        = @otm,
+                      regular_hours           = @rh,
+                      overtime_hours          = @oh,
+                      leave_days              = @ld,
+                      holidays                = @h,
+                      updated_at              = NOW()";
+
+                using (var cmd = new MySqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@eid", empId);
+                    cmd.Parameters.AddWithValue("@pid", periodId);
+                    cmd.Parameters.AddWithValue("@twd", totalWorkDays);
+                    cmd.Parameters.AddWithValue("@dp", daysPresent);
+                    cmd.Parameters.AddWithValue("@da", daysAbsent);
+                    cmd.Parameters.AddWithValue("@lm", lateMinutes);
+                    cmd.Parameters.AddWithValue("@ed", earlyDeptMinutes);
+                    cmd.Parameters.AddWithValue("@otm", otMinutes);
+                    cmd.Parameters.AddWithValue("@rh", regularHours);
+                    cmd.Parameters.AddWithValue("@oh", overtimeHours);
+                    cmd.Parameters.AddWithValue("@ld", leaveDays);
+                    cmd.Parameters.AddWithValue("@h", holidays);
+                    return cmd.ExecuteNonQuery() > 0;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Reads back the saved attendance_summary row into AttendanceSummaryData.
+        /// </summary>
+        public static AttendanceSummaryData GetAttendanceSummaryData(
+            string empId, int periodId)
+        {
+            try
+            {
+                using (var conn = GetConnection())
+                {
+                    conn.Open();
+                    const string sql = @"
+                        SELECT days_present, days_absent, late_minutes,
+                               early_departure_minutes, overtime_minutes,
+                               regular_hours, overtime_hours, leave_days
+                        FROM   attendance_summary
+                        WHERE  employee_id = @eid AND period_id = @pid";
+                    using (var cmd = new MySqlCommand(sql, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@eid", empId);
+                        cmd.Parameters.AddWithValue("@pid", periodId);
+                        using (var r = cmd.ExecuteReader())
+                        {
+                            if (!r.Read()) return null;
+                            return new AttendanceSummaryData
+                            {
+                                DaysPresent = r.GetInt32("days_present"),
+                                DaysAbsent = r.GetInt32("days_absent"),
+                                LateMinutes = r.GetInt32("late_minutes"),
+                                EarlyDeptMinutes = r.GetInt32("early_departure_minutes"),
+                                OvertimeHours = r.GetDecimal("overtime_hours"),
+                                RegularHours = r.GetDecimal("regular_hours"),
+                                LeaveDays = r.GetDecimal("leave_days")
+                                // Holiday pay fields left as 0 — computed per day above if needed
+                            };
+                        }
+                    }
+                }
+            }
+            catch { return null; }
+        }
+
+        // ═════════════════════════════════════════
+        //  SAVE PAYROLL TO DATABASE
+        // ═════════════════════════════════════════
+
+        public static long SavePayrollCalculation(
+            int userId, string employeeId, int periodId, PayrollResult r)
+        {
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+                const string sql = @"
+                    INSERT INTO payroll_calculations
+                      (user_id, employee_id, period_id,
+                       basic_salary, monthly_rate, daily_rate,
+                       overtime_hours, overtime_pay,
+                       regular_holiday_pay, special_holiday_pay,
+                       night_differential, allowance, bonus,
+                       gross_pay,
+                       tax_deduction, cash_advance, late_deductions,
+                       absence_deductions, undertime_deductions,
+                       loan_deductions, other_deductions, total_deductions,
+                       employee_contribution, sss_deduction, phic_deduction, hdmf_deduction,
+                       net_pay, days_present, days_absent, hours_worked,
+                       payment_status, processed_date, processed_by, created_at, updated_at)
+                    VALUES
+                      (@uid,@eid,@pid,
+                       @bs,@mr,@dr,
+                       @oh,@op,
+                       @rhp,@shp,
+                       @nd,@al,@bo,
+                       @gp,
+                       @tax,@ca,@ld,
+                       @ad,@ud,
+                       @loan,@od,@td,
+                       @ec,@sss,@ph,@hdmf,
+                       @np,@dp,@da,@hw,
+                       'Pending',NOW(),@pb,NOW(),NOW())
+                    ON DUPLICATE KEY UPDATE
+                       user_id                 = @uid,
+                       basic_salary            = @bs,
+                       monthly_rate            = @mr,
+                       daily_rate              = @dr,
+                       overtime_hours          = @oh,
+                       overtime_pay            = @op,
+                       regular_holiday_pay     = @rhp,
+                       special_holiday_pay     = @shp,
+                       night_differential      = @nd,
+                       allowance               = @al,
+                       bonus                   = @bo,
+                       gross_pay               = @gp,
+                       tax_deduction           = @tax,
+                       cash_advance            = @ca,
+                       late_deductions         = @ld,
+                       absence_deductions      = @ad,
+                       undertime_deductions    = @ud,
+                       loan_deductions         = @loan,
+                       other_deductions        = @od,
+                       total_deductions        = @td,
+                       employee_contribution   = @ec,
+                       sss_deduction           = @sss,
+                       phic_deduction          = @ph,
+                       hdmf_deduction          = @hdmf,
+                       net_pay                 = @np,
+                       days_present            = @dp,
+                       days_absent             = @da,
+                       hours_worked            = @hw,
+                       processed_date          = NOW(),
+                       updated_at              = NOW()";
+
+                using (var cmd = new MySqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@uid", userId);
+                    cmd.Parameters.AddWithValue("@eid", employeeId);
+                    cmd.Parameters.AddWithValue("@pid", periodId);
+                    cmd.Parameters.AddWithValue("@bs", r.BasicSalary);
+                    cmd.Parameters.AddWithValue("@mr", r.MonthlyRate);
+                    cmd.Parameters.AddWithValue("@dr", r.DailyRate);
+                    cmd.Parameters.AddWithValue("@oh", r.OvertimeHours);
+                    cmd.Parameters.AddWithValue("@op", r.OvertimePay);
+                    cmd.Parameters.AddWithValue("@rhp", r.RegularHolidayPay);
+                    cmd.Parameters.AddWithValue("@shp", r.SpecialHolidayPay);
+                    cmd.Parameters.AddWithValue("@nd", r.NightDifferential);
+                    cmd.Parameters.AddWithValue("@al", r.Allowance);
+                    cmd.Parameters.AddWithValue("@bo", r.Bonus);
+                    cmd.Parameters.AddWithValue("@gp", r.GrossPay);
+                    cmd.Parameters.AddWithValue("@tax", r.TaxDeduction);
+                    cmd.Parameters.AddWithValue("@ca", r.CashAdvance);
+                    cmd.Parameters.AddWithValue("@ld", r.LateDeductions);
+                    cmd.Parameters.AddWithValue("@ad", r.AbsenceDeductions);
+                    cmd.Parameters.AddWithValue("@ud", r.UndertimeDeductions);
+                    cmd.Parameters.AddWithValue("@loan", r.LoanDeductions);
+                    cmd.Parameters.AddWithValue("@od", r.OtherDeductions);
+                    cmd.Parameters.AddWithValue("@td", r.TotalDeductions);
+                    cmd.Parameters.AddWithValue("@ec", r.EmployeeContribution);
+                    cmd.Parameters.AddWithValue("@sss", r.SSSDeduction);
+                    cmd.Parameters.AddWithValue("@ph", r.PhicDeduction);
+                    cmd.Parameters.AddWithValue("@hdmf", r.HDMFDeduction);
+                    cmd.Parameters.AddWithValue("@np", r.NetPay);
+                    cmd.Parameters.AddWithValue("@dp", r.DaysPresent);
+                    cmd.Parameters.AddWithValue("@da", r.DaysAbsent);
+                    cmd.Parameters.AddWithValue("@hw", r.HoursWorked);
+                    cmd.Parameters.AddWithValue("@pb",
+                        CurrentFullName ?? CurrentUsername ?? "System");
+                    cmd.ExecuteNonQuery();
+                    return cmd.LastInsertedId;
+                }
+            }
+        }
+
+        // ═════════════════════════════════════════
+        //  PAYROLL PROCESSING ORCHESTRATOR
+        // ═════════════════════════════════════════
+
+        /// <summary>
+        /// Full pipeline: attendance_logs → attendance_summary
+        ///                → PayrollResult  → payroll_calculations
+        /// </summary>
+        public static PayrollResult ProcessPayrollForEmployee(
+            string employeeId,
+            int periodId,
+            decimal allowance = 0m,
+            decimal bonus = 0m,
+            decimal cashAdvance = 0m,
+            decimal loanDed = 0m,
+            decimal otherDed = 0m)
+        {
+            // 1. Load employee
+            var emp = GetAllEmployees()
+                      .FirstOrDefault(e => e.EmployeeId == employeeId);
+            if (emp == null)
+                throw new Exception($"Employee '{employeeId}' not found.");
+
+            // 2. Load period dates
+            var (startDate, endDate) = GetPeriodDates(periodId);
+            if (startDate == DateTime.MinValue)
+                throw new Exception($"Payroll period {periodId} not found.");
+
+            // 3. Load work schedule
+            var sched = GetDefaultSchedule()
+                ?? throw new Exception("No default work schedule is configured.");
+
+            // 4. Build (or refresh) attendance_summary from raw logs
+            BuildAttendanceSummary(employeeId, periodId, startDate, endDate, sched);
+
+            // 5. Read back the saved summary
+            var att = GetAttendanceSummaryData(employeeId, periodId)
+                ?? throw new Exception("Could not build attendance summary.");
+
+            // 6. Compute payroll
+            var result = PayrollCalculator.Compute(
+                emp, att, sched, allowance, bonus, cashAdvance, loanDed, otherDed);
+
+            // 7. Persist
+            SavePayrollCalculation(CurrentUserId, employeeId, periodId, result);
+
+            // 8. Audit
+            LogActivity("Payroll Processed",
+                $"Employee: {employeeId} | Period: {periodId} " +
+                $"| Gross: ₱{result.GrossPay:N2} | Net: ₱{result.NetPay:N2}");
+
+            return result;
+        }
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    //  WorkSchedule — loaded from work_schedule table
+    // ─────────────────────────────────────────────────────────────────
+    public class WorkSchedule
+    {
+        public int ScheduleId { get; set; }
+        public string ScheduleName { get; set; }
+        public TimeSpan ShiftStart { get; set; }
+        public TimeSpan ShiftEnd { get; set; }
+        public int BreakDurationMinutes { get; set; }
+        public int GracePeriodMinutes { get; set; }
+        public int OtThresholdMinutes { get; set; }
+        public int WorkingDaysPerMonth { get; set; }
+        public int StandardHoursPerDay { get; set; }
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    //  DailyAttendanceRow — one calendar day pivoted from attendance_logs
+    // ─────────────────────────────────────────────────────────────────
+    public class DailyAttendanceRow
+    {
+        public DateTime LogDate { get; set; }
+        public DateTime? TimeIn { get; set; }
+        public DateTime? BreakStart { get; set; }
+        public DateTime? BreakEnd { get; set; }
+        public DateTime? TimeOut { get; set; }
+        public bool IsHoliday { get; set; }
+        public string HolidayType { get; set; }  // "Regular","Special","Legal" or null
+        public bool IsApprovedLeave { get; set; }
+        public bool IsPaidLeave { get; set; }
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    //  PayrollPeriodItem — used in combo boxes
+    // ─────────────────────────────────────────────────────────────────
+    public class PayrollPeriodItem
+    {
+        public int PeriodId { get; set; }
+        public string PeriodName { get; set; }
+        public DateTime StartDate { get; set; }
+        public DateTime EndDate { get; set; }
+        public string Status { get; set; }
+
+        public string DisplayLabel =>
+            $"{PeriodName}  ({StartDate:MMM d} – {EndDate:MMM d, yyyy})";
+        public string PayrollComboLabel =>
+            $"{PeriodName} ({StartDate:MMM d, yyyy} - {EndDate:MMM d, yyyy})";
+
+        public override string ToString()
+            => PayrollComboLabel;
+    }
+
+    public class PayrollExportRecord
+    {
+        public long PayrollId { get; set; }
+        public string EmployeeId { get; set; }
+        public string EmployeeName { get; set; }
+        public string PeriodName { get; set; }
+        public DateTime? StartDate { get; set; }
+        public DateTime? EndDate { get; set; }
+        public string PayPeriod { get; set; }
+        public decimal BasicSalary { get; set; }
+        public decimal Allowance { get; set; }
+        public decimal Bonus { get; set; }
+        public decimal CashAdvance { get; set; }
+        public decimal LoanDeductions { get; set; }
+        public decimal NetPay { get; set; }
+    }
+}

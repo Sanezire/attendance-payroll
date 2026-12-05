@@ -1,0 +1,3386 @@
+﻿using MySql.Data.MySqlClient;
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Collections.ObjectModel;
+using System.Linq;
+using Microsoft.Win32;
+using System.IO;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Data;
+using System.Windows.Markup;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+
+namespace Attendance_Payroll
+{
+    public partial class MainWindow : Window
+    {
+        private readonly DispatcherTimer _clockTimer;
+
+        // â”€â”€ Employee module state â”€â”€
+        private bool _isEditMode = false;
+        private EmployeeInfo _selectedEmployee = null;
+
+        // â”€â”€ Attendance module state â”€â”€
+        private AttendanceLog _selectedLog = null;
+        private bool _attIsEditMode = false;
+
+        // â”€â”€ Attendance session (Start Attendance) â”€â”€
+        private IFingerprintService _fingerprintService;
+        private CancellationTokenSource _scanCts;
+        private bool _sessionRunning = false;   // scanner loop is active
+        private bool _overlayOpen = false;    // overlay is visible
+        private readonly ObservableCollection<AttendanceLog> _liveLog
+            = new ObservableCollection<AttendanceLog>();
+
+        // â”€â”€ Fix #5: per-employee scan cooldown (prevents Clock In/Out loop) â”€â”€
+        private readonly Dictionary<string, DateTime> _lastScanTime
+            = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
+        private const int ScanCooldownSeconds = 8;
+
+        // â”€â”€ Fix #1: multi-scan registration state (5 required scans) â”€â”€
+        private const int RequiredScans = 5;
+        private int _regScansDone = 0;
+        private List<byte[]> _regScanSamples;
+        private CancellationTokenSource _regCts;
+        private string _regTargetEmployeeId;
+        private bool _regInProgress = false;
+
+        // â”€â”€ Attendance form mode â”€â”€
+        private enum AttFormMode { None, ManualAttendance, FingerprintRegistration }
+
+        // â”€â”€ Payroll module â€” control references (built programmatically) â”€â”€
+        private ComboBox _payEmpCombo;
+        private ComboBox _payPeriodCombo;
+        private TextBox _payAllowance;
+        private TextBox _payBonus;
+        private TextBox _payCashAdv;
+        private TextBox _payLoanDed;
+        private Button _payProcessBtn;
+        private Button _payExportBtn;
+        private DataGrid _payResultGrid;
+        private TextBlock _payStatusBar;
+        private TextBlock _payLblGross;
+        private TextBlock _payLblDed;
+        private TextBlock _payLblNet;
+        private TextBlock _payLblDays;
+        private bool _payPanelBuilt = false;
+
+        // Reports module state
+        private bool _reportsPanelBuilt = false;
+        private bool _reportsDatesInitialized = false;
+        private DatePicker _repDateFrom;
+        private DatePicker _repDateTo;
+        private ComboBox _repTypeCombo;
+        private DataGrid _repGrid;
+        private TextBlock _repStatusBar;
+        private TextBlock _repMetricEmployees;
+        private TextBlock _repMetricAttendance;
+        private TextBlock _repMetricPayroll;
+        private TextBlock _repMetricLeaves;
+        private List<ReportRow> _currentReportRows = new List<ReportRow>();
+
+        // â”€â”€ Settings module state â”€â”€
+        private bool _themeToggleReady = false;
+        private bool _settingsDatesInitialized = false;
+        private bool _actLogTypesLoaded = false;
+        private ActivityLogEntry _selectedActivityLog;
+
+        // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+        //  Constructor
+        // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+        public MainWindow()
+        {
+            InitializeComponent();
+            TrySetIcon();
+            NormalizeSidebarIcons();
+
+            _clockTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+            _clockTimer.Tick += (s, e) =>
+                TopBarClock.Text = DateTime.Now.ToString("ddd, MMM d  -  hh:mm:ss tt");
+            _clockTimer.Start();
+
+            LiveLogList.ItemsSource = _liveLog;
+            ThemeManager.ThemeChanged += ThemeManager_ThemeChanged;
+        }
+
+        private void TrySetIcon()
+        {
+            try
+            {
+                var uri = new Uri("pack://application:,,,/TTP.png");
+                this.Icon = new System.Windows.Media.Imaging.BitmapImage(uri);
+            }
+            catch { }
+        }
+
+        private void NormalizeSidebarIcons()
+        {
+            SetNavIcon(btnDashboard, "\uE80F");
+            SetNavIcon(btnEmployees, "\uE716");
+            SetNavIcon(btnAttendance, "\uE8D4");
+            SetNavIcon(btnPayroll, "\uE8C7");
+            SetNavIcon(btnLeave, "\uE787");
+            SetNavIcon(btnReports, "\uE9D2");
+            SetNavIcon(btnSettings, "\uE713");
+            SetNavIcon(btnUsers, "\uE8D7");
+            SetNavIcon(btnLogout, "\uE830");
+        }
+
+        private static void SetNavIcon(Button button, string glyph)
+        {
+            var icon = FindFirstTextBlock(button?.Content as DependencyObject) ?? FindFirstTextBlock(button);
+            if (icon == null) return;
+
+            icon.Text = glyph;
+            icon.FontFamily = new FontFamily("Segoe MDL2 Assets");
+        }
+
+        private static TextBlock FindFirstTextBlock(DependencyObject root)
+        {
+            if (root == null) return null;
+
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            {
+                var child = VisualTreeHelper.GetChild(root, i);
+                var textBlock = child as TextBlock ?? FindFirstTextBlock(child);
+                if (textBlock != null) return textBlock;
+            }
+
+            return null;
+        }
+
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        //  Allow dragging the borderless window
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        private void TopBar_MouseDown(object sender, MouseButtonEventArgs e)
+        {
+            if (e.ChangedButton == MouseButton.Left && e.ButtonState == MouseButtonState.Pressed)
+                this.DragMove();
+        }
+
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        //  Window loaded
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        private void Window_Loaded(object sender, RoutedEventArgs e)
+        {
+            string fullName = DatabaseHelper.CurrentFullName ?? DatabaseHelper.CurrentUsername ?? "User";
+            string role = DatabaseHelper.CurrentUserRole ?? "User";
+
+            SidebarUsername.Text = fullName;
+            SidebarRole.Text = role;
+            TopBarRole.Text = role;
+
+            string hour = DateTime.Now.Hour < 12 ? "Good morning" :
+                          DateTime.Now.Hour < 17 ? "Good afternoon" : "Good evening";
+            GreetingText.Text = $"{hour}, {fullName}!";
+            SubGreeting.Text = $"Today is {DateTime.Now:dddd, MMMM d, yyyy}  -  {role} Portal";
+
+            SyncThemeToggle();
+            UpdateThemeLabels();
+            _themeToggleReady = true;
+
+            LoadDashboardStats();
+        }
+
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        //  Dashboard stats
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        private void LoadDashboardStats()
+        {
+            try
+            {
+                using (var conn = DatabaseHelper.GetConnection())
+                {
+                    conn.Open();
+                    StatEmployees.Text = QueryScalar(conn, "SELECT COUNT(*) FROM employee_infos WHERE is_active = 1").ToString();
+                    StatPresent.Text = QueryScalar(conn, "SELECT COUNT(DISTINCT employee_id) FROM attendance_logs WHERE log_type='IN' AND DATE(log_time)=CURDATE()").ToString();
+                    StatLeave.Text = QueryScalar(conn, "SELECT COUNT(*) FROM leave_applications WHERE status='Pending'").ToString();
+                    StatUsers.Text = QueryScalar(conn, "SELECT COUNT(*) FROM system_users WHERE is_active = 1").ToString();
+                }
+
+                var activities = DatabaseHelper.GetActivityLogs(limit: 10)
+                    .Select(l => new ActivityEntry
+                    {
+                        ActivityType = l.ActivityType,
+                        Description = l.Description,
+                        TimeStr = l.ActivityTime.ToString("MMM d  hh:mm tt")
+                    })
+                    .ToList();
+                RecentActivityList.ItemsSource = activities;
+            }
+            catch (Exception ex)
+            {
+                try { StatEmployees.Text = "-"; } catch { }
+                try { StatPresent.Text = "-"; } catch { }
+                try { StatLeave.Text = "-"; } catch { }
+                try { StatUsers.Text = "-"; } catch { }
+                try { SubGreeting.Text += $"  (DB: {ex.Message})"; } catch { }
+            }
+        }
+
+        private static int QueryScalar(MySqlConnection conn, string sql)
+        {
+            using (var cmd = new MySqlCommand(sql, conn))
+                return Convert.ToInt32(cmd.ExecuteScalar());
+        }
+
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        //  Navigation
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        private void NavButton_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn) NavigateTo(btn.Tag?.ToString());
+        }
+
+        private void QuickNav_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn) NavigateTo(btn.Tag?.ToString());
+        }
+
+        private void NavigateTo(string page)
+        {
+            if (string.IsNullOrEmpty(page)) return;
+
+            var def = (Style)FindResource("NavButtonStyle");
+            var active = (Style)FindResource("NavButtonActiveStyle");
+            btnDashboard.Style = def;
+            btnEmployees.Style = def;
+            btnAttendance.Style = def;
+            btnPayroll.Style = def;
+            btnLeave.Style = def;
+            btnReports.Style = def;
+            btnSettings.Style = def;
+            btnUsers.Style = def;
+
+            DashboardPanel.Visibility = Visibility.Collapsed;
+            EmployeePanel.Visibility = Visibility.Collapsed;
+            AttendancePanel.Visibility = Visibility.Collapsed;
+            PayrollPanel.Visibility = Visibility.Collapsed;
+            ReportsPanel.Visibility = Visibility.Collapsed;
+            SettingsPanel.Visibility = Visibility.Collapsed;
+            PlaceholderPanel.Visibility = Visibility.Collapsed;
+
+            if (page != "Settings")
+                CloseActivityLogForm();
+
+            switch (page)
+            {
+                case "Dashboard":
+                    btnDashboard.Style = active;
+                    PageTitle.Text = "Dashboard";
+                    DashboardPanel.Visibility = Visibility.Visible;
+                    LoadDashboardStats();
+                    break;
+
+                case "Employees":
+                    btnEmployees.Style = active;
+                    PageTitle.Text = "Employees";
+                    EmployeePanel.Visibility = Visibility.Visible;
+                    CloseEmployeeForm();
+                    LoadEmployees();
+                    break;
+
+                case "Attendance":
+                    btnAttendance.Style = active;
+                    PageTitle.Text = "Attendance";
+                    AttendancePanel.Visibility = Visibility.Visible;
+                    CloseAttForm();
+                    LoadAttendanceLogs();
+                    break;
+
+                case "Payroll":
+                    btnPayroll.Style = active;
+                    PageTitle.Text = "Payroll";
+                    PayrollPanel.Visibility = Visibility.Visible;
+                    LoadPayrollPanel();
+                    break;
+
+                case "Leave":
+                    btnLeave.Style = active;
+                    ShowPlaceholder("Leave Management", "", "Leave applications and approvals - coming soon.");
+                    break;
+
+                case "Reports":
+                    btnReports.Style = active;
+                    PageTitle.Text = "Reports";
+                    ReportsPanel.Visibility = Visibility.Visible;
+                    LoadReportsPanel();
+                    break;
+
+                case "Settings":
+                    btnSettings.Style = active;
+                    PageTitle.Text = "Settings";
+                    SettingsPanel.Visibility = Visibility.Visible;
+                    LoadSettingsPanel();
+                    DatabaseHelper.LogActivity("Settings View", "Opened system settings.");
+                    break;
+
+                case "Users":
+                    btnUsers.Style = active;
+                    ShowPlaceholder("User Accounts", "", "Manage system user accounts and roles - coming soon.");
+                    break;
+            }
+        }
+
+        // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+        //  SETTINGS MODULE
+        // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+
+        private void LoadReportsPanel()
+        {
+            if (!_reportsPanelBuilt)
+            {
+                BuildReportsPanelUI();
+                _reportsPanelBuilt = true;
+            }
+
+            if (!_reportsDatesInitialized)
+            {
+                _repDateTo.SelectedDate = DateTime.Today;
+                _repDateFrom.SelectedDate = DateTime.Today.AddDays(-30);
+                _reportsDatesInitialized = true;
+            }
+
+            LoadReportsData();
+            DatabaseHelper.LogActivity("Reports View", "Opened reports panel.");
+        }
+
+        private void BuildReportsPanelUI()
+        {
+            ReportsHost.Children.Clear();
+
+            var root = new Grid();
+            for (int i = 0; i < 6; i++)
+                root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            var title = new TextBlock
+            {
+                Text = "System Reports",
+                Foreground = ThemeManager.GetBrush("TextPrimaryBrush"),
+                FontSize = 22,
+                FontWeight = FontWeights.Bold
+            };
+            Grid.SetRow(title, 0);
+            root.Children.Add(title);
+
+            var subtitle = new TextBlock
+            {
+                Text = "Review attendance, payroll, leave, and activity trends for the selected period.",
+                Foreground = ThemeManager.GetBrush("TextDimBrush"),
+                FontSize = 12,
+                Margin = new Thickness(0, 4, 0, 18)
+            };
+            Grid.SetRow(subtitle, 1);
+            root.Children.Add(subtitle);
+
+            var toolbar = new Border
+            {
+                Background = ThemeManager.GetBrush("CardBgBrush"),
+                BorderBrush = ThemeManager.GetBrush("BorderBrush"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(16, 14, 16, 14)
+            };
+            Grid.SetRow(toolbar, 2);
+
+            var wrap = new WrapPanel { Orientation = Orientation.Horizontal };
+            _repTypeCombo = MakeCombo(210, "Report Type");
+            ApplyReportComboTheme(_repTypeCombo);
+            foreach (var type in new[] { "Overview", "Attendance", "Payroll", "Activity Logs", "Leave" })
+                _repTypeCombo.Items.Add(type);
+            _repTypeCombo.SelectedIndex = 0;
+            _repTypeCombo.SelectionChanged += (s, e) => { if (_reportsPanelBuilt) LoadReportsData(); };
+
+            _repDateFrom = new DatePicker { Width = 150, Height = 36, SelectedDateFormat = DatePickerFormat.Short };
+            _repDateTo = new DatePicker { Width = 150, Height = 36, SelectedDateFormat = DatePickerFormat.Short };
+            ApplyReportInputTheme(_repDateFrom);
+            ApplyReportInputTheme(_repDateTo);
+            _repDateFrom.SelectedDateChanged += (s, e) => { if (_reportsPanelBuilt) LoadReportsData(); };
+            _repDateTo.SelectedDateChanged += (s, e) => { if (_reportsPanelBuilt) LoadReportsData(); };
+
+            var refresh = MakeReportButton("Refresh", 110, ThemeManager.GetBrush("InputBgBrush"), ThemeManager.GetBrush("TextSecondaryBrush"));
+            refresh.Click += (s, e) => LoadReportsData();
+            var export = MakeReportButton("Export CSV", 120, new SolidColorBrush(Color.FromRgb(0x2D, 0x6C, 0xCC)), Brushes.White);
+            export.Click += ExportCurrentReport_Click;
+
+            wrap.Children.Add(WrapControl(_repTypeCombo, "Report Type", new Thickness(0, 0, 12, 0)));
+            wrap.Children.Add(WrapControl(_repDateFrom, "From", new Thickness(0, 0, 12, 0)));
+            wrap.Children.Add(WrapControl(_repDateTo, "To", new Thickness(0, 0, 12, 0)));
+            wrap.Children.Add(refresh);
+            wrap.Children.Add(export);
+            toolbar.Child = wrap;
+            root.Children.Add(toolbar);
+
+            var cards = new UniformGrid { Rows = 1, Margin = new Thickness(0, 16, 0, 16) };
+            Grid.SetRow(cards, 3);
+            _repMetricEmployees = new TextBlock { Text = "0", FontSize = 22, FontWeight = FontWeights.Bold, Foreground = ThemeManager.GetBrush("TextPrimaryBrush") };
+            _repMetricAttendance = new TextBlock { Text = "0", FontSize = 22, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(0x1D, 0xB9, 0x54)) };
+            _repMetricPayroll = new TextBlock { Text = "₱0.00", FontSize = 22, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(0x4F, 0x83, 0xF7)) };
+            _repMetricLeaves = new TextBlock { Text = "0", FontSize = 22, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(0xE0, 0x52, 0x52)) };
+            cards.Children.Add(MakeSummaryCard("ACTIVE EMPLOYEES", _repMetricEmployees, new Thickness(0, 0, 8, 0)));
+            cards.Children.Add(MakeSummaryCard("ATTENDANCE LOGS", _repMetricAttendance, new Thickness(4, 0, 4, 0)));
+            cards.Children.Add(MakeSummaryCard("NET PAY", _repMetricPayroll, new Thickness(4, 0, 4, 0)));
+            cards.Children.Add(MakeSummaryCard("LEAVE REQUESTS", _repMetricLeaves, new Thickness(8, 0, 0, 0)));
+            root.Children.Add(cards);
+
+            _repGrid = new DataGrid
+            {
+                AutoGenerateColumns = false,
+                IsReadOnly = true,
+                MinHeight = 360,
+                MaxHeight = 520,
+                Background = ThemeManager.GetBrush("CardBgBrush"),
+                Foreground = ThemeManager.GetBrush("TextSecondaryBrush"),
+                BorderBrush = ThemeManager.GetBrush("BorderBrush"),
+                GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
+                HorizontalGridLinesBrush = ThemeManager.GetBrush("GridLineBrush"),
+                RowBackground = ThemeManager.GetBrush("GridRowBgBrush"),
+                AlternatingRowBackground = ThemeManager.GetBrush("GridRowAltBgBrush"),
+                HeadersVisibility = DataGridHeadersVisibility.Column,
+                ColumnHeaderHeight = 38,
+                RowHeight = 36,
+                CanUserAddRows = false,
+                CanUserDeleteRows = false
+            };
+            _repGrid.ColumnHeaderStyle = new Style(typeof(DataGridColumnHeader))
+            {
+                Setters =
+                {
+                    new Setter(Control.BackgroundProperty, ThemeManager.GetBrush("GridHeaderBgBrush")),
+                    new Setter(Control.ForegroundProperty, ThemeManager.GetBrush("TextMutedBrush")),
+                    new Setter(Control.BorderBrushProperty, ThemeManager.GetBrush("BorderBrush")),
+                    new Setter(Control.FontWeightProperty, FontWeights.SemiBold)
+                }
+            };
+            _repGrid.CellStyle = new Style(typeof(DataGridCell))
+            {
+                Setters =
+                {
+                    new Setter(Control.BackgroundProperty, Brushes.Transparent),
+                    new Setter(Control.ForegroundProperty, ThemeManager.GetBrush("TextSecondaryBrush")),
+                    new Setter(Control.BorderBrushProperty, ThemeManager.GetBrush("GridLineBrush")),
+                    new Setter(Control.PaddingProperty, new Thickness(4, 0, 4, 0))
+                }
+            };
+            foreach (var col in new[]
+            {
+                new { Header = "CATEGORY", Path = "Category", Width = 150.0 },
+                new { Header = "ITEM", Path = "Item", Width = 220.0 },
+                new { Header = "VALUE", Path = "Value", Width = 160.0 },
+                new { Header = "DETAIL", Path = "Detail", Width = 260.0 },
+                new { Header = "NOTES", Path = "Notes", Width = 360.0 }
+            })
+            {
+                _repGrid.Columns.Add(new DataGridTextColumn
+                {
+                    Header = col.Header,
+                    Binding = new System.Windows.Data.Binding(col.Path),
+                    Width = col.Width
+                });
+            }
+            Grid.SetRow(_repGrid, 4);
+            root.Children.Add(_repGrid);
+
+            _repStatusBar = new TextBlock
+            {
+                Foreground = ThemeManager.GetBrush("TextDimBrush"),
+                FontSize = 12,
+                Margin = new Thickness(0, 10, 0, 0)
+            };
+            Grid.SetRow(_repStatusBar, 5);
+            root.Children.Add(_repStatusBar);
+
+            ReportsHost.Children.Add(root);
+        }
+
+        private Button MakeReportButton(string text, double width, Brush background, Brush foreground)
+        {
+            var btn = new Button
+            {
+                Content = text,
+                Width = width,
+                Height = 36,
+                Margin = new Thickness(0, 16, 8, 0),
+                Padding = new Thickness(14, 0, 14, 0),
+                Background = background,
+                Foreground = foreground,
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                BorderThickness = new Thickness(0),
+                Cursor = Cursors.Hand
+            };
+            btn.Style = (Style)FindResource("EmpActionBtn");
+            btn.Background = background;
+            btn.Foreground = foreground;
+            return btn;
+        }
+
+        private static void ApplyReportInputTheme(Control control)
+        {
+            control.Background = ThemeManager.GetBrush("InputBgBrush");
+            control.Foreground = ThemeManager.GetBrush("TextPrimaryBrush");
+            control.BorderBrush = ThemeManager.GetBrush("BorderLightBrush");
+
+            var datePicker = control as DatePicker;
+            if (datePicker != null)
+            {
+                var textBoxStyle = new Style(typeof(DatePickerTextBox));
+                textBoxStyle.Setters.Add(new Setter(Control.BackgroundProperty, ThemeManager.GetBrush("InputBgBrush")));
+                textBoxStyle.Setters.Add(new Setter(Control.ForegroundProperty, ThemeManager.GetBrush("TextPrimaryBrush")));
+                textBoxStyle.Setters.Add(new Setter(Control.BorderBrushProperty, ThemeManager.GetBrush("BorderLightBrush")));
+                datePicker.Resources[typeof(DatePickerTextBox)] = textBoxStyle;
+            }
+        }
+
+        private static void ApplyReportComboTheme(ComboBox combo)
+        {
+            combo.Background = ThemeManager.GetBrush("InputBgBrush");
+            combo.Foreground = ThemeManager.GetBrush("TextPrimaryBrush");
+            combo.BorderBrush = ThemeManager.GetBrush("BorderLightBrush");
+            combo.Template = (ControlTemplate)XamlReader.Parse(@"
+<ControlTemplate xmlns=""http://schemas.microsoft.com/winfx/2006/xaml/presentation""
+                 xmlns:x=""http://schemas.microsoft.com/winfx/2006/xaml""
+                 TargetType=""{x:Type ComboBox}"">
+    <Grid>
+        <ToggleButton Focusable=""False""
+                      ClickMode=""Press""
+                      IsChecked=""{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"">
+            <ToggleButton.Template>
+                <ControlTemplate TargetType=""ToggleButton"">
+                    <Border Background=""{DynamicResource InputBgBrush}""
+                            BorderBrush=""{DynamicResource BorderLightBrush}""
+                            BorderThickness=""1"">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width=""*""/>
+                                <ColumnDefinition Width=""32""/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text=""{Binding SelectionBoxItem, RelativeSource={RelativeSource AncestorType=ComboBox}}""
+                                       Foreground=""{DynamicResource TextPrimaryBrush}""
+                                       VerticalAlignment=""Center""
+                                       Margin=""10,0,4,0""/>
+                            <Path Grid.Column=""1""
+                                  Data=""M 0 0 L 4 4 L 8 0 Z""
+                                  Fill=""{DynamicResource TextPrimaryBrush}""
+                                  Width=""8""
+                                  Height=""4""
+                                  HorizontalAlignment=""Center""
+                                  VerticalAlignment=""Center""/>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </ToggleButton.Template>
+        </ToggleButton>
+        <Popup x:Name=""PART_Popup""
+               Placement=""Bottom""
+               AllowsTransparency=""True""
+               Focusable=""False""
+               IsOpen=""{TemplateBinding IsDropDownOpen}"">
+            <Border Background=""{DynamicResource InputBgBrush}""
+                    BorderBrush=""{DynamicResource BorderLightBrush}""
+                    BorderThickness=""1""
+                    MinWidth=""{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"">
+                <ScrollViewer MaxHeight=""220"">
+                    <ItemsPresenter/>
+                </ScrollViewer>
+            </Border>
+        </Popup>
+    </Grid>
+</ControlTemplate>");
+            combo.Resources[SystemColors.WindowBrushKey] = ThemeManager.GetBrush("InputBgBrush");
+            combo.Resources[SystemColors.ControlBrushKey] = ThemeManager.GetBrush("InputBgBrush");
+            combo.Resources[SystemColors.HighlightBrushKey] = new SolidColorBrush(Color.FromRgb(0xCC, 0x1C, 0x1C));
+            combo.Resources[SystemColors.HighlightTextBrushKey] = Brushes.White;
+
+            var itemStyle = new Style(typeof(ComboBoxItem));
+            itemStyle.Setters.Add(new Setter(Control.BackgroundProperty, ThemeManager.GetBrush("InputBgBrush")));
+            itemStyle.Setters.Add(new Setter(Control.ForegroundProperty, ThemeManager.GetBrush("TextPrimaryBrush")));
+            itemStyle.Setters.Add(new Setter(Control.PaddingProperty, new Thickness(10, 7, 10, 7)));
+            combo.ItemContainerStyle = itemStyle;
+
+            var template = new DataTemplate();
+            var text = new FrameworkElementFactory(typeof(TextBlock));
+            text.SetBinding(TextBlock.TextProperty, new Binding("."));
+            text.SetValue(TextBlock.ForegroundProperty, ThemeManager.GetBrush("TextPrimaryBrush"));
+            text.SetValue(TextBlock.VerticalAlignmentProperty, VerticalAlignment.Center);
+            template.VisualTree = text;
+            combo.ItemTemplate = template;
+        }
+
+        private void LoadReportsData()
+        {
+            if (_repGrid == null) return;
+
+            DateTime from = _repDateFrom.SelectedDate ?? DateTime.Today.AddDays(-30);
+            DateTime to = _repDateTo.SelectedDate ?? DateTime.Today;
+            if (to < from)
+            {
+                _repStatusBar.Text = "The report end date must be after the start date.";
+                return;
+            }
+
+            string reportType = _repTypeCombo.SelectedItem?.ToString() ?? "Overview";
+            try
+            {
+                _currentReportRows = BuildReportRows(reportType, from, to);
+                _repGrid.ItemsSource = _currentReportRows;
+                LoadReportMetrics(from, to);
+                _repStatusBar.Text = $"{reportType} report: {_currentReportRows.Count} row{(_currentReportRows.Count == 1 ? "" : "s")} for {from:MMM d, yyyy} - {to:MMM d, yyyy}.";
+            }
+            catch (Exception ex)
+            {
+                _currentReportRows = new List<ReportRow>();
+                _repGrid.ItemsSource = _currentReportRows;
+                _repStatusBar.Text = "Error loading report: " + ex.Message;
+            }
+        }
+
+        private List<ReportRow> BuildReportRows(string reportType, DateTime from, DateTime to)
+        {
+            switch (reportType)
+            {
+                case "Attendance": return BuildAttendanceReport(from, to);
+                case "Payroll": return BuildPayrollReport(from, to);
+                case "Activity Logs": return BuildActivityReport(from, to);
+                case "Leave": return BuildLeaveReport(from, to);
+                default: return BuildOverviewReport(from, to);
+            }
+        }
+
+        private void LoadReportMetrics(DateTime from, DateTime to)
+        {
+            using (var conn = DatabaseHelper.GetConnection())
+            {
+                conn.Open();
+                _repMetricEmployees.Text = ReportInt(conn, "SELECT COUNT(*) FROM employee_infos WHERE is_active = 1").ToString();
+                _repMetricAttendance.Text = ReportInt(conn, "SELECT COUNT(*) FROM attendance_logs WHERE DATE(log_time) BETWEEN @from AND @to", from, to).ToString();
+                _repMetricPayroll.Text = $"₱{ReportDecimal(conn, "SELECT COALESCE(SUM(net_pay),0) FROM payroll_calculations WHERE DATE(processed_date) BETWEEN @from AND @to", from, to):N2}";
+                _repMetricLeaves.Text = ReportInt(conn, "SELECT COUNT(*) FROM leave_applications WHERE start_date <= @to AND end_date >= @from", from, to).ToString();
+            }
+        }
+
+        private List<ReportRow> BuildOverviewReport(DateTime from, DateTime to)
+        {
+            var rows = new List<ReportRow>();
+            using (var conn = DatabaseHelper.GetConnection())
+            {
+                conn.Open();
+                rows.Add(new ReportRow("Employees", "Active Employees", ReportInt(conn, "SELECT COUNT(*) FROM employee_infos WHERE is_active = 1").ToString(), "", ""));
+                rows.Add(new ReportRow("Attendance", "Clock In Logs", ReportInt(conn, "SELECT COUNT(*) FROM attendance_logs WHERE log_type='IN' AND DATE(log_time) BETWEEN @from AND @to", from, to).ToString(), "Employee clock-ins", ""));
+                rows.Add(new ReportRow("Attendance", "Clock Out Logs", ReportInt(conn, "SELECT COUNT(*) FROM attendance_logs WHERE log_type='OUT' AND DATE(log_time) BETWEEN @from AND @to", from, to).ToString(), "Employee clock-outs", ""));
+                rows.Add(new ReportRow("Payroll", "Payroll Runs", ReportInt(conn, "SELECT COUNT(*) FROM payroll_calculations WHERE DATE(processed_date) BETWEEN @from AND @to", from, to).ToString(), "Saved payroll calculations", ""));
+                rows.Add(new ReportRow("Payroll", "Total Net Pay", $"₱{ReportDecimal(conn, "SELECT COALESCE(SUM(net_pay),0) FROM payroll_calculations WHERE DATE(processed_date) BETWEEN @from AND @to", from, to):N2}", "Total net pay", ""));
+                rows.Add(new ReportRow("Leave", "Pending Leave", ReportInt(conn, "SELECT COUNT(*) FROM leave_applications WHERE status='Pending' AND start_date <= @to AND end_date >= @from", from, to).ToString(), "Awaiting approval", ""));
+            }
+            return rows;
+        }
+
+        private List<ReportRow> BuildAttendanceReport(DateTime from, DateTime to)
+        {
+            var logs = DatabaseHelper.GetAttendanceLogs(from, to, limit: 1000);
+            return logs
+                .GroupBy(l => new { l.EmployeeId, l.EmployeeName })
+                .OrderBy(g => g.Key.EmployeeName)
+                .Select(g => new ReportRow(
+                    "Attendance",
+                    string.IsNullOrWhiteSpace(g.Key.EmployeeName) ? g.Key.EmployeeId : g.Key.EmployeeName,
+                    g.Count().ToString(),
+                    $"IN: {g.Count(l => l.LogType == "IN")} | OUT: {g.Count(l => l.LogType == "OUT")}",
+                    g.Key.EmployeeId))
+                .ToList();
+        }
+
+        private List<ReportRow> BuildPayrollReport(DateTime from, DateTime to)
+        {
+            return DatabaseHelper.GetPayrollExportRecords()
+                .Where(r => (!r.StartDate.HasValue || r.StartDate.Value.Date <= to.Date) &&
+                            (!r.EndDate.HasValue || r.EndDate.Value.Date >= from.Date))
+                .Select(r => new ReportRow("Payroll", r.EmployeeName, $"₱{r.NetPay:N2}", r.PayPeriod, $"Basic: ₱{r.BasicSalary:N2} | Bonus: ₱{r.Bonus:N2} | Ded: ₱{(r.CashAdvance + r.LoanDeductions):N2}"))
+                .ToList();
+        }
+
+        private List<ReportRow> BuildActivityReport(DateTime from, DateTime to)
+        {
+            return DatabaseHelper.GetActivityLogs(from, to, limit: 500)
+                .Select(r => new ReportRow("Activity", r.ActivityType, r.Username, r.ActivityTime.ToString("MMM d, yyyy h:mm tt"), r.Description))
+                .ToList();
+        }
+
+        private List<ReportRow> BuildLeaveReport(DateTime from, DateTime to)
+        {
+            var rows = new List<ReportRow>();
+            const string sql = @"
+                SELECT la.leave_name, la.status, la.total_days, la.start_date, la.end_date,
+                       CONCAT(ei.first_name,' ',ei.last_name) AS emp_name
+                FROM leave_applications la
+                JOIN employee_infos ei ON ei.employee_id = la.employee_id
+                WHERE la.start_date <= @to AND la.end_date >= @from
+                ORDER BY la.start_date DESC";
+            using (var conn = DatabaseHelper.GetConnection())
+            {
+                conn.Open();
+                using (var cmd = new MySqlCommand(sql, conn))
+                {
+                    BindReportDates(cmd, from, to);
+                    using (var r = cmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                        {
+                            rows.Add(new ReportRow("Leave", r.GetString("emp_name"), r.GetString("status"), $"{r.GetDateTime("start_date"):MMM d} - {r.GetDateTime("end_date"):MMM d, yyyy}", $"{r.GetString("leave_name")} | {r.GetDecimal("total_days"):N2} day(s)"));
+                        }
+                    }
+                }
+            }
+            return rows;
+        }
+
+        private static int ReportInt(MySqlConnection conn, string sql, DateTime? from = null, DateTime? to = null)
+        {
+            using (var cmd = new MySqlCommand(sql, conn))
+            {
+                BindReportDates(cmd, from, to);
+                return Convert.ToInt32(cmd.ExecuteScalar());
+            }
+        }
+
+        private static decimal ReportDecimal(MySqlConnection conn, string sql, DateTime? from = null, DateTime? to = null)
+        {
+            using (var cmd = new MySqlCommand(sql, conn))
+            {
+                BindReportDates(cmd, from, to);
+                var value = cmd.ExecuteScalar();
+                return value == null || value == DBNull.Value ? 0m : Convert.ToDecimal(value);
+            }
+        }
+
+        private static void BindReportDates(MySqlCommand cmd, DateTime? from, DateTime? to)
+        {
+            if (from.HasValue) cmd.Parameters.AddWithValue("@from", from.Value.ToString("yyyy-MM-dd"));
+            if (to.HasValue) cmd.Parameters.AddWithValue("@to", to.Value.ToString("yyyy-MM-dd"));
+        }
+
+        private void ExportCurrentReport_Click(object sender, RoutedEventArgs e)
+        {
+            if (_currentReportRows == null || _currentReportRows.Count == 0)
+            {
+                MessageBox.Show("There are no report rows to export.", "Nothing to Export", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var dialog = new SaveFileDialog
+            {
+                Title = "Export Report",
+                Filter = "CSV File (*.csv)|*.csv",
+                DefaultExt = ".csv",
+                AddExtension = true,
+                FileName = $"Report - {_repTypeCombo.SelectedItem} - {DateTime.Now:yyyyMMdd}.csv"
+            };
+
+            if (dialog.ShowDialog(this) != true) return;
+
+            try
+            {
+                var sb = new StringBuilder();
+                sb.AppendLine("Category,Item,Value,Detail,Notes");
+                foreach (var row in _currentReportRows)
+                    sb.AppendLine(string.Join(",", new[] { row.Category, row.Item, row.Value, row.Detail, row.Notes }.Select(EscapeReportCsv)));
+                File.WriteAllText(dialog.FileName, "\uFEFF" + sb, Encoding.UTF8);
+                MessageBox.Show("Report exported successfully.", "Export Complete", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error exporting report:\n\n" + ex.Message, "Export Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private static string EscapeReportCsv(string value)
+        {
+            value = value ?? "";
+            return value.Contains(",") || value.Contains("\"") || value.Contains("\n")
+                ? "\"" + value.Replace("\"", "\"\"") + "\""
+                : value;
+        }
+
+        private void LoadSettingsPanel()
+        {
+            if (!_settingsDatesInitialized)
+            {
+                actDateTo.SelectedDate = DateTime.Today;
+                actDateFrom.SelectedDate = DateTime.Today.AddDays(-30);
+                _settingsDatesInitialized = true;
+            }
+
+            var version = Assembly.GetExecutingAssembly().GetName().Version;
+            SettingsAppVersion.Text = version != null
+                ? $"{version.Major}.{version.Minor}.{version.Build}"
+                : "1.0.0";
+            SettingsSignedInUser.Text =
+                $"{DatabaseHelper.CurrentFullName ?? DatabaseHelper.CurrentUsername} ({DatabaseHelper.CurrentUserRole})";
+
+            try
+            {
+                using (var conn = DatabaseHelper.GetConnection())
+                {
+                    conn.Open();
+                    SettingsDbStatus.Text = "Connected";
+                    SettingsDbStatus.Foreground = MakeBrush(0x44, 0xCC, 0x44);
+                }
+            }
+            catch (Exception ex)
+            {
+                SettingsDbStatus.Text = "Unavailable";
+                SettingsDbStatus.Foreground = MakeBrush(0xCC, 0x66, 0x66);
+                SettingsDbStatus.ToolTip = ex.Message;
+            }
+
+            SyncThemeToggle();
+            UpdateThemeLabels();
+            EnsureActivityTypeCombo();
+            ConfigureActivityLogPermissions();
+            LoadActivityLogs();
+        }
+
+        private void ConfigureActivityLogPermissions()
+        {
+            bool isAdmin = DatabaseHelper.IsCurrentUserAdmin();
+            if (btnClearAllActivity != null)
+            {
+                btnClearAllActivity.IsEnabled = isAdmin;
+                btnClearAllActivity.ToolTip = isAdmin
+                    ? "Permanently delete all stored activity logs."
+                    : "Only administrators can clear all activity logs.";
+            }
+        }
+
+        private void BtnPrivacyPolicy_Click(object sender, RoutedEventArgs e)
+        {
+            var policy = new PrivacyPolicyWindow { Owner = this };
+            policy.ShowDialog();
+        }
+
+        private void EnsureActivityTypeCombo()
+        {
+            if (_actLogTypesLoaded || actFldType == null) return;
+
+            actFldType.Items.Clear();
+            string[] types =
+            {
+                "Login", "Logout", "Employee Added", "Employee Updated",
+                "Employee Activated", "Employee Deactivated",
+                "Attendance Added", "Attendance Updated", "Attendance Deleted",
+                "Fingerprint Registered", "Fingerprint Removed",
+                "Attendance Session Started", "Attendance Session Ended",
+                "Payroll View", "Payroll Processed", "Theme Changed", "Settings View",
+                "Activity Log Created", "Activity Log Updated", "Activity Log Deleted"
+            };
+            foreach (var t in types)
+                actFldType.Items.Add(t);
+
+            _actLogTypesLoaded = true;
+        }
+
+        private void LoadActivityLogs()
+        {
+            if (dgActivityLog == null) return;
+
+            try
+            {
+                string typeFilter = (cmbActType?.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "All Types";
+                var logs = DatabaseHelper.GetActivityLogs(
+                    actDateFrom?.SelectedDate,
+                    actDateTo?.SelectedDate,
+                    typeFilter,
+                    txtActSearch?.Text,
+                    limit: 500);
+
+                dgActivityLog.ItemsSource = logs;
+                ActivityLogCountLabel.Text =
+                    $"{logs.Count} record{(logs.Count == 1 ? "" : "s")} shown (most recent first)";
+            }
+            catch (Exception ex)
+            {
+                dgActivityLog.ItemsSource = null;
+                ActivityLogCountLabel.Text = "Failed to load activity log: " + ex.Message;
+            }
+        }
+
+        private void BtnRefreshActivity_Click(object sender, RoutedEventArgs e) => LoadActivityLogs();
+
+        private void DgActivityLog_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            _selectedActivityLog = dgActivityLog?.SelectedItem as ActivityLogEntry;
+            bool has = _selectedActivityLog != null;
+            if (btnEditActivity != null) btnEditActivity.IsEnabled = has;
+            if (btnDeleteActivity != null) btnDeleteActivity.IsEnabled = has;
+        }
+
+        private void BtnEditActivity_Click(object sender, RoutedEventArgs e)
+        {
+            if (_selectedActivityLog == null) return;
+
+            try
+            {
+                var editor = new ActivityLogEditWindow(_selectedActivityLog)
+                {
+                    Owner = this
+                };
+
+                if (editor.ShowDialog() != true)
+                    return;
+
+                bool ok = DatabaseHelper.UpdateActivityLog(
+                    _selectedActivityLog.ActivityId,
+                    editor.ActivityType,
+                    editor.Description,
+                    editor.ActivityTime,
+                    editor.IpAddress);
+
+                if (!ok)
+                {
+                    MessageBox.Show("Update failed. The entry may no longer exist.",
+                        "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                    return;
+                }
+
+                DatabaseHelper.LogActivity("Activity Log Updated",
+                    $"Updated activity log #{_selectedActivityLog.ActivityId} ({editor.ActivityType}).");
+                LoadActivityLogs();
+                LoadDashboardStats();
+                MessageBox.Show("Activity log entry updated.", "Success",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error opening or updating activity log:\n\n" + ex.Message,
+                    "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void BtnDeleteActivity_Click(object sender, RoutedEventArgs e)
+        {
+            if (_selectedActivityLog == null) return;
+
+            var confirm = MessageBox.Show(
+                $"Delete activity log #{_selectedActivityLog.ActivityId}?\n\n" +
+                $"Type: {_selectedActivityLog.ActivityType}\n" +
+                $"Description: {_selectedActivityLog.Description}\n\n" +
+                "This action cannot be undone.",
+                "Confirm Delete",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+
+            if (confirm != MessageBoxResult.Yes) return;
+
+            try
+            {
+                int id = _selectedActivityLog.ActivityId;
+                string summary = $"{_selectedActivityLog.ActivityType}: {_selectedActivityLog.Description}";
+                if (DatabaseHelper.DeleteActivityLog(id))
+                {
+                    DatabaseHelper.LogActivity("Activity Log Deleted",
+                        $"Removed activity log #{id} ({summary}).");
+                    CloseActivityLogForm();
+                    LoadActivityLogs();
+                    LoadDashboardStats();
+                    MessageBox.Show("Activity log entry deleted.", "Deleted",
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                else
+                {
+                    MessageBox.Show("Delete failed. The entry may no longer exist.",
+                        "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error deleting entry:\n\n" + ex.Message,
+                    "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void BtnClearAllActivity_Click(object sender, RoutedEventArgs e)
+        {
+            if (!DatabaseHelper.IsCurrentUserAdmin())
+            {
+                MessageBox.Show(
+                    "Only administrators can clear all activity logs.",
+                    "Permission Required",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
+            var confirm = MessageBox.Show(
+                "Permanently delete all stored activity log entries?\n\n" +
+                "This clears the full activity log table, not just the filtered rows shown here. " +
+                "This action cannot be undone.",
+                "Clear All Activity Logs",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+
+            if (confirm != MessageBoxResult.Yes) return;
+
+            try
+            {
+                if (btnClearAllActivity != null) btnClearAllActivity.IsEnabled = false;
+
+                int deletedCount = DatabaseHelper.ClearAllActivityLogs();
+                _selectedActivityLog = null;
+                CloseActivityLogForm();
+                LoadActivityLogs();
+                LoadDashboardStats();
+
+                MessageBox.Show(
+                    $"{deletedCount} activity log entr{(deletedCount == 1 ? "y" : "ies")} deleted.",
+                    "Activity Logs Cleared",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                MessageBox.Show(ex.Message, "Permission Required",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error clearing activity logs:\n\n" + ex.Message,
+                    "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                ConfigureActivityLogPermissions();
+            }
+        }
+
+        private void BtnSaveActivity_Click(object sender, RoutedEventArgs e)
+        {
+            HideActLogFormError();
+
+            string type = actFldType?.Text?.Trim();
+            string description = actFldDescription?.Text?.Trim();
+            string ip = actFldIp?.Text?.Trim();
+
+            if (string.IsNullOrWhiteSpace(type))
+            {
+                ShowActLogFormError("Activity type is required.");
+                return;
+            }
+            if (string.IsNullOrWhiteSpace(description))
+            {
+                ShowActLogFormError("Description is required.");
+                return;
+            }
+            if (!actFldDate.SelectedDate.HasValue)
+            {
+                ShowActLogFormError("Date is required.");
+                return;
+            }
+
+            DateTime activityTime;
+            try
+            {
+                activityTime = CombineDateAndTime(actFldDate.SelectedDate.Value, actFldTime?.Text);
+            }
+            catch (Exception ex)
+            {
+                ShowActLogFormError(ex.Message);
+                return;
+            }
+
+            try
+            {
+                if (_selectedActivityLog == null)
+                {
+                    ShowActLogFormError("No entry selected to update.");
+                    return;
+                }
+
+                bool ok = DatabaseHelper.UpdateActivityLog(
+                    _selectedActivityLog.ActivityId, type, description, activityTime, ip);
+                if (!ok)
+                {
+                    ShowActLogFormError("Update failed. The entry may no longer exist.");
+                    return;
+                }
+
+                DatabaseHelper.LogActivity("Activity Log Updated",
+                    $"Updated activity log #{_selectedActivityLog.ActivityId} ({type}).");
+                MessageBox.Show("Activity log entry updated.", "Success",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+
+                CloseActivityLogForm();
+                LoadActivityLogs();
+                LoadDashboardStats();
+            }
+            catch (Exception ex)
+            {
+                ShowActLogFormError("Error: " + ex.Message);
+            }
+        }
+
+        private void BtnCancelActivity_Click(object sender, RoutedEventArgs e)
+            => CloseActivityLogForm();
+
+        private void OpenActivityLogForm()
+        {
+            ActLogFormColumn.Width = new GridLength(340);
+            HideActLogFormError();
+        }
+
+        private void CloseActivityLogForm()
+        {
+            ActLogFormColumn.Width = new GridLength(0);
+            HideActLogFormError();
+        }
+
+        private void PopulateActivityLogForm(ActivityLogEntry entry)
+        {
+            actFldType.Text = entry.ActivityType ?? "";
+            actFldDescription.Text = entry.Description ?? "";
+            actFldDate.SelectedDate = entry.ActivityTime.Date;
+            actFldTime.Text = entry.ActivityTime.ToString("h:mm tt");
+            actFldIp.Text = string.IsNullOrWhiteSpace(entry.IpAddress) ||
+                            entry.IpAddress == "-" ||
+                            entry.IpAddress == "â€”"
+                ? "127.0.0.1"
+                : entry.IpAddress;
+        }
+
+        private static DateTime CombineDateAndTime(DateTime date, string timeText)
+        {
+            var day = date.Date;
+            if (string.IsNullOrWhiteSpace(timeText))
+                return day.Add(DateTime.Now.TimeOfDay);
+
+            if (DateTime.TryParse(timeText.Trim(), out var parsed))
+                return day.Add(parsed.TimeOfDay);
+
+            throw new FormatException("Invalid time. Use a format like 2:30 PM.");
+        }
+
+        private void ShowActLogFormError(string message)
+        {
+            ActLogFormErrorText.Text = message;
+            ActLogFormErrorBanner.Visibility = Visibility.Visible;
+        }
+
+        private void HideActLogFormError()
+        {
+            if (ActLogFormErrorBanner != null)
+                ActLogFormErrorBanner.Visibility = Visibility.Collapsed;
+        }
+
+        private void ActFilter_Changed(object sender, RoutedEventArgs e)
+        {
+            if (SettingsPanel?.Visibility != Visibility.Visible) return;
+            LoadActivityLogs();
+        }
+
+        private void TxtActSearch_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (ActSearchPlaceholder != null)
+            {
+                ActSearchPlaceholder.Visibility = string.IsNullOrEmpty(txtActSearch.Text)
+                    ? Visibility.Visible : Visibility.Collapsed;
+            }
+            if (SettingsPanel?.Visibility == Visibility.Visible)
+                LoadActivityLogs();
+        }
+
+        private void ThemeToggle_Changed(object sender, RoutedEventArgs e)
+        {
+            if (!_themeToggleReady) return;
+
+            bool wantLight = ThemeToggle.IsChecked == true;
+            string target = wantLight ? ThemeManager.Light : ThemeManager.Dark;
+            if (!string.Equals(target, ThemeManager.CurrentTheme, StringComparison.OrdinalIgnoreCase))
+                ThemeManager.ApplyTheme(target, persist: true, logActivity: true);
+
+            UpdateThemeLabels();
+            if (SettingsPanel.Visibility == Visibility.Visible)
+                LoadActivityLogs();
+        }
+
+        private void SyncThemeToggle()
+        {
+            if (ThemeToggle == null) return;
+            _themeToggleReady = false;
+            ThemeToggle.IsChecked = !ThemeManager.IsDark;
+            _themeToggleReady = true;
+        }
+
+        private void UpdateThemeLabels()
+        {
+            if (ThemeModeLabel == null) return;
+
+            if (ThemeManager.IsDark)
+            {
+                ThemeModeLabel.Text = "Dark mode";
+                ThemeModeDescription.Text =
+                    "Use dark mode for reduced eye strain in low-light environments.";
+            }
+            else
+            {
+                ThemeModeLabel.Text = "Light mode";
+                ThemeModeDescription.Text =
+                    "Use light mode for improved readability in bright environments.";
+            }
+        }
+
+        private void ThemeManager_ThemeChanged(object sender, EventArgs e)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                SyncThemeToggle();
+                UpdateThemeLabels();
+
+                if (_payPanelBuilt)
+                {
+                    _payPanelBuilt = false;
+                    PayrollPanel.Children.Clear();
+                    if (PayrollPanel.Visibility == Visibility.Visible)
+                        LoadPayrollPanel();
+                }
+
+                if (_reportsPanelBuilt)
+                {
+                    _reportsPanelBuilt = false;
+                    ReportsHost.Children.Clear();
+                    if (ReportsPanel.Visibility == Visibility.Visible)
+                        LoadReportsPanel();
+                }
+
+                if (_overlayOpen)
+                    SetSessionStatus(_sessionRunning);
+            });
+        }
+
+        private void ShowPlaceholder(string title, string icon, string subtitle)
+        {
+            PageTitle.Text = title;
+            PlaceholderTitle.Text = title;
+            PlaceholderIcon.Text = icon;
+            PlaceholderSub.Text = subtitle;
+            PlaceholderPanel.Visibility = Visibility.Visible;
+        }
+
+        // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+        //  EMPLOYEE MODULE
+        // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+
+        private void LoadEmployees(string search = "")
+        {
+            string filter = (cmbStatusFilter?.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "All";
+            try
+            {
+                var employees = DatabaseHelper.GetAllEmployees(search, filter);
+                dgEmployees.ItemsSource = employees;
+                EmpCountLabel.Text = $"{employees.Count} employee{(employees.Count == 1 ? "" : "s")}";
+            }
+            catch (Exception ex)
+            {
+                EmpCountLabel.Text = "Failed to load employees: " + ex.Message;
+            }
+        }
+
+        private void CmbStatusFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (dgEmployees == null) return;
+            LoadEmployees(txtSearch?.Text ?? "");
+        }
+
+        private void TxtSearch_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            SearchPlaceholder.Visibility = string.IsNullOrEmpty(txtSearch.Text)
+                ? Visibility.Visible : Visibility.Collapsed;
+            LoadEmployees(txtSearch.Text);
+        }
+
+        private void TxtSearch_GotFocus(object sender, RoutedEventArgs e)
+            => SearchPlaceholder.Visibility = Visibility.Collapsed;
+
+        private void TxtSearch_LostFocus(object sender, RoutedEventArgs e)
+        {
+            if (string.IsNullOrEmpty(txtSearch.Text))
+                SearchPlaceholder.Visibility = Visibility.Visible;
+        }
+
+        private void DgEmployees_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            _selectedEmployee = dgEmployees.SelectedItem as EmployeeInfo;
+            bool has = _selectedEmployee != null;
+            btnEditEmp.IsEnabled = has;
+            btnToggleActive.IsEnabled = has;
+
+            if (_selectedEmployee != null)
+            {
+                if (_selectedEmployee.IsActive)
+                {
+                    btnToggleActive.Content = "Deactivate";
+                    btnToggleActive.Background = MakeBrush(0x2A, 0x2A, 0x2A);
+                    btnToggleActive.Foreground = MakeBrush(0xCC, 0xCC, 0xCC);
+                }
+                else
+                {
+                    btnToggleActive.Content = "Activate";
+                    btnToggleActive.Background = MakeBrush(0x1A, 0x55, 0x1A);
+                    btnToggleActive.Foreground = MakeBrush(0x44, 0xCC, 0x44);
+                }
+            }
+            else
+            {
+                btnToggleActive.Content = "Deactivate";
+                btnToggleActive.Background = MakeBrush(0x2A, 0x2A, 0x2A);
+                btnToggleActive.Foreground = MakeBrush(0xCC, 0xCC, 0xCC);
+            }
+        }
+
+        private static SolidColorBrush MakeBrush(byte r, byte g, byte b)
+            => new SolidColorBrush(Color.FromRgb(r, g, b));
+
+        private void BtnAddEmployee_Click(object sender, RoutedEventArgs e)
+        {
+            _isEditMode = false;
+            FormModeLabel.Text = "Add Employee";
+            ClearEmployeeForm();
+            try
+            {
+                fldEmpId.Text = DatabaseHelper.GenerateNextEmployeeId();
+                fldEmpId.IsReadOnly = false;
+            }
+            catch { fldEmpId.Text = ""; }
+            OpenEmployeeForm();
+        }
+
+        private void BtnEditEmployee_Click(object sender, RoutedEventArgs e)
+        {
+            if (_selectedEmployee == null) return;
+            _isEditMode = true;
+            FormModeLabel.Text = "Edit Employee";
+            PopulateEmployeeForm(_selectedEmployee);
+            fldEmpId.IsReadOnly = true;
+            OpenEmployeeForm();
+        }
+
+        private void BtnToggleActive_Click(object sender, RoutedEventArgs e)
+        {
+            if (_selectedEmployee == null) return;
+            bool willActivate = !_selectedEmployee.IsActive;
+            string action = willActivate ? "Activate" : "Deactivate";
+            string verb = willActivate ? "activate" : "deactivate";
+            string outcome = willActivate ? "active and able to log in" : "deactivated";
+
+            var confirm = MessageBox.Show(
+                $"{action} employee '{_selectedEmployee.FullName}' ({_selectedEmployee.EmployeeId})?\n\n" +
+                $"The employee will be {outcome}.",
+                $"Confirm {action}",
+                MessageBoxButton.YesNo,
+                willActivate ? MessageBoxImage.Question : MessageBoxImage.Warning);
+
+            if (confirm != MessageBoxResult.Yes) return;
+            try
+            {
+                bool ok = DatabaseHelper.SetEmployeeActive(_selectedEmployee.EmployeeId, willActivate);
+                if (ok)
+                {
+                    DatabaseHelper.LogActivity(
+                        willActivate ? "Employee Activated" : "Employee Deactivated",
+                        $"Employee {_selectedEmployee.EmployeeId} ({_selectedEmployee.FullName}) was {verb}d.");
+                    MessageBox.Show($"Employee {verb}d successfully.", "Done",
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                    LoadEmployees(txtSearch.Text);
+                    CloseEmployeeForm();
+                }
+                else
+                {
+                    MessageBox.Show($"{action} failed. Please try again.", "Error",
+                        MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error: " + ex.Message, "Error",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void BtnSaveEmployee_Click(object sender, RoutedEventArgs e)
+        {
+            HideFormError();
+            EmployeeInfo emp = GetFormEmployee();
+            if (emp == null) return;
+            try
+            {
+                bool ok;
+                if (_isEditMode)
+                {
+                    emp.IsActive = _selectedEmployee?.IsActive ?? true;
+                    ok = DatabaseHelper.UpdateEmployee(emp);
+                    if (ok)
+                        DatabaseHelper.LogActivity("Employee Updated",
+                            $"Employee {emp.EmployeeId} ({emp.FullName}) was updated.");
+                }
+                else
+                {
+                    ok = DatabaseHelper.AddEmployee(emp);
+                    if (ok)
+                        DatabaseHelper.LogActivity("Employee Added",
+                            $"New employee {emp.EmployeeId} ({emp.FullName}) was registered.");
+                }
+
+                if (ok)
+                {
+                    LoadEmployees(txtSearch.Text);
+                    CloseEmployeeForm();
+                    MessageBox.Show(
+                        _isEditMode ? "Employee updated successfully." : "Employee added successfully.",
+                        "Success", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                else
+                {
+                    ShowFormError("Save failed. Please check the data and try again.");
+                }
+            }
+            catch (Exception ex)
+            {
+                string msg = ex.Message;
+                if (msg.Contains("Duplicate entry"))
+                {
+                    if (msg.Contains("phone_number")) ShowFormError("Phone number already in use.");
+                    else if (msg.Contains("email")) ShowFormError("Email address already in use.");
+                    else if (msg.Contains("sss_num")) ShowFormError("SSS number already in use.");
+                    else if (msg.Contains("tin_num")) ShowFormError("TIN number already in use.");
+                    else if (msg.Contains("philhealth_num")) ShowFormError("PhilHealth number already in use.");
+                    else if (msg.Contains("hdmf_num")) ShowFormError("HDMF number already in use.");
+                    else if (msg.Contains("employee_id")) ShowFormError("Employee ID already exists.");
+                    else ShowFormError("Duplicate value: " + msg);
+                }
+                else ShowFormError("Error: " + msg);
+            }
+        }
+
+        private void BtnCancelEmployee_Click(object sender, RoutedEventArgs e)
+            => CloseEmployeeForm();
+
+        private void OpenEmployeeForm()
+        {
+            FormColumn.Width = new GridLength(390);
+            HideFormError();
+        }
+
+        private void CloseEmployeeForm()
+        {
+            FormColumn.Width = new GridLength(0);
+        }
+
+        private void PopulateEmployeeForm(EmployeeInfo emp)
+        {
+            fldEmpId.Text = emp.EmployeeId;
+            fldFirstName.Text = emp.FirstName;
+            fldLastName.Text = emp.LastName;
+            fldPosition.Text = emp.Position;
+            fldEmail.Text = emp.Email;
+            fldPhone.Text = emp.PhoneNumber;
+            fldMonthlyRate.Text = emp.MonthlyRate.ToString("F2");
+            fldSss.Text = emp.SssNum;
+            fldTin.Text = emp.TinNum;
+            fldPhilhealth.Text = emp.PhilhealthNum;
+            fldHdmf.Text = emp.HdmfNum;
+            fldDob.SelectedDate = emp.DateOfBirth;
+            fldDateHired.SelectedDate = emp.DateHired;
+            foreach (ComboBoxItem item in fldGender.Items)
+            {
+                if (item.Content?.ToString() == emp.Gender)
+                { fldGender.SelectedItem = item; break; }
+            }
+        }
+
+        private void ClearEmployeeForm()
+        {
+            fldEmpId.Text = ""; fldFirstName.Text = ""; fldLastName.Text = "";
+            fldPosition.Text = ""; fldEmail.Text = ""; fldPhone.Text = "";
+            fldMonthlyRate.Text = ""; fldSss.Text = ""; fldTin.Text = "";
+            fldPhilhealth.Text = ""; fldHdmf.Text = "";
+            fldDob.SelectedDate = null; fldDateHired.SelectedDate = null;
+            fldGender.SelectedIndex = 0;
+        }
+
+        private EmployeeInfo GetFormEmployee()
+        {
+            string empId = fldEmpId.Text.Trim().ToUpper();
+            string firstName = fldFirstName.Text.Trim();
+            string lastName = fldLastName.Text.Trim();
+            string position = fldPosition.Text.Trim();
+            string phone = fldPhone.Text.Trim();
+            string rateStr = fldMonthlyRate.Text.Trim();
+            string sss = fldSss.Text.Trim();
+            string tin = fldTin.Text.Trim();
+            string ph = fldPhilhealth.Text.Trim();
+            string hdmf = fldHdmf.Text.Trim();
+
+            if (string.IsNullOrWhiteSpace(empId)) { ShowFormError("Employee ID is required."); return null; }
+            if (empId.Length < 5) { ShowFormError("Employee ID must be â‰¥ 5 chars."); return null; }
+            if (string.IsNullOrWhiteSpace(firstName)) { ShowFormError("First name is required."); return null; }
+            if (string.IsNullOrWhiteSpace(lastName)) { ShowFormError("Last name is required."); return null; }
+            if (string.IsNullOrWhiteSpace(position)) { ShowFormError("Position is required."); return null; }
+            if (string.IsNullOrWhiteSpace(phone)) { ShowFormError("Phone number is required."); return null; }
+            if (!IsValidPhilippineNumber(phone)) { ShowFormError("Phone: use 09XXXXXXXXX or +639XXXXXXXXX."); return null; }
+            if (string.IsNullOrWhiteSpace(sss)) { ShowFormError("SSS number is required."); return null; }
+            if (string.IsNullOrWhiteSpace(tin)) { ShowFormError("TIN number is required."); return null; }
+            if (string.IsNullOrWhiteSpace(ph)) { ShowFormError("PhilHealth number is required."); return null; }
+            if (string.IsNullOrWhiteSpace(hdmf)) { ShowFormError("HDMF number is required."); return null; }
+            if (!decimal.TryParse(rateStr, out decimal rate) || rate < 0)
+            { ShowFormError("Monthly rate must be a valid positive number."); return null; }
+
+            string gender = (fldGender.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "";
+            if (gender == "") gender = null;
+
+            return new EmployeeInfo
+            {
+                EmployeeId = empId,
+                FirstName = firstName,
+                LastName = lastName,
+                Position = position,
+                Gender = gender,
+                DateOfBirth = fldDob.SelectedDate,
+                DateHired = fldDateHired.SelectedDate,
+                Email = string.IsNullOrWhiteSpace(fldEmail.Text) ? null : fldEmail.Text.Trim(),
+                PhoneNumber = phone,
+                MonthlyRate = rate,
+                SssNum = sss,
+                TinNum = tin,
+                PhilhealthNum = ph,
+                HdmfNum = hdmf,
+                IsActive = true
+            };
+        }
+
+        private void FldPhone_PreviewTextInput(object sender, System.Windows.Input.TextCompositionEventArgs e)
+        {
+            var box = (TextBox)sender;
+            if (e.Text == "+")
+            { e.Handled = !(box.Text.Length == 0 && box.SelectionStart == 0); return; }
+            e.Handled = !e.Text.All(char.IsDigit);
+        }
+
+        private void FldPhone_Pasting(object sender, DataObjectPastingEventArgs e)
+        {
+            if (e.DataObject.GetDataPresent(typeof(string)))
+            {
+                string pasted = (string)e.DataObject.GetData(typeof(string));
+                string clean = "";
+                foreach (char c in pasted)
+                {
+                    if (char.IsDigit(c)) clean += c;
+                    else if (c == '+' && clean.Length == 0) clean += c;
+                }
+                e.DataObject = new DataObject(typeof(string), clean);
+            }
+            else e.CancelCommand();
+        }
+
+        private static bool IsValidPhilippineNumber(string phone)
+        {
+            if (string.IsNullOrWhiteSpace(phone)) return false;
+            string p = phone.Trim();
+            if (p.StartsWith("+63"))
+                return p.Length == 13 && p.Substring(3).All(char.IsDigit);
+            if (p.StartsWith("09"))
+                return p.Length == 11 && p.All(char.IsDigit);
+            return false;
+        }
+
+        private void ShowFormError(string msg)
+        {
+            FormErrorText.Text = "âš   " + msg;
+            FormErrorBanner.Visibility = Visibility.Visible;
+        }
+
+        private void HideFormError()
+            => FormErrorBanner.Visibility = Visibility.Collapsed;
+
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        //  Logout
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        private void BtnLogout_Click(object sender, RoutedEventArgs e)
+        {
+            if (_sessionRunning)
+            {
+                MessageBox.Show("Please stop the attendance scanner before logging out.",
+                    "Scanner Active", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var result = MessageBox.Show(
+                "Are you sure you want to log out?", "Confirm Logout",
+                MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (result != MessageBoxResult.Yes) return;
+
+            DatabaseHelper.LogActivity("Logout", "User logged out of the system");
+            DatabaseHelper.ClearSession();
+            _clockTimer.Stop();
+
+            var login = new LoginWindow();
+            login.Show();
+            this.Close();
+        }
+
+        // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+        //  ATTENDANCE MODULE
+        // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+
+        private void LoadAttendanceLogs()
+        {
+            try
+            {
+                if (dgAttendance == null || AttCountLabel == null ||
+                    attDateFrom == null || attDateTo == null) return;
+
+                DateTime? from = attDateFrom.SelectedDate;
+                DateTime? to = attDateTo.SelectedDate;
+                string search = txtAttSearch?.Text ?? "";
+                string lt = (cmbAttLogType?.SelectedItem as ComboBoxItem)?.Content?.ToString();
+                if (lt == "All Types") lt = null;
+
+                // Fix #4: Read and apply the verification-method filter
+                string method = (cmbAttMethod?.SelectedItem as ComboBoxItem)?.Content?.ToString();
+                if (method == "All Methods") method = null;
+
+                var logs = DatabaseHelper.GetAttendanceLogs(from, to, null, lt, search);
+
+                // Apply method filter client-side (not passed to DB query)
+                if (!string.IsNullOrEmpty(method))
+                    logs = logs.Where(l =>
+                        string.Equals(l.VerificationMethod, method, StringComparison.OrdinalIgnoreCase)
+                    ).ToList();
+
+                dgAttendance.ItemsSource = logs;
+                AttCountLabel.Text = $"{logs.Count} record{(logs.Count == 1 ? "" : "s")}";
+            }
+            catch (Exception ex)
+            {
+                if (AttCountLabel != null)
+                    AttCountLabel.Text = "Load error: " + ex.Message;
+            }
+        }
+
+        private void AttFilter_Changed(object sender, SelectionChangedEventArgs e)
+            => LoadAttendanceLogs();
+
+        private void AttFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
+            => LoadAttendanceLogs();
+
+        private void BtnRefreshAtt_Click(object sender, RoutedEventArgs e)
+            => LoadAttendanceLogs();
+
+        private void TxtAttSearch_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            AttSearchPlaceholder.Visibility = string.IsNullOrEmpty(txtAttSearch.Text)
+                ? Visibility.Visible : Visibility.Collapsed;
+            LoadAttendanceLogs();
+        }
+
+        private void TxtAttSearch_GotFocus(object sender, RoutedEventArgs e)
+            => AttSearchPlaceholder.Visibility = Visibility.Collapsed;
+
+        private void TxtAttSearch_LostFocus(object sender, RoutedEventArgs e)
+        {
+            if (string.IsNullOrEmpty(txtAttSearch.Text))
+                AttSearchPlaceholder.Visibility = Visibility.Visible;
+        }
+
+        private void DgAttendance_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            _selectedLog = dgAttendance.SelectedItem as AttendanceLog;
+            bool has = _selectedLog != null;
+            btnEditLog.IsEnabled = has;
+            btnDeleteLog.IsEnabled = has;
+        }
+
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        //  MANUAL ATTENDANCE
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        private void BtnManualAttendance_Click(object sender, RoutedEventArgs e)
+        {
+            _attIsEditMode = false;
+            OpenAttFormManual();
+            LoadEmployeesIntoCombo();
+            ClearManualAttForm();
+            AttFormTitle.Text = "Manual Attendance";
+            AttFormIcon.Text = "âœ";
+        }
+
+        private void BtnEditLog_Click(object sender, RoutedEventArgs e)
+        {
+            if (_selectedLog == null) return;
+            _attIsEditMode = true;
+            OpenAttFormManual();
+            LoadEmployeesIntoCombo();
+            PopulateManualAttForm(_selectedLog);
+            AttFormTitle.Text = "Edit Attendance Log";
+            AttFormIcon.Text = "âœŽ";
+        }
+
+        private void BtnDeleteLog_Click(object sender, RoutedEventArgs e)
+        {
+            if (_selectedLog == null) return;
+
+            var confirm = MessageBox.Show(
+                $"Delete attendance log #{_selectedLog.LogId}?\n\n" +
+                $"Employee: {_selectedLog.DisplayName}\n" +
+                $"Type: {_selectedLog.LogTypeDisplay}  |  {_selectedLog.LogDateStr} {_selectedLog.LogTimeStr}",
+                "Confirm Delete",
+                MessageBoxButton.YesNo, MessageBoxImage.Warning);
+
+            if (confirm != MessageBoxResult.Yes) return;
+
+            try
+            {
+                bool ok = DatabaseHelper.DeleteAttendanceLog(_selectedLog.LogId);
+                if (ok)
+                {
+                    DatabaseHelper.LogActivity("Attendance Deleted",
+                        $"Log #{_selectedLog.LogId} for {_selectedLog.EmployeeId} deleted.");
+                    MessageBox.Show("Record deleted.", "Done",
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                    LoadAttendanceLogs();
+                    CloseAttForm();
+                }
+                else
+                {
+                    MessageBox.Show("Delete failed.", "Error",
+                        MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error: " + ex.Message, "Error",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        private void BtnSaveAttendanceLog_Click(object sender, RoutedEventArgs e)
+        {
+            HideAttFormError();
+
+            var empItem = cmbManualEmployee.SelectedItem as AttendanceEmployeeItem;
+            if (empItem == null)
+            { ShowAttFormError("Please select an employee."); return; }
+
+            string logType = (cmbManualLogType.SelectedItem as ComboBoxItem)?.Content?.ToString();
+            if (string.IsNullOrEmpty(logType))
+            { ShowAttFormError("Please select a log type."); return; }
+
+            // Fix #2: validate and read the date from the picker
+            if (!attManualDate.SelectedDate.HasValue)
+            { ShowAttFormError("Please select a date."); return; }
+
+            string timeStr = fldManualTime.Text.Trim();
+            if (!TimeSpan.TryParse(timeStr, out TimeSpan ts))
+            { ShowAttFormError("Time must be in HH:MM:SS format (24-hour)."); return; }
+
+            DateTime logTime = attManualDate.SelectedDate.Value.Date + ts;
+            string notes = fldManualNotes.Text.Trim();
+
+            try
+            {
+                bool ok;
+                if (_attIsEditMode && _selectedLog != null)
+                {
+                    var updated = new AttendanceLog
+                    {
+                        LogId = _selectedLog.LogId,
+                        EmployeeId = empItem.EmployeeId,
+                        LogType = logType,
+                        LogTime = logTime,
+                        VerificationMethod = "Manual",
+                        Notes = notes,
+                        IsVerified = true
+                    };
+                    ok = DatabaseHelper.UpdateAttendanceLog(updated);
+                    if (ok)
+                        DatabaseHelper.LogActivity("Attendance Updated",
+                            $"Log #{_selectedLog.LogId} for {empItem.EmployeeId} updated to {logTime:yyyy-MM-dd HH:mm}.");
+                }
+                else
+                {
+                    var newLog = new AttendanceLog
+                    {
+                        EmployeeId = empItem.EmployeeId,
+                        LogType = logType,
+                        LogTime = logTime,
+                        VerificationMethod = "Manual",
+                        Notes = notes,
+                        IsVerified = true
+                    };
+                    long newId = DatabaseHelper.AddAttendanceLog(newLog);
+                    ok = newId > 0;
+                    if (ok)
+                        DatabaseHelper.LogActivity("Attendance Added",
+                            $"Manual attendance #{newId} for {empItem.EmployeeId} â€” {logType} on {logTime:yyyy-MM-dd}.");
+                }
+
+                if (ok)
+                {
+                    LoadAttendanceLogs();
+                    CloseAttForm();
+                    MessageBox.Show(
+                        _attIsEditMode ? "Log updated successfully." : "Attendance recorded successfully.",
+                        "Success", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                else
+                {
+                    ShowAttFormError("Save failed. Please check data and try again.");
+                }
+            }
+            catch (Exception ex)
+            {
+                ShowAttFormError("Error: " + ex.Message);
+            }
+        }
+
+        private void BtnCancelAttForm_Click(object sender, RoutedEventArgs e)
+            => CloseAttForm();
+
+        // â”€â”€ Manual form helpers â”€â”€
+        private void LoadEmployeesIntoCombo()
+        {
+            try
+            {
+                var items = DatabaseHelper.GetEmployeesForAttendance();
+                cmbManualEmployee.ItemsSource = items;
+                if (items.Count > 0) cmbManualEmployee.SelectedIndex = 0;
+            }
+            catch { }
+        }
+
+        private void ClearManualAttForm()
+        {
+            cmbManualEmployee.SelectedIndex = -1;
+            cmbManualLogType.SelectedIndex = 0;
+
+            // Fix #2: always ensure today's date is visible and editable
+            attManualDate.SelectedDate = DateTime.Today;
+            attManualDate.DisplayDate = DateTime.Today;
+
+            fldManualTime.Text = DateTime.Now.ToString("HH:mm:ss");
+            fldManualNotes.Text = "";
+            fldManualLogId.Text = "(new record)";
+            HideAttFormError();
+        }
+
+        private void PopulateManualAttForm(AttendanceLog log)
+        {
+            var items = cmbManualEmployee.ItemsSource as List<AttendanceEmployeeItem>;
+            if (items != null)
+            {
+                var item = items.FirstOrDefault(i => i.EmployeeId == log.EmployeeId);
+                if (item != null) cmbManualEmployee.SelectedItem = item;
+            }
+
+            foreach (ComboBoxItem ci in cmbManualLogType.Items)
+            {
+                if (ci.Content?.ToString() == log.LogType)
+                { cmbManualLogType.SelectedItem = ci; break; }
+            }
+
+            // Fix #2: explicitly set both SelectedDate AND DisplayDate so the
+            // date is always visible and correct when editing an existing record
+            attManualDate.SelectedDate = log.LogTime.Date;
+            attManualDate.DisplayDate = log.LogTime.Date;
+
+            fldManualTime.Text = log.LogTime.ToString("HH:mm:ss");
+            fldManualNotes.Text = log.Notes ?? "";
+            fldManualLogId.Text = log.LogId.ToString();
+            HideAttFormError();
+        }
+
+        private void ShowAttFormError(string msg)
+        {
+            AttFormErrorText.Text = "âš   " + msg;
+            AttFormErrorBanner.Visibility = Visibility.Visible;
+        }
+
+        private void HideAttFormError()
+            => AttFormErrorBanner.Visibility = Visibility.Collapsed;
+
+        // â”€â”€ Form panel open/close â”€â”€
+        private void OpenAttFormManual()
+        {
+            AttFormColumn.Width = new GridLength(420);
+            ManualAttScroll.Visibility = Visibility.Visible;
+            FingerprintRegPanel.Visibility = Visibility.Collapsed;
+            AttFormFooter.Visibility = Visibility.Visible;
+            HideAttFormError();
+        }
+
+        private void OpenAttFormFingerprint()
+        {
+            AttFormColumn.Width = new GridLength(420);
+            ManualAttScroll.Visibility = Visibility.Collapsed;
+            FingerprintRegPanel.Visibility = Visibility.Visible;
+            AttFormFooter.Visibility = Visibility.Collapsed;
+        }
+
+        private void CloseAttForm()
+        {
+            // Cancel any in-progress registration safely
+            CancelFingerprintRegistration();
+
+            AttFormColumn.Width = new GridLength(0);
+            ManualAttScroll.Visibility = Visibility.Visible;
+            FingerprintRegPanel.Visibility = Visibility.Collapsed;
+            AttFormFooter.Visibility = Visibility.Visible;
+        }
+
+        // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+        //  FIX #1 & #3 â€” FINGERPRINT REGISTRATION  (5-scan flow)
+        // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+
+        private void BtnFingerprintRegistration_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                var items = DatabaseHelper.GetEmployeesForAttendance();
+                cmbFingerprintEmployee.ItemsSource = items;
+                cmbFingerprintEmployee.SelectedIndex = -1;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Could not load employees: " + ex.Message, "Error",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+
+            ResetFingerprintRegistrationUI();
+            AttFormTitle.Text = "Fingerprint Registration";
+            AttFormIcon.Text = "ðŸ–";
+            OpenAttFormFingerprint();
+        }
+
+        // Fix #3: Close button â€” cancels any in-progress scan AND closes the panel
+        private void BtnCloseFingerprintReg_Click(object sender, RoutedEventArgs e)
+        {
+            CancelFingerprintRegistration();
+            CloseAttForm();
+        }
+
+        // Fix #3: Cancel button â€” cancels an in-progress scan WITHOUT closing the panel
+        //  Allows the operator to restart the registration for the same employee.
+        private void BtnCancelFingerprintReg_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_regInProgress) return;
+
+            CancelFingerprintRegistration();
+
+            // Restore UI to "ready to start" state so operator can retry
+            FpScanStatus.Text = "Registration cancelled. Click Register Fingerprint to try again.";
+            FpScanIcon.Text = "ðŸ–";
+            FpProgressFill.Width = 0;
+            FpScanCountText.Text = "";
+
+            var item = cmbFingerprintEmployee.SelectedItem as AttendanceEmployeeItem;
+            if (item != null)
+            {
+                UpdateFingerprintRegisterButtonState();
+                btnDeleteFingerprint.IsEnabled = DatabaseHelper.HasBiometricTemplate(item.EmployeeId);
+            }
+        }
+
+        private void CancelFingerprintRegistration()
+        {
+            if (_regInProgress)
+            {
+                _regCts?.Cancel();
+                _regInProgress = false;
+                _regScansDone = 0;
+                _regScanSamples?.Clear();
+            }
+        }
+
+        private void ResetFingerprintRegistrationUI()
+        {
+            FpEmployeeCard.Visibility = Visibility.Collapsed;
+            chkFingerprintConsent.IsChecked = false;
+            chkFingerprintConsent.IsEnabled = true;
+            chkFingerprintConsent.Visibility = Visibility.Collapsed;
+            FpScanArea.Visibility = Visibility.Collapsed;
+            FpNoSelectionMsg.Visibility = Visibility.Visible;
+            FpProgressBar.Visibility = Visibility.Collapsed;
+            FpScanCountText.Visibility = Visibility.Collapsed;
+            FpProgressFill.Width = 0;
+            btnDoRegisterFingerprint.IsEnabled = false;
+            btnDeleteFingerprint.IsEnabled = false;
+            FpFooterNote.Text = "Select an employee to begin registration.";
+        }
+
+        private void CmbFingerprintEmployee_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            // Cancel any running registration when the employee selection changes
+            CancelFingerprintRegistration();
+
+            var item = cmbFingerprintEmployee.SelectedItem as AttendanceEmployeeItem;
+            if (item == null)
+            {
+                FpEmployeeCard.Visibility = Visibility.Collapsed;
+                FpScanArea.Visibility = Visibility.Collapsed;
+                FpNoSelectionMsg.Visibility = Visibility.Visible;
+                FpProgressBar.Visibility = Visibility.Collapsed;
+                FpScanCountText.Visibility = Visibility.Collapsed;
+                chkFingerprintConsent.IsChecked = false;
+                chkFingerprintConsent.Visibility = Visibility.Collapsed;
+                btnDoRegisterFingerprint.IsEnabled = false;
+                btnDeleteFingerprint.IsEnabled = false;
+                return;
+            }
+
+            FpNoSelectionMsg.Visibility = Visibility.Collapsed;
+            FpEmployeeCard.Visibility = Visibility.Visible;
+            chkFingerprintConsent.IsChecked = false;
+            chkFingerprintConsent.IsEnabled = true;
+            chkFingerprintConsent.Visibility = Visibility.Visible;
+            FpEmpName.Text = item.FullName;
+            FpEmpId.Text = item.EmployeeId;
+            FpEmpPosition.Text = item.Position;
+
+            bool hasTemplate = DatabaseHelper.HasBiometricTemplate(item.EmployeeId);
+            FpEnrolledBadge.Visibility = hasTemplate ? Visibility.Visible : Visibility.Collapsed;
+            FpNotEnrolledBadge.Visibility = hasTemplate ? Visibility.Collapsed : Visibility.Visible;
+
+            btnDoRegisterFingerprint.Content = hasTemplate
+                ? "ðŸ–  Re-register Fingerprint" : "ðŸ–  Register Fingerprint";
+            btnDoRegisterFingerprint.IsEnabled = false;
+            btnDeleteFingerprint.IsEnabled = hasTemplate;
+
+            FpScanArea.Visibility = Visibility.Collapsed;
+            FpProgressBar.Visibility = Visibility.Collapsed;
+            FpScanCountText.Visibility = Visibility.Collapsed;
+            FpScanStatus.Text = "Waiting for scannerâ€¦";
+            FpFooterNote.Text = hasTemplate
+                ? $"{item.FullName} already has a fingerprint on file. Check consent to re-register."
+                : $"Ready to enrol {item.FullName}. Check consent to enable fingerprint registration.";
+
+            _regTargetEmployeeId = item.EmployeeId;
+        }
+
+        private void ChkFingerprintConsent_Changed(object sender, RoutedEventArgs e)
+        {
+            UpdateFingerprintRegisterButtonState();
+        }
+
+        private void UpdateFingerprintRegisterButtonState()
+        {
+            bool hasEmployee = cmbFingerprintEmployee?.SelectedItem is AttendanceEmployeeItem;
+            bool hasConsent = chkFingerprintConsent?.IsChecked == true;
+            if (btnDoRegisterFingerprint != null)
+                btnDoRegisterFingerprint.IsEnabled = hasEmployee && hasConsent && !_regInProgress;
+        }
+
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        //  Fix #1: 5-scan enrollment flow using DigitalPersona DPUruNet
+        //
+        //  â€¢ Uses FingerprintServiceFactory.Create() so it auto-selects the
+        //    real DigitalPersona device when available, or simulated otherwise.
+        //  â€¢ After 5 successful scans, fuses all samples into a single
+        //    high-quality enrollment template via DigitalPersona's Enrollment
+        //    class (far more accurate than just saving the last scan).
+        //  â€¢ A failed scan does NOT reset the counter â€” just prompts retry.
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        private async void BtnDoRegisterFingerprint_Click(object sender, RoutedEventArgs e)
+        {
+            var item = cmbFingerprintEmployee.SelectedItem as AttendanceEmployeeItem;
+            if (item == null) return;
+            if (chkFingerprintConsent.IsChecked != true)
+            {
+                FpScanStatus.Text = "Consent is required before biometric fingerprint enrollment.";
+                FpFooterNote.Text = "Check the biometric data consent agreement to continue.";
+                return;
+            }
+
+            // Reset scan state
+            _regScansDone = 0;
+            _regScanSamples = new List<byte[]>();
+            _regInProgress = true;
+            chkFingerprintConsent.IsEnabled = false;
+
+            btnDoRegisterFingerprint.IsEnabled = false;
+            btnDeleteFingerprint.IsEnabled = false;
+            FpScanArea.Visibility = Visibility.Visible;
+            FpProgressBar.Visibility = Visibility.Visible;
+            FpScanCountText.Visibility = Visibility.Visible;
+            FpProgressFill.Width = 0;
+            FpScanIcon.Text = "ðŸ–";
+
+            _regCts = new CancellationTokenSource();
+
+            try
+            {
+                if (!FingerprintDeviceGate.TryAcquire(FingerprintDeviceGate.OwnerRegistration))
+                {
+                    string owner = FingerprintDeviceGate.CurrentOwner ?? "another module";
+                    FpScanStatus.Text = $"âš   Reader in use ({owner}). Stop the other session first.";
+                    UpdateFingerprintRegisterButtonState();
+                    _regInProgress = false;
+                    return;
+                }
+
+                // Fix #6: use the factory â€” tries DigitalPersona, falls back to simulation
+                if (_fingerprintService == null || !_fingerprintService.IsDeviceConnected)
+                {
+                    DisposeCurrentFingerprintService();
+                    _fingerprintService = FingerprintServiceFactory.Create();
+
+                    // Wire status events for registration
+                    _fingerprintService.StatusChanged -= OnRegScannerStatus;
+                    _fingerprintService.StatusChanged += OnRegScannerStatus;
+                    _fingerprintService.ErrorOccurred -= OnRegScannerError;
+                    _fingerprintService.ErrorOccurred += OnRegScannerError;
+                }
+
+                FpScanStatus.Text = "Initializing deviceâ€¦";
+                bool init = await _fingerprintService.InitializeAsync();
+
+                if (!init || _regCts.IsCancellationRequested)
+                {
+                    FingerprintDeviceGate.Release(FingerprintDeviceGate.OwnerRegistration);
+                    FpScanStatus.Text = "âš   Device initialization failed. " +
+                                        "Ensure the DigitalPersona reader is connected and try again.";
+                    UpdateFingerprintRegisterButtonState();
+                    _regInProgress = false;
+                    return;
+                }
+
+                // â”€â”€ 5-scan loop â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                while (_regScansDone < RequiredScans && !_regCts.IsCancellationRequested)
+                {
+                    FpScanCountText.Text = $"Scan  {_regScansDone + 1}  /  {RequiredScans}";
+                    FpScanStatus.Text = $"Place finger on scannerâ€¦ ({_regScansDone + 1}/{RequiredScans})";
+
+                    byte[] template = null;
+                    bool scanOk = false;
+
+                    try
+                    {
+                        template = await _fingerprintService.CaptureTemplateAsync(_regCts.Token);
+                        scanOk = template != null && template.Length > 0;
+                    }
+                    catch (OperationCanceledException) { break; }
+                    catch (Exception scanEx)
+                    {
+                        // Fix #1: scan failure does NOT reset the entire process â€” just retry
+                        FpScanStatus.Text = $"âš   Scan failed ({scanEx.Message}) â€” " +
+                                            "lift finger and try againâ€¦";
+                        try { await Task.Delay(1200, _regCts.Token); } catch { break; }
+                        continue;
+                    }
+
+                    if (!scanOk)
+                    {
+                        FpScanStatus.Text = "âš   Poor quality scan â€” lift finger and try againâ€¦";
+                        try { await Task.Delay(1200, _regCts.Token); } catch { break; }
+                        continue;
+                    }
+
+                    _regScansDone++;
+                    _regScanSamples.Add(template);
+
+                    // Update progress bar
+                    double pct = (double)_regScansDone / RequiredScans;
+                    FpProgressFill.Width = 160 * pct;
+                    FpScanCountText.Text = $"Scan  {_regScansDone}  /  {RequiredScans}  âœ”";
+                    FpScanStatus.Text = _regScansDone < RequiredScans
+                        ? $"âœ…  Scan {_regScansDone} captured â€” lift finger, then scan againâ€¦"
+                        : "âœ…  All 5 scans captured â€” building templateâ€¦";
+
+                    if (_regScansDone < RequiredScans)
+                    {
+                        // Brief pause so the user can lift their finger
+                        try { await Task.Delay(900, _regCts.Token); } catch { break; }
+                    }
+                }
+
+                if (_regCts.IsCancellationRequested)
+                {
+                    FpScanStatus.Text = "Registration cancelled.";
+                    return;
+                }
+
+                if (_regScansDone < RequiredScans)
+                {
+                    FpScanStatus.Text =
+                        $"âš   Only {_regScansDone}/{RequiredScans} scans completed. " +
+                        "Please try again.";
+                    UpdateFingerprintRegisterButtonState();
+                    _regInProgress = false;
+                    return;
+                }
+
+                // â”€â”€ Build final enrollment template â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                // Fix #1: fuse all 5 samples using DPUruNet Enrollment class
+                // (much more accurate than storing a single scan).
+                byte[] finalTemplate;
+                int avgQuality = 90;
+
+                try
+                {
+                    FpScanStatus.Text = "Fusing 5 scans into enrollment templateâ€¦";
+                    finalTemplate = await Task.Run(() =>
+                        FingerprintServiceFactory.CreateEnrollmentTemplate(
+                            _fingerprintService, _regScanSamples));
+                }
+                catch (Exception fusionEx)
+                {
+                    // Fall back to using the last captured sample
+                    finalTemplate = _regScanSamples[_regScanSamples.Count - 1];
+                    FpScanStatus.Text =
+                        $"âš   Template fusion failed ({fusionEx.Message}). " +
+                        "Using last scan as templateâ€¦";
+                }
+
+                bool saved = DatabaseHelper.SaveBiometricTemplate(
+                    item.EmployeeId, finalTemplate, avgQuality);
+
+                if (saved)
+                {
+                    FpScanStatus.Text = "âœ…  Fingerprint registered successfully!";
+                    FpScanIcon.Text = "âœ…";
+                    DatabaseHelper.LogActivity("Fingerprint Registered",
+                        $"Fingerprint enrolled for {item.EmployeeId} ({item.FullName}) â€” " +
+                        $"{RequiredScans} scans fused.");
+
+                    FpEnrolledBadge.Visibility = Visibility.Visible;
+                    FpNotEnrolledBadge.Visibility = Visibility.Collapsed;
+                    btnDoRegisterFingerprint.Content = "ðŸ–  Re-register Fingerprint";
+                    btnDeleteFingerprint.IsEnabled = true;
+                    FpFooterNote.Text =
+                        $"âœ…  {item.FullName} fingerprint enrolled ({RequiredScans} scans).";
+
+                    // Refresh the combo list so the "Enrolled" badge updates
+                    var refreshed = DatabaseHelper.GetEmployeesForAttendance();
+                    cmbFingerprintEmployee.ItemsSource = refreshed;
+                    var updated = refreshed.FirstOrDefault(i => i.EmployeeId == item.EmployeeId);
+                    if (updated != null) cmbFingerprintEmployee.SelectedItem = updated;
+                }
+                else
+                {
+                    FpScanStatus.Text =
+                        "âš   Failed to save fingerprint to database. Please try again.";
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                FpScanStatus.Text = "Registration cancelled.";
+            }
+            catch (Exception ex)
+            {
+                FpScanStatus.Text = $"âš   Error: {ex.Message}";
+                MessageBox.Show("Registration error: " + ex.Message, "Error",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                _regInProgress = false;
+                chkFingerprintConsent.IsEnabled = true;
+                FpScanIcon.Text = "ðŸ–";
+                UpdateFingerprintRegisterButtonState();
+
+                // Unsubscribe registration-specific handlers
+                if (_fingerprintService != null)
+                {
+                    _fingerprintService.StatusChanged -= OnRegScannerStatus;
+                    _fingerprintService.ErrorOccurred -= OnRegScannerError;
+                }
+            }
+        }
+
+        // Status relay for the registration panel (keeps UI responsive)
+        private void OnRegScannerStatus(object sender, string status)
+            => Dispatcher.Invoke(() => { try { FpScanStatus.Text = status; } catch { } });
+
+        private void OnRegScannerError(object sender, string error)
+            => Dispatcher.Invoke(() =>
+            {
+                try { FpScanStatus.Text = "âš   " + error; } catch { }
+            });
+
+        private void BtnDeleteFingerprint_Click(object sender, RoutedEventArgs e)
+        {
+            var item = cmbFingerprintEmployee.SelectedItem as AttendanceEmployeeItem;
+            if (item == null) return;
+
+            var confirm = MessageBox.Show(
+                $"Remove the fingerprint template for {item.FullName}?\n\n" +
+                "They will no longer be able to use biometric attendance until re-enrolled.",
+                "Confirm Remove Fingerprint",
+                MessageBoxButton.YesNo, MessageBoxImage.Warning);
+
+            if (confirm != MessageBoxResult.Yes) return;
+
+            try
+            {
+                bool ok = DatabaseHelper.DeleteBiometricTemplate(item.EmployeeId);
+                if (ok)
+                {
+                    DatabaseHelper.LogActivity("Fingerprint Removed",
+                        $"Fingerprint template removed for {item.EmployeeId} ({item.FullName}).");
+                    MessageBox.Show("Fingerprint removed.", "Done",
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+
+                    FpEnrolledBadge.Visibility = Visibility.Collapsed;
+                    FpNotEnrolledBadge.Visibility = Visibility.Visible;
+                    btnDoRegisterFingerprint.Content = "ðŸ–  Register Fingerprint";
+                    btnDeleteFingerprint.IsEnabled = false;
+                    FpScanArea.Visibility = Visibility.Collapsed;
+                    FpProgressBar.Visibility = Visibility.Collapsed;
+                    FpScanCountText.Visibility = Visibility.Collapsed;
+                    FpFooterNote.Text = $"{item.FullName} fingerprint removed.";
+                }
+                else
+                {
+                    MessageBox.Show("Could not remove fingerprint.", "Error",
+                        MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error: " + ex.Message, "Error",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+
+        // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+        //  FIX #4 â€” START ATTENDANCE SESSION (overlay only, no auto-scan)
+        // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+
+        // Open the overlay â€” scanner does NOT start automatically
+        private void BtnStartAttendance_Click(object sender, RoutedEventArgs e)
+        {
+            if (_overlayOpen)
+            {
+                MessageBox.Show("The attendance session overlay is already open.",
+                    "Already Open", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            _liveLog.Clear();
+            _lastScanTime.Clear();
+            LastMatchCard.Visibility = Visibility.Collapsed;
+            CooldownBanner.Visibility = Visibility.Collapsed;
+
+            // Reset fingerprint preview from any previous session
+            FpScanImageBorder.Visibility = Visibility.Collapsed;
+            ScannerIcon.Visibility = Visibility.Visible;
+            ScanFingerprintImage.Source = null;
+
+            // Overlay opens â€” scanner does NOT start yet
+            StartAttOverlay.Visibility = Visibility.Visible;
+            _overlayOpen = true;
+
+            SetSessionStatus(running: false);
+            ScannerStatusText.Text = "Click Start Scanner to begin.";
+            ScannerSubText.Text = "Device not started";
+
+            CloseAttForm();
+        }
+
+        // Fix #4: Start Scanner â€” initialises DigitalPersona reader and begins scanning
+        private async void BtnStartScanner_Click(object sender, RoutedEventArgs e)
+        {
+            if (_sessionRunning)
+            {
+                MessageBox.Show("Scanner is already running.",
+                    "Already Running", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            btnStartScanner.IsEnabled = false;
+
+            // Load templates from database
+            List<(string EmployeeId, byte[] Template)> templates;
+            try
+            {
+                templates = DatabaseHelper.GetAllBiometricTemplates();
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Could not load biometric templates: " + ex.Message,
+                    "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                btnStartScanner.IsEnabled = true;
+                return;
+            }
+
+            if (templates.Count == 0)
+            {
+                var choice = MessageBox.Show(
+                    "No fingerprint templates are registered.\n\n" +
+                    "The session will run in simulation mode and will not match real employees.\n\n" +
+                    "Start anyway?",
+                    "No Templates Found",
+                    MessageBoxButton.YesNo, MessageBoxImage.Warning);
+                if (choice != MessageBoxResult.Yes)
+                {
+                    btnStartScanner.IsEnabled = true;
+                    return;
+                }
+            }
+
+            ScannerStatusText.Text = "Initializing device...";
+            ScannerSubText.Text = "";
+
+            if (!FingerprintDeviceGate.TryAcquire(FingerprintDeviceGate.OwnerAttendance))
+            {
+                string owner = FingerprintDeviceGate.CurrentOwner ?? "another module";
+                MessageBox.Show(
+                    $"The fingerprint reader is currently in use ({owner}).\n\n" +
+                    "Close the other session or wait for login to finish, then try again.",
+                    "Reader Busy", MessageBoxButton.OK, MessageBoxImage.Warning);
+                btnStartScanner.IsEnabled = true;
+                return;
+            }
+
+            // Fix #6: clean service lifecycle â€” subscribe events exactly once
+            DisposeCurrentFingerprintService();
+
+            // Fix #6: auto-select DigitalPersona or fall back to simulation
+            _fingerprintService = FingerprintServiceFactory.Create();
+            _fingerprintService.StatusChanged += OnScannerStatusChanged;
+            _fingerprintService.ErrorOccurred += OnScannerError;
+            _fingerprintService.FingerprintCaptured += OnFingerprintCaptured;
+
+            bool init = await _fingerprintService.InitializeAsync();
+            if (!init)
+            {
+                FingerprintDeviceGate.Release(FingerprintDeviceGate.OwnerAttendance);
+                OnScannerError(null,
+                    "Device initialization failed. " +
+                    "Ensure the DigitalPersona reader is connected and try again.");
+                btnStartScanner.IsEnabled = true;
+                return;
+            }
+
+            // Mark device online in database
+            int deviceId = DatabaseHelper.EnsureDefaultDevice();
+            DatabaseHelper.SetDeviceOnline(deviceId, true);
+            DatabaseHelper.LogActivity("Attendance Session Started",
+                $"Biometric attendance session started by {DatabaseHelper.CurrentFullName}.");
+
+            _sessionRunning = true;
+            SetSessionStatus(running: true);
+
+            // Launch identification loop (non-blocking background task)
+            _scanCts = new CancellationTokenSource();
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    await _fingerprintService.StartIdentificationAsync(templates, _scanCts.Token);
+                }
+                catch (OperationCanceledException) { }
+                catch (Exception ex)
+                {
+                    Dispatcher.Invoke(() => OnScannerError(null, ex.Message));
+                }
+                finally
+                {
+                    Dispatcher.Invoke(() =>
+                    {
+                        if (_sessionRunning) StopScannerOnly();
+                    });
+                }
+            });
+        }
+
+        // Fix #4: Stop Scanner â€” stops scanning but keeps overlay open
+        private void BtnStopScanner_Click(object sender, RoutedEventArgs e)
+        {
+            if (!_sessionRunning) return;
+            StopScannerOnly();
+        }
+
+        // Fix #4: Close â€” stops scanner (if running) and closes overlay
+        private void BtnCloseAttSession_Click(object sender, RoutedEventArgs e)
+        {
+            if (_sessionRunning)
+            {
+                var confirm = MessageBox.Show(
+                    "The scanner is still running. Stop it and close the session?",
+                    "Close Session", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                if (confirm != MessageBoxResult.Yes) return;
+            }
+
+            StopAttendanceSession();
+        }
+
+        // Legacy handler (kept so XAML that still references it doesn't break)
+        private void BtnStopAttendance_Click(object sender, RoutedEventArgs e)
+            => StopAttendanceSession();
+
+        // â”€â”€ Internal helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+        // Stop scanner loop but leave overlay visible
+        private void StopScannerOnly()
+        {
+            _scanCts?.Cancel();
+            _fingerprintService?.StopCapturing();
+
+            int deviceId = DatabaseHelper.EnsureDefaultDevice();
+            DatabaseHelper.SetDeviceOnline(deviceId, false);
+
+            _sessionRunning = false;
+            SetSessionStatus(running: false);
+            ScannerStatusText.Text = "Scanner stopped. Click Start Scanner to resume.";
+            ScannerSubText.Text = "";
+
+            // Clear the live fingerprint preview on stop
+            FpScanImageBorder.Visibility = Visibility.Collapsed;
+            ScannerIcon.Visibility = Visibility.Visible;
+            ScanFingerprintImage.Source = null;
+            btnStartScanner.IsEnabled = true;
+        }
+
+        // Stop scanner AND close overlay
+        private void StopAttendanceSession(string reason = null)
+        {
+            _scanCts?.Cancel();
+
+            DisposeCurrentFingerprintService();
+
+            int deviceId = DatabaseHelper.EnsureDefaultDevice();
+            DatabaseHelper.SetDeviceOnline(deviceId, false);
+
+            DatabaseHelper.LogActivity("Attendance Session Ended",
+                $"Session ended. {_liveLog.Count} scan(s) recorded. " + (reason ?? ""));
+
+            Dispatcher.Invoke(() =>
+            {
+                StartAttOverlay.Visibility = Visibility.Collapsed;
+                _overlayOpen = false;
+                _sessionRunning = false;
+                SetSessionStatus(running: false);
+                LoadAttendanceLogs();
+            });
+        }
+
+        // Fix #6: single disposal point â€” unsubscribes all events, calls Dispose()
+        private void DisposeCurrentFingerprintService()
+        {
+            if (_fingerprintService != null)
+            {
+                _fingerprintService.StopCapturing();
+                _fingerprintService.StatusChanged -= OnScannerStatusChanged;
+                _fingerprintService.ErrorOccurred -= OnScannerError;
+                _fingerprintService.FingerprintCaptured -= OnFingerprintCaptured;
+                _fingerprintService.StatusChanged -= OnRegScannerStatus;
+                _fingerprintService.ErrorOccurred -= OnRegScannerError;
+                _fingerprintService.Dispose();
+                _fingerprintService = null;
+            }
+
+            FingerprintDeviceGate.Release(FingerprintDeviceGate.OwnerAttendance);
+            FingerprintDeviceGate.Release(FingerprintDeviceGate.OwnerRegistration);
+        }
+
+        // Update session status badge in overlay header
+        private void SetSessionStatus(bool running)
+        {
+            if (running)
+            {
+                SessionStatusLabel.Text = "LIVE";
+                SessionStatusLabel.Foreground = ThemeManager.GetBrush("SessionLiveLabelBrush");
+                SessionStatusBadge.Background = ThemeManager.GetBrush("SessionLiveBadgeBgBrush");
+                btnStartScanner.IsEnabled = false;
+                btnStopScanner.IsEnabled = true;
+            }
+            else
+            {
+                SessionStatusLabel.Text = "READY";
+                SessionStatusLabel.Foreground = ThemeManager.GetBrush("SessionReadyLabelBrush");
+                SessionStatusBadge.Background = ThemeManager.GetBrush("SessionReadyBadgeBgBrush");
+                btnStartScanner.IsEnabled = true;
+                btnStopScanner.IsEnabled = false;
+            }
+        }
+
+        // â”€â”€ Device event handlers (marshal to UI thread) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+        private void OnScannerStatusChanged(object sender, string status)
+            => Dispatcher.Invoke(() => ScannerStatusText.Text = status);
+
+        private void OnScannerError(object sender, string error)
+        {
+            Dispatcher.Invoke(() =>
+            {
+                ScannerStatusText.Text = "Warning: " + error;
+                ScannerSubText.Text = "Check device connection.";
+            });
+        }
+
+        private void OnFingerprintCaptured(object sender, FingerprintCapturedEventArgs args)
+        {
+            // Fix #6: process on UI thread exactly once
+            Dispatcher.Invoke(() => ProcessFingerprintScan(args));
+        }
+
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        //  FIX #5: Core scan processing with cooldown guard
+        //
+        //  Prevents the Clock In / Clock Out rapid-toggle loop by ignoring
+        //  repeated scans from the same employee within ScanCooldownSeconds.
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        private void ProcessFingerprintScan(FingerprintCapturedEventArgs args)
+        {
+            if (string.IsNullOrEmpty(args.MatchedEmployeeId))
+            {
+                ScannerStatusText.Text = "Fingerprint not recognized.";
+                ScannerSubText.Text = "Try again or use Manual Attendance.";
+                return;
+            }
+
+            string empId = args.MatchedEmployeeId;
+            DateTime now = DateTime.Now;
+
+            // Fix #5: enforce cooldown â€” ignore rapid repeat scans
+            if (_lastScanTime.TryGetValue(empId, out DateTime lastScan))
+            {
+                double elapsed = (now - lastScan).TotalSeconds;
+                if (elapsed < ScanCooldownSeconds)
+                {
+                    int remaining = (int)Math.Ceiling(ScanCooldownSeconds - elapsed);
+                    CooldownBanner.Visibility = Visibility.Visible;
+                    CooldownText.Text =
+                        $"Cooldown: {empId} already scanned. Wait {remaining}s.";
+                    ScannerSubText.Text =
+                        $"Scan ignored - cooldown active ({remaining}s remaining)";
+                    return;
+                }
+            }
+
+            // Record scan time FIRST to prevent rapid re-entry before DB write completes
+            _lastScanTime[empId] = now;
+            CooldownBanner.Visibility = Visibility.Collapsed;
+
+            // Fix #7: resolve employee name immediately for live log
+            string empName = DatabaseHelper.GetEmployeeName(empId);
+            args.MatchedEmployeeName = empName;
+
+            // Determine next log type in the strict sequence for today.
+            // Returns null when the employee already has an OUT for today.
+            string logType = DetermineLogType(empId);
+
+            if (logType == null)
+            {
+                // Attendance already completed â€” reject the scan
+                ScannerStatusText.Text =
+                    $"{(string.IsNullOrEmpty(empName) ? empId : empName)}: " +
+                    "Attendance already completed for today.";
+                ScannerSubText.Text = "All 4 stages (IN - Break Start - Break End - OUT) recorded.";
+                // Clear the cooldown entry so the message appears every scan, not just once
+                _lastScanTime.Remove(empId);
+                return;
+            }
+
+            try
+            {
+                long newId = DatabaseHelper.AddAttendanceLog(new AttendanceLog
+                {
+                    EmployeeId = empId,
+                    LogType = logType,
+                    LogTime = now,
+                    VerificationMethod = "Biometric",
+                    ConfidenceScore = args.MatchConfidence,
+                    IsVerified = true,
+                    Notes = $"Auto-scan  conf:{args.MatchConfidence:F0}%"
+                });
+
+                if (newId > 0)
+                {
+                    _liveLog.Insert(0, new AttendanceLog
+                    {
+                        LogId = newId,
+                        EmployeeId = empId,
+                        EmployeeName = string.IsNullOrEmpty(empName) ? empId : empName,
+                        LogType = logType,
+                        LogTime = now
+                    });
+
+                    // â”€â”€ Derive display strings for the last-match card â”€â”€â”€â”€â”€â”€â”€â”€
+                    string logLabel, logEmoji;
+                    System.Windows.Media.Brush badgeBg, typeFg;
+                    switch (logType)
+                    {
+                        case "IN":
+                            logLabel = "CLOCK IN"; logEmoji = "";
+                            badgeBg = MakeBrush(0x1A, 0x4A, 0x1A);
+                            typeFg = MakeBrush(0x44, 0xCC, 0x44);
+                            break;
+                        case "BREAK_START":
+                            logLabel = "BREAK START"; logEmoji = "";
+                            badgeBg = MakeBrush(0x3A, 0x34, 0x10);
+                            typeFg = MakeBrush(0xFF, 0xDD, 0x44);
+                            break;
+                        case "BREAK_END":
+                            logLabel = "BREAK END"; logEmoji = "";
+                            badgeBg = MakeBrush(0x10, 0x34, 0x3A);
+                            typeFg = MakeBrush(0x44, 0xCC, 0xFF);
+                            break;
+                        case "OUT":
+                        default:
+                            logLabel = "CLOCK OUT"; logEmoji = "";
+                            badgeBg = MakeBrush(0x3A, 0x2A, 0x1A);
+                            typeFg = MakeBrush(0xFF, 0xAA, 0x44);
+                            break;
+                    }
+
+                    LastMatchCard.Visibility = Visibility.Visible;
+                    LastMatchName.Text = string.IsNullOrEmpty(empName) ? empId : empName;
+                    LastMatchDetail.Text =
+                        $"{empId}  |  {now:HH:mm:ss}  |  Confidence: {args.MatchConfidence:F0}%";
+                    LastMatchType.Text = logLabel;
+                    LastMatchBadge.Background = badgeBg;
+                    LastMatchType.Foreground = typeFg;
+
+                    ScannerSubText.Text =
+                        $"Recorded: {empName} - {logLabel} at {now:HH:mm:ss}";
+
+                    LiveLogScroll.ScrollToTop();
+
+                    // â”€â”€ Display live fingerprint image â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+                    // Converts the raw grayscale pixel data from the sensor into a
+                    // WPF BitmapSource and shows it in place of the idle hand icon.
+                    // Gracefully skipped when RawImageBytes is null (e.g. degraded
+                    // capture or hardware that does not expose raw image bytes).
+                    if (args.RawImageBytes != null
+                        && args.ImageWidth > 0
+                        && args.ImageHeight > 0)
+                    {
+                        BitmapSource fpBmp = CreateFingerprintBitmap(
+                            args.RawImageBytes, args.ImageWidth, args.ImageHeight);
+
+                        if (fpBmp != null)
+                        {
+                            ScanFingerprintImage.Source = fpBmp;
+                            FpImageLabel.Text =
+                                $"Captured  {now:HH:mm:ss}  |  Conf: {args.MatchConfidence:F0}%";
+                            FpScanImageBorder.Visibility = Visibility.Visible;
+                            ScannerIcon.Visibility = Visibility.Collapsed;
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                ScannerStatusText.Text = "Database error: " + ex.Message;
+            }
+        }
+
+        /// <summary>
+        ///  Returns the next expected log_type for this employee today,
+        ///  following the strict sequence: IN â†’ BREAK_START â†’ BREAK_END â†’ OUT.
+        ///  Returns <c>null</c> if the employee already has an OUT log for today
+        ///  (attendance complete â€” scan must be rejected).
+        /// </summary>
+        private static string DetermineLogType(string employeeId)
+        {
+            try
+            {
+                using (var conn = DatabaseHelper.GetConnection())
+                {
+                    conn.Open();
+                    const string sql = @"
+                        SELECT log_type FROM attendance_logs
+                        WHERE  employee_id = @eid
+                          AND  DATE(log_time) = CURDATE()
+                        ORDER  BY log_time DESC
+                        LIMIT  1";
+
+                    using (var cmd = new MySqlCommand(sql, conn))
+                    {
+                        cmd.Parameters.AddWithValue("@eid", employeeId);
+                        var result = cmd.ExecuteScalar();
+
+                        // No log today â†’ first scan of the day is always IN
+                        if (result == null || result == DBNull.Value)
+                            return "IN";
+
+                        switch (result.ToString())
+                        {
+                            case "IN": return "BREAK_START";
+                            case "BREAK_START": return "BREAK_END";
+                            case "BREAK_END": return "OUT";
+                            case "OUT": return null; // attendance complete â€” reject scan
+                            default: return "IN"; // unexpected state: restart sequence
+                        }
+                    }
+                }
+            }
+            catch
+            {
+                return "IN";
+            }
+        }
+
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        //  CreateFingerprintBitmap
+        //
+        //  Converts raw 8-bit grayscale pixel data delivered by the sensor
+        //  (via FingerprintCapturedEventArgs.RawImageBytes) into a frozen WPF
+        //  BitmapSource that can be assigned directly to Image.Source.
+        //
+        //  Design notes
+        //  â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        //  â€¢ Mirrors fingerprint_functions.CreateBitmap() but is static so it
+        //    requires no fingerprint_functions instance at the UI layer.
+        //  â€¢ Bgr24 chosen over Gray8 because WPF's Image control renders Bgr24
+        //    correctly on all display configurations without needing a palette.
+        //  â€¢ bmp.Freeze() makes the BitmapSource immutable and thread-safe;
+        //    it can be assigned to Image.Source from the UI thread without
+        //    InvalidOperationException even when created on a background thread.
+        //  â€¢ All failures return null so callers can skip display gracefully.
+        // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        private static BitmapSource CreateFingerprintBitmap(
+            byte[] grayBytes, int width, int height)
+        {
+            try
+            {
+                if (grayBytes == null
+                    || width <= 0
+                    || height <= 0
+                    || grayBytes.Length < width * height)
+                    return null;
+
+                // Expand 8-bit grayscale â†’ BGR24 (3 bytes per pixel).
+                int stride = width * 3;
+                var rgb = new byte[height * stride];
+                int srcLen = width * height;
+
+                for (int i = 0; i < srcLen; i++)
+                {
+                    byte v = grayBytes[i];
+                    rgb[i * 3] = v;  // B
+                    rgb[i * 3 + 1] = v;  // G
+                    rgb[i * 3 + 2] = v;  // R
+                }
+
+                var bmp = BitmapSource.Create(
+                    width, height,
+                    96, 96,             // standard screen DPI
+                    PixelFormats.Bgr24,
+                    null,               // no palette needed for Bgr24
+                    rgb,
+                    stride);
+
+                bmp.Freeze();   // immutable + thread-safe
+                return bmp;
+            }
+            catch { return null; }
+        }
+
+        // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+        //  PAYROLL MODULE  (UI built in code â€” C# 7.3 compatible)
+        // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+
+        private void LoadPayrollPanel()
+        {
+            // Build the UI only once; subsequent calls just refresh data.
+            if (!_payPanelBuilt)
+            {
+                BuildPayrollPanelUI();
+                _payPanelBuilt = true;
+            }
+
+            try
+            {
+                var employees = DatabaseHelper.GetAllEmployees(statusFilter: "Active");
+                _payEmpCombo.DisplayMemberPath = "FullName";
+                _payEmpCombo.SelectedValuePath = "EmployeeId";
+                TextSearch.SetTextPath(_payEmpCombo, "FullName");
+                _payEmpCombo.ItemsSource = employees;
+
+                var periods = DatabaseHelper.GetPayrollPeriods();
+                _payPeriodCombo.DisplayMemberPath = "PayrollComboLabel";
+                _payPeriodCombo.SelectedValuePath = "PeriodId";
+                TextSearch.SetTextPath(_payPeriodCombo, "PayrollComboLabel");
+                _payPeriodCombo.ItemsSource = periods;
+
+                if (periods.Count > 0)
+                    _payPeriodCombo.SelectedIndex = 0;
+
+                _payStatusBar.Text =
+                    "Select an employee and a pay period, then click \u2699 Process Payroll.";
+
+                DatabaseHelper.LogActivity("Payroll View", "Opened payroll panel.");
+            }
+            catch (Exception ex)
+            {
+                _payStatusBar.Text = "Error loading payroll panel: " + ex.Message;
+            }
+        }
+
+        // â”€â”€ Builds all payroll controls and attaches them to PayrollPanel â”€â”€
+        private void BuildPayrollPanelUI()
+        {
+            PayrollPanel.Children.Clear();
+
+            // Root grid: toolbar / cards / datagrid / statusbar
+            var root = new Grid { Background = ThemeManager.GetBrush("ContentBgBrush") };
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+            // â”€â”€ ROW 0: Toolbar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            var toolbar = new Border
+            {
+                Background = ThemeManager.GetBrush("CardBgBrush"),
+                Padding = new Thickness(20, 14, 20, 14)
+            };
+            Grid.SetRow(toolbar, 0);
+
+            var toolWrap = new WrapPanel { Orientation = Orientation.Horizontal };
+
+            _payEmpCombo = MakeCombo(220, "Employee");
+            _payPeriodCombo = MakeCombo(240, "Pay Period");
+            _payAllowance = MakeNumBox(100, "Allowance (\u20b1)");
+            _payBonus = MakeNumBox(100, "Bonus (\u20b1)");
+            _payCashAdv = MakeNumBox(100, "Cash Advance (\u20b1)");
+            _payLoanDed = MakeNumBox(100, "Loan Ded. (\u20b1)");
+
+            _payEmpCombo.DisplayMemberPath = "FullName";
+            _payEmpCombo.SelectedValuePath = "EmployeeId";
+            TextSearch.SetTextPath(_payEmpCombo, "FullName");
+
+            _payPeriodCombo.DisplayMemberPath = "PayrollComboLabel";
+            _payPeriodCombo.SelectedValuePath = "PeriodId";
+            TextSearch.SetTextPath(_payPeriodCombo, "PayrollComboLabel");
+
+            // Fix #5: Apply the XAML dark ComboBox style so items are readable (dark bg + white text)
+            var formComboStyle = (Style)FindResource("FormComboStyle");
+            _payEmpCombo.Style = formComboStyle;
+            _payEmpCombo.Width = 220;
+            _payPeriodCombo.Style = formComboStyle;
+            _payPeriodCombo.Width = 240;
+
+            _payProcessBtn = new Button
+            {
+                Content = "\u2699 Process Payroll",
+                Height = 36,
+                Padding = new Thickness(18, 0, 18, 0),
+                Background = new SolidColorBrush(Color.FromRgb(0x1D, 0xB9, 0x54)),
+                Foreground = Brushes.White,
+                FontWeight = FontWeights.SemiBold,
+                BorderThickness = new Thickness(0),
+                Cursor = Cursors.Hand,
+                Margin = new Thickness(0, 16, 0, 0),
+                VerticalAlignment = VerticalAlignment.Bottom
+            };
+
+            // Fix #6: Apply EmpActionBtn style for a proper hover effect (replaces default
+            // Windows highlight that turns the button light-blue).  Local values below
+            // override the style setters where needed.
+            _payProcessBtn.Style = (Style)FindResource("EmpActionBtn");
+            _payProcessBtn.Height = 36;
+            _payProcessBtn.Padding = new Thickness(18, 0, 18, 0);
+            _payProcessBtn.Background = new SolidColorBrush(Color.FromRgb(0x1D, 0xB9, 0x54));
+            _payProcessBtn.Foreground = Brushes.White;
+            _payProcessBtn.Margin = new Thickness(0, 16, 0, 0);
+            _payProcessBtn.VerticalAlignment = VerticalAlignment.Bottom;
+            _payProcessBtn.Click += PayProcessBtn_Click;
+
+            _payExportBtn = new Button
+            {
+                Content = "Export Report",
+                Height = 36,
+                Padding = new Thickness(18, 0, 18, 0),
+                Background = new SolidColorBrush(Color.FromRgb(0x2D, 0x6C, 0xCC)),
+                Foreground = Brushes.White,
+                FontWeight = FontWeights.SemiBold,
+                BorderThickness = new Thickness(0),
+                Cursor = Cursors.Hand,
+                Margin = new Thickness(8, 16, 0, 0),
+                VerticalAlignment = VerticalAlignment.Bottom
+            };
+            _payExportBtn.Style = (Style)FindResource("EmpActionBtn");
+            _payExportBtn.Height = 36;
+            _payExportBtn.Padding = new Thickness(18, 0, 18, 0);
+            _payExportBtn.Background = new SolidColorBrush(Color.FromRgb(0x2D, 0x6C, 0xCC));
+            _payExportBtn.Foreground = Brushes.White;
+            _payExportBtn.Margin = new Thickness(8, 16, 0, 0);
+            _payExportBtn.VerticalAlignment = VerticalAlignment.Bottom;
+            _payExportBtn.Click += PayExportBtn_Click;
+
+            toolWrap.Children.Add(WrapControl(_payEmpCombo, "Employee", new Thickness(0, 0, 12, 0)));
+            toolWrap.Children.Add(WrapControl(_payPeriodCombo, "Pay Period", new Thickness(0, 0, 12, 0)));
+            toolWrap.Children.Add(WrapControl(_payAllowance, "Allowance (\u20b1)", new Thickness(0, 0, 12, 0)));
+            toolWrap.Children.Add(WrapControl(_payBonus, "Bonus (\u20b1)", new Thickness(0, 0, 12, 0)));
+            toolWrap.Children.Add(WrapControl(_payCashAdv, "Cash Advance (\u20b1)", new Thickness(0, 0, 12, 0)));
+            toolWrap.Children.Add(WrapControl(_payLoanDed, "Loan Ded. (\u20b1)", new Thickness(0, 0, 16, 0)));
+            toolWrap.Children.Add(_payProcessBtn);
+            toolWrap.Children.Add(_payExportBtn);
+
+            toolbar.Child = toolWrap;
+            root.Children.Add(toolbar);
+
+            // â”€â”€ ROW 1: Summary cards â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            var cards = new UniformGrid { Rows = 1, Margin = new Thickness(20, 14, 20, 0) };
+            Grid.SetRow(cards, 1);
+
+            _payLblGross = new TextBlock { Text = "\u20b10.00", FontSize = 22, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 4, 0, 0), Foreground = new SolidColorBrush(Color.FromRgb(0x1D, 0xB9, 0x54)) };
+            _payLblDed = new TextBlock { Text = "\u20b10.00", FontSize = 22, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 4, 0, 0), Foreground = new SolidColorBrush(Color.FromRgb(0xE0, 0x52, 0x52)) };
+            _payLblNet = new TextBlock { Text = "\u20b10.00", FontSize = 22, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 4, 0, 0), Foreground = new SolidColorBrush(Color.FromRgb(0x4F, 0xC3, 0xF7)) };
+            _payLblDays = new TextBlock { Text = "0", FontSize = 22, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 4, 0, 0), Foreground = ThemeManager.GetBrush("TextPrimaryBrush") };
+
+            cards.Children.Add(MakeSummaryCard("GROSS PAY", _payLblGross, new Thickness(0, 0, 8, 0)));
+            cards.Children.Add(MakeSummaryCard("TOTAL DEDUCTIONS", _payLblDed, new Thickness(4, 0, 4, 0)));
+            cards.Children.Add(MakeSummaryCard("NET PAY", _payLblNet, new Thickness(4, 0, 4, 0)));
+            cards.Children.Add(MakeSummaryCard("DAYS PRESENT", _payLblDays, new Thickness(8, 0, 0, 0)));
+            root.Children.Add(cards);
+
+            // â”€â”€ ROW 2: DataGrid â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            _payResultGrid = new DataGrid
+            {
+                Margin = new Thickness(20, 14, 20, 0),
+                AutoGenerateColumns = false,
+                IsReadOnly = true,
+                Background = ThemeManager.GetBrush("CardBgBrush"),
+                Foreground = ThemeManager.GetBrush("TextSecondaryBrush"),
+                BorderBrush = ThemeManager.GetBrush("BorderBrush"),
+                GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
+                HorizontalGridLinesBrush = ThemeManager.GetBrush("GridLineBrush"),
+                RowBackground = ThemeManager.GetBrush("GridRowBgBrush"),
+                AlternatingRowBackground = ThemeManager.GetBrush("GridRowAltBgBrush"),
+                HeadersVisibility = DataGridHeadersVisibility.Column,
+                ColumnHeaderHeight = 36,
+                RowHeight = 32,
+                SelectionMode = DataGridSelectionMode.Single,
+                CanUserResizeRows = false
+            };
+            Grid.SetRow(_payResultGrid, 2);
+
+            // Column definitions: (header, binding path, format, width)
+            var cols = new (string Header, string Path, string Fmt, double W)[]
+            {
+                ("Monthly Rate",      "MonthlyRate",         "\u20b1{0:N2}", 130),
+                ("Daily Rate",        "DailyRate",           "\u20b1{0:N2}", 110),
+                ("Days Present",      "DaysPresent",         "{0}",          100),
+                ("Days Absent",       "DaysAbsent",          "{0}",          100),
+                ("Basic Salary",      "BasicSalary",         "\u20b1{0:N2}", 130),
+                ("OT Hours",          "OvertimeHours",       "{0:N2}",        90),
+                ("OT Pay",            "OvertimePay",         "\u20b1{0:N2}", 110),
+                ("Reg Hol Pay",       "RegularHolidayPay",   "\u20b1{0:N2}", 110),
+                ("Spl Hol Pay",       "SpecialHolidayPay",   "\u20b1{0:N2}", 110),
+                ("Allowance",         "Allowance",           "\u20b1{0:N2}", 110),
+                ("Bonus",             "Bonus",               "\u20b1{0:N2}", 100),
+                ("Gross Pay",         "GrossPay",            "\u20b1{0:N2}", 130),
+                ("Late Ded.",         "LateDeductions",      "\u20b1{0:N2}", 100),
+                ("Absent Ded.",       "AbsenceDeductions",   "\u20b1{0:N2}", 110),
+                ("Undertime Ded.",    "UndertimeDeductions", "\u20b1{0:N2}", 120),
+                ("SSS",               "SSSDeduction",        "\u20b1{0:N2}", 100),
+                ("PhilHealth",        "PhicDeduction",       "\u20b1{0:N2}", 110),
+                ("Pag-IBIG",          "HDMFDeduction",       "\u20b1{0:N2}", 100),
+                ("W/holding Tax",     "TaxDeduction",        "\u20b1{0:N2}", 120),
+                ("Cash Advance",      "CashAdvance",         "\u20b1{0:N2}", 110),
+                ("Loan Ded.",         "LoanDeductions",      "\u20b1{0:N2}", 100),
+                ("Total Deductions",  "TotalDeductions",     "\u20b1{0:N2}", 140),
+                ("Net Pay",           "NetPay",              "\u20b1{0:N2}", 130),
+            };
+
+            foreach (var col in cols)
+            {
+                _payResultGrid.Columns.Add(new DataGridTextColumn
+                {
+                    Header = col.Header,
+                    Binding = new System.Windows.Data.Binding(col.Path)
+                    { StringFormat = col.Fmt },
+                    Width = col.W
+                });
+            }
+
+            root.Children.Add(_payResultGrid);
+
+            // â”€â”€ ROW 3: Status bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+            _payStatusBar = new TextBlock
+            {
+                Foreground = ThemeManager.GetBrush("TextDimBrush"),
+                FontSize = 12,
+                Text = "Ready."
+            };
+            var statusBorder = new Border
+            {
+                Background = ThemeManager.GetBrush("CardBgBrush"),
+                Padding = new Thickness(20, 8, 20, 8),
+                Margin = new Thickness(0, 10, 0, 0),
+                Child = _payStatusBar
+            };
+            Grid.SetRow(statusBorder, 3);
+            root.Children.Add(statusBorder);
+
+            PayrollPanel.Children.Add(root);
+        }
+
+        // â”€â”€ UI factory helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+
+        private static ComboBox MakeCombo(double width, string label)
+        {
+            var combo = new ComboBox
+            {
+                Width = width,
+                Height = 32,
+                Background = ThemeManager.GetBrush("InputBgBrush"),
+                Foreground = ThemeManager.GetBrush("TextPrimaryBrush"),
+                BorderBrush = ThemeManager.GetBrush("BorderLightBrush"),
+                IsTextSearchEnabled = true
+            };
+
+            try { combo.Style = (Style)Application.Current.FindResource("FormComboStyle"); } catch { }
+            return combo;
+        }
+
+        private static TextBox MakeNumBox(double width, string label)
+        {
+            return new TextBox
+            {
+                Text = "0",
+                Width = width,
+                Height = 32,
+                Padding = new Thickness(8, 0, 8, 0),
+                Background = ThemeManager.GetBrush("InputBgBrush"),
+                Foreground = ThemeManager.GetBrush("TextPrimaryBrush"),
+                BorderBrush = ThemeManager.GetBrush("BorderLightBrush"),
+                VerticalContentAlignment = VerticalAlignment.Center
+            };
+        }
+
+        private static StackPanel WrapControl(
+            UIElement ctrl, string labelText, Thickness margin)
+        {
+            var sp = new StackPanel
+            {
+                Orientation = Orientation.Vertical,
+                Margin = margin
+            };
+            sp.Children.Add(new TextBlock
+            {
+                Text = labelText,
+                Foreground = ThemeManager.GetBrush("TextMutedBrush"),
+                FontSize = 10,
+                Margin = new Thickness(0, 0, 0, 3)
+            });
+            sp.Children.Add(ctrl);
+            return sp;
+        }
+
+        private static Border MakeSummaryCard(
+            string title, TextBlock valueBlock, Thickness margin)
+        {
+            var sp = new StackPanel();
+            sp.Children.Add(new TextBlock
+            {
+                Text = title,
+                Foreground = ThemeManager.GetBrush("TextMutedBrush"),
+                FontSize = 10
+            });
+            sp.Children.Add(valueBlock);
+
+            return new Border
+            {
+                Background = ThemeManager.GetBrush("CardBgBrush"),
+                CornerRadius = new CornerRadius(8),
+                Margin = margin,
+                Padding = new Thickness(16, 12, 16, 12),
+                Child = sp
+            };
+        }
+
+        // â”€â”€ Process Payroll button handler â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        private void PayExportBtn_Click(object sender, RoutedEventArgs e)
+        {
+            var emp = _payEmpCombo?.SelectedItem as EmployeeInfo;
+            var period = _payPeriodCombo?.SelectedItem as PayrollPeriodItem;
+
+            var dialog = new SaveFileDialog
+            {
+                Title = "Export Payroll Report",
+                Filter = "Excel Workbook (*.xlsx)|*.xlsx|CSV File (*.csv)|*.csv",
+                DefaultExt = ".xlsx",
+                AddExtension = true,
+                OverwritePrompt = true,
+                FileName = BuildPayrollExportFileName(emp, period)
+            };
+
+            if (dialog.ShowDialog(this) != true)
+                return;
+
+            try
+            {
+                if (_payExportBtn != null) _payExportBtn.IsEnabled = false;
+
+                int? periodId = period == null ? (int?)null : period.PeriodId;
+                var records = DatabaseHelper.GetPayrollExportRecords(emp?.EmployeeId, periodId);
+                if (records.Count == 0)
+                {
+                    _payStatusBar.Text = "No saved payroll records found for the selected export filters.";
+                    MessageBox.Show(
+                        "No saved payroll records were found for the selected employee/pay period.",
+                        "Nothing to Export",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Information);
+                    return;
+                }
+
+                PayrollExportService.Export(records, dialog.FileName);
+
+                _payStatusBar.Text = string.Format(
+                    "Exported {0} payroll record{1} to {2}.",
+                    records.Count,
+                    records.Count == 1 ? "" : "s",
+                    dialog.FileName);
+
+                DatabaseHelper.LogActivity("Payroll Exported",
+                    $"Exported {records.Count} payroll record(s) to {Path.GetFileName(dialog.FileName)}.");
+
+                MessageBox.Show(
+                    $"Payroll report exported successfully.\n\n{dialog.FileName}",
+                    "Export Complete",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                _payStatusBar.Text = "Export error: " + ex.Message;
+                MessageBox.Show("Error exporting payroll report:\n\n" + ex.Message,
+                    "Export Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                if (_payExportBtn != null) _payExportBtn.IsEnabled = true;
+            }
+        }
+
+        private static string BuildPayrollExportFileName(EmployeeInfo emp, PayrollPeriodItem period)
+        {
+            string employeePart = emp == null ? "All Employees" : emp.FullName;
+            string periodPart = period == null ? "All Periods" : period.PeriodName;
+            string raw = $"Payroll Report - {employeePart} - {periodPart}.xlsx";
+
+            foreach (char invalid in Path.GetInvalidFileNameChars())
+                raw = raw.Replace(invalid, '_');
+
+            return raw;
+        }
+
+        private void PayProcessBtn_Click(object sender, RoutedEventArgs e)
+        {
+            var emp = _payEmpCombo.SelectedItem as EmployeeInfo;
+            if (emp == null)
+            {
+                MessageBox.Show("Please select an employee.", "Validation",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            var period = _payPeriodCombo.SelectedItem as PayrollPeriodItem;
+            if (period == null)
+            {
+                MessageBox.Show("Please select a payroll period.", "Validation",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            decimal allowance, bonus, cashAdv, loanDed;
+            decimal.TryParse(_payAllowance.Text, out allowance);
+            decimal.TryParse(_payBonus.Text, out bonus);
+            decimal.TryParse(_payCashAdv.Text, out cashAdv);
+            decimal.TryParse(_payLoanDed.Text, out loanDed);
+
+            _payStatusBar.Text = string.Format("Processing payroll for {0}\u2026", emp.FullName);
+            _payProcessBtn.IsEnabled = false;
+
+            try
+            {
+                var result = DatabaseHelper.ProcessPayrollForEmployee(
+                    emp.EmployeeId, period.PeriodId,
+                    allowance, bonus, cashAdv, loanDed);
+
+                _payLblGross.Text = string.Format("\u20b1{0:N2}", result.GrossPay);
+                _payLblDed.Text = string.Format("\u20b1{0:N2}", result.TotalDeductions);
+                _payLblNet.Text = string.Format("\u20b1{0:N2}", result.NetPay);
+                _payLblDays.Text = result.DaysPresent.ToString();
+
+                _payResultGrid.ItemsSource = new[] { result };
+
+                _payStatusBar.Text = string.Format(
+                    "\u2714 Payroll processed for {0} | {1} | Net Pay: \u20b1{2:N2}  \u2014 {3:HH:mm:ss}",
+                    emp.FullName, period.PayrollComboLabel, result.NetPay, DateTime.Now);
+
+                MessageBox.Show(
+                    string.Format(
+                        "Payroll computed for {0}\n\n" +
+                        "  Basic Salary    : \u20b1{1:N2}\n" +
+                        "  Overtime Pay    : \u20b1{2:N2}\n" +
+                        "  Gross Pay       : \u20b1{3:N2}\n\n" +
+                        "  SSS             : \u20b1{4:N2}\n" +
+                        "  PhilHealth      : \u20b1{5:N2}\n" +
+                        "  Pag-IBIG        : \u20b1{6:N2}\n" +
+                        "  Withholding Tax : \u20b1{7:N2}\n" +
+                        "  Late / Absent   : \u20b1{8:N2}\n" +
+                        "  Total Deductions: \u20b1{9:N2}\n\n" +
+                        "  NET PAY         : \u20b1{10:N2}",
+                        emp.FullName,
+                        result.BasicSalary, result.OvertimePay, result.GrossPay,
+                        result.SSSDeduction, result.PhicDeduction, result.HDMFDeduction,
+                        result.TaxDeduction,
+                        result.LateDeductions + result.AbsenceDeductions,
+                        result.TotalDeductions, result.NetPay),
+                    "Payroll Computed",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+            catch (Exception ex)
+            {
+                _payStatusBar.Text = "Error: " + ex.Message;
+                MessageBox.Show("Error processing payroll:\n\n" + ex.Message,
+                    "Payroll Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+            finally
+            {
+                _payProcessBtn.IsEnabled = true;
+            }
+        }
+    }
+
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    //  Activity log entry model
+    // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    public class ActivityEntry
+    {
+        public string ActivityType { get; set; }
+        public string Description { get; set; }
+        public string TimeStr { get; set; }
+    }
+
+    public class ReportRow
+    {
+        public string Category { get; set; }
+        public string Item { get; set; }
+        public string Value { get; set; }
+        public string Detail { get; set; }
+        public string Notes { get; set; }
+
+        public ReportRow(string category, string item, string value, string detail, string notes)
+        {
+            Category = category ?? "";
+            Item = item ?? "";
+            Value = value ?? "";
+            Detail = detail ?? "";
+            Notes = notes ?? "";
+        }
+    }
+}

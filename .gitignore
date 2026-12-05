@@ -1,0 +1,12 @@
+# Visual Studio
+.vs/
+[Bb]in/
+[Oo]bj/
+*.user
+*.suo
+*.cache
+
+# NuGet packages (restored automatically)
+**/packages/*
+# DPUruNet fingerprint SDK is not on nuget.org, keep it in the repo
+!**/packages/DPUruNet.1.0.0.1/

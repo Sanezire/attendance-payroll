@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Attendance_Payroll/Attendance_Payroll/Attendance_Payroll.csproj" />
+  <Project Path="Attendance_System/Attendance_System.csproj" />
+</Solution>
