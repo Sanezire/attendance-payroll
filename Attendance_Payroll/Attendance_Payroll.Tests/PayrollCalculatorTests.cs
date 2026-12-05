@@ -1,0 +1,141 @@
+using Xunit;
+
+namespace Attendance_Payroll.Tests
+{
+    public class PayrollCalculatorTests
+    {
+        // ── Withholding tax (annual BIR table, monthly in / monthly out) ──
+
+        [Theory]
+        [InlineData(250_000, 0.00)]
+        [InlineData(400_000, 1_875.00)]      // 22,500 / 12
+        [InlineData(800_000, 8_541.67)]      // 102,500 / 12
+        [InlineData(2_000_000, 33_541.67)]   // 402,500 / 12
+        [InlineData(8_000_000, 183_541.67)]  // 2,202,500 / 12
+        public void WithholdingTax_AtAnnualBracketBoundary(int annualIncome, double expectedMonthly)
+        {
+            decimal monthly = annualIncome / 12m;
+
+            decimal tax = PayrollCalculator.WithholdingTax(monthly);
+
+            Assert.Equal((decimal)expectedMonthly, tax, 2);
+        }
+
+        [Theory]
+        // Annual income = boundary + 12,000 (monthly boundary + 1,000)
+        [InlineData(250_000, 150.00)]        // 15% × 12,000 = 1,800
+        [InlineData(400_000, 2_075.00)]      // 22,500 + 20% × 12,000 = 24,900
+        [InlineData(800_000, 8_791.67)]      // 102,500 + 25% × 12,000 = 105,500
+        [InlineData(2_000_000, 33_841.67)]   // 402,500 + 30% × 12,000 = 406,100
+        [InlineData(8_000_000, 183_891.67)]  // 2,202,500 + 35% × 12,000 = 2,206,700
+        public void WithholdingTax_JustAboveBoundary_UsesNextBracketRate(int boundary, double expectedMonthly)
+        {
+            decimal monthly = boundary / 12m + 1_000m;
+
+            decimal tax = PayrollCalculator.WithholdingTax(monthly);
+
+            Assert.Equal((decimal)expectedMonthly, tax, 2);
+        }
+
+        [Fact]
+        public void WithholdingTax_ZeroIncome_IsZero()
+        {
+            Assert.Equal(0m, PayrollCalculator.WithholdingTax(0m));
+        }
+
+        // ── SSS (5% of MSC, MSC 5,000–35,000 in 500 steps) ────────────────
+
+        [Theory]
+        [InlineData(4_000, 250.00)]    // below 5,250 → MSC 5,000
+        [InlineData(5_250, 275.00)]    // first bracket above → MSC 5,500
+        [InlineData(20_000, 1_000.00)] // MSC 20,000
+        [InlineData(40_000, 1_750.00)] // above ceiling → MSC 35,000
+        public void SSSEmployeeShare_UsesMscBrackets(int salary, double expected)
+        {
+            Assert.Equal((decimal)expected, PayrollCalculator.SSSEmployeeShare(salary), 2);
+        }
+
+        [Fact]
+        public void SSSEmployeeShare_BracketEdge_249_99_StaysInLowerBracket()
+        {
+            Assert.Equal(250.00m, PayrollCalculator.SSSEmployeeShare(5_249.99m), 2);
+        }
+
+        // ── Pag-IBIG (1% ≤ 1,500, else 2%; max fund salary 10,000) ────────
+
+        [Theory]
+        [InlineData(1_200, 12.00)]   // 1% × 1,200
+        [InlineData(8_000, 160.00)]  // 2% × 8,000
+        [InlineData(25_000, 200.00)] // 2% × 10,000 cap
+        public void HDMFEmployeeShare_AppliesRateAndFundSalaryCap(int salary, double expected)
+        {
+            Assert.Equal((decimal)expected, PayrollCalculator.HDMFEmployeeShare(salary), 2);
+        }
+
+        // ── PhilHealth (2.5%, floor 250, ceiling 2,500) ───────────────────
+
+        [Theory]
+        [InlineData(5_000, 250.00)]     // 125 → floor
+        [InlineData(10_000, 250.00)]    // exactly the floor
+        [InlineData(20_000, 500.00)]    // in range
+        [InlineData(100_000, 2_500.00)] // exactly the ceiling
+        [InlineData(200_000, 2_500.00)] // 5,000 → ceiling
+        public void PhilHealthEmployeeShare_AppliesFloorAndCeiling(int salary, double expected)
+        {
+            Assert.Equal((decimal)expected, PayrollCalculator.PhilHealthEmployeeShare(salary), 2);
+        }
+
+        // ── Compute(): semi-monthly vs monthly ────────────────────────────
+
+        private static EmployeeInfo Employee() => new EmployeeInfo { EmployeeId = "T-001", MonthlyRate = 30_000m };
+
+        private static WorkSchedule Schedule() => new WorkSchedule { WorkingDaysPerMonth = 26, StandardHoursPerDay = 8 };
+
+        private static AttendanceSummaryData Attendance(int daysPresent) => new AttendanceSummaryData
+        {
+            DaysPresent = daysPresent,
+            DaysAbsent = 0
+        };
+
+        [Fact]
+        public void Compute_FullMonth_MatchesExpectedFigures()
+        {
+            PayrollResult r = PayrollCalculator.Compute(Employee(), Attendance(26), Schedule());
+
+            Assert.Equal(30_000.00m, r.GrossPay, 2);
+            Assert.Equal(1_500.00m, r.SSSDeduction, 2);
+            Assert.Equal(750.00m, r.PhicDeduction, 2);
+            Assert.Equal(200.00m, r.HDMFDeduction, 2);
+            Assert.Equal(1_007.50m, r.TaxDeduction, 2);   // taxable 27,550 → annual 330,600
+            Assert.Equal(26_542.50m, r.NetPay, 2);
+        }
+
+        [Fact]
+        public void Compute_SemiMonthly_IsHalfOfMonthly()
+        {
+            PayrollResult monthly = PayrollCalculator.Compute(Employee(), Attendance(26), Schedule());
+            PayrollResult semi = PayrollCalculator.Compute(Employee(), Attendance(13), Schedule());
+
+            Assert.Equal(monthly.BasicSalary / 2m, semi.BasicSalary, 2);
+            Assert.Equal(monthly.SSSDeduction / 2m, semi.SSSDeduction, 2);
+            Assert.Equal(monthly.PhicDeduction / 2m, semi.PhicDeduction, 2);
+            Assert.Equal(monthly.HDMFDeduction / 2m, semi.HDMFDeduction, 2);
+            // Tax must not be reduced twice for the short period.
+            Assert.Equal(monthly.TaxDeduction / 2m, semi.TaxDeduction, 2);
+            Assert.Equal(monthly.NetPay / 2m, semi.NetPay, 2);
+        }
+
+        [Fact]
+        public void Compute_SemiMonthly_ExpectedFigures()
+        {
+            PayrollResult r = PayrollCalculator.Compute(Employee(), Attendance(13), Schedule());
+
+            Assert.Equal(15_000.00m, r.GrossPay, 2);
+            Assert.Equal(750.00m, r.SSSDeduction, 2);
+            Assert.Equal(375.00m, r.PhicDeduction, 2);
+            Assert.Equal(100.00m, r.HDMFDeduction, 2);
+            Assert.Equal(503.75m, r.TaxDeduction, 2);
+            Assert.Equal(13_271.25m, r.NetPay, 2);
+        }
+    }
+}
