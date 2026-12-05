@@ -58,33 +58,26 @@ namespace Attendance_Payroll
 
         // ══ Government Contributions (2024) ══════════════════════════
 
-        // SSS employee share — 4.5 % of Monthly Salary Credit (MSC)
+        // SSS employee share — 5 % of Monthly Salary Credit (MSC), 2025 schedule
+        // MSC: floor ₱5,000, ceiling ₱35,000, in ₱500 steps.
+        // Each bracket ends at MSC + 249.99 (x,249.99 / x,749.99);
+        // compensation below ₱5,250 → ₱5,000, ₱34,750 and above → ₱35,000.
         public static decimal SSSEmployeeShare(decimal monthlySalary)
         {
-            // MSC bracket table  (salary ≤ Max → use MSC)
-            var brackets = new (decimal Max, decimal MSC)[]
+            const decimal MscFloor = 5_000m;
+            const decimal MscCeiling = 35_000m;
+            const decimal MscStep = 500m;
+
+            decimal msc = MscCeiling;
+            for (decimal candidate = MscFloor; candidate < MscCeiling; candidate += MscStep)
             {
-                (4249.99m, 4000m), (4749.99m, 4500m), (5249.99m, 5000m),
-                (5749.99m, 5500m), (6249.99m, 6000m), (6749.99m, 6500m),
-                (7249.99m, 7000m), (7749.99m, 7500m), (8249.99m, 8000m),
-                (8749.99m, 8500m), (9249.99m, 9000m), (9749.99m, 9500m),
-                (10249.99m,10000m),(10749.99m,10500m),(11249.99m,11000m),
-                (11749.99m,11500m),(12249.99m,12000m),(12749.99m,12500m),
-                (13249.99m,13000m),(13749.99m,13500m),(14249.99m,14000m),
-                (14749.99m,14500m),(15249.99m,15000m),(15749.99m,15500m),
-                (16249.99m,16000m),(16749.99m,16500m),(17249.99m,17000m),
-                (17749.99m,17500m),(18249.99m,18000m),(18749.99m,18500m),
-                (19249.99m,19000m),(19749.99m,19500m),(20249.99m,20000m),
-                (20749.99m,20500m),(21249.99m,21000m),(21749.99m,21500m),
-                (22249.99m,22000m),(22749.99m,22500m),(23249.99m,23000m),
-                (23749.99m,23500m),(24249.99m,24000m),(24749.99m,24500m),
-                (25249.99m,25000m),(25749.99m,25500m),(26249.99m,26000m),
-                (26749.99m,26500m),(27249.99m,27000m),(27749.99m,27500m),
-                (28249.99m,28000m),(28749.99m,28500m),(29249.99m,29000m),
-                (29749.99m,29500m),(decimal.MaxValue, 30000m)
-            };
-            decimal msc = brackets.First(b => monthlySalary <= b.Max).MSC;
-            return Math.Round(msc * 0.045m, 2);
+                if (monthlySalary <= candidate + 249.99m)
+                {
+                    msc = candidate;
+                    break;
+                }
+            }
+            return Math.Round(msc * 0.05m, 2);
         }
 
         // PhilHealth — 5 % total; employee pays 2.5 %; floor ₱250, ceiling ₱2,500/month
