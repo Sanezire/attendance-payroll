@@ -10,3 +10,6 @@
 **/packages/*
 # DPUruNet fingerprint SDK is not on nuget.org, keep it in the repo
 !**/packages/DPUruNet.1.0.0.1/
+
+# Local configuration with real database credentials (copy from App.config.example)
+App.config

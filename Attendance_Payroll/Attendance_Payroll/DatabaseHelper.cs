@@ -136,9 +136,23 @@ namespace Attendance_Payroll
     // ─────────────────────────────────────────────────────────────────
     public static class DatabaseHelper
     {
-        private static readonly string _connectionString =
-            ConfigurationManager.ConnectionStrings["TTPDatabase"]?.ConnectionString
-            ?? "Server=localhost;Port=3306;Database=final_attendancepayrollsystem;Uid=root;Pwd=;CharSet=utf8mb4;";
+        private const string ConnectionName = "TTPDatabase";
+
+        // Reads the connection string from App.config. There is no built-in fallback:
+        // a missing or placeholder value is a setup error, reported clearly.
+        public static string GetConnectionString()
+        {
+            string cs = ConfigurationManager.ConnectionStrings[ConnectionName]?.ConnectionString;
+            if (string.IsNullOrWhiteSpace(cs) || cs.IndexOf("YOUR_", StringComparison.Ordinal) >= 0)
+                throw new InvalidOperationException(
+                    "Database connection is not configured.\r\n\r\n" +
+                    "Copy App.config.example to App.config (next to the application) and set the " +
+                    "\"" + ConnectionName + "\" connection string to your MySQL server, user and password.");
+            return cs;
+        }
+
+        // Call at startup to fail fast with a clear message.
+        public static void EnsureConfigured() => GetConnectionString();
 
         // ── Session state ──
         public static int CurrentUserId { get; set; }
@@ -148,7 +162,7 @@ namespace Attendance_Payroll
         public static string CurrentFullName { get; set; }
 
         public static MySqlConnection GetConnection()
-            => new MySqlConnection(_connectionString);
+            => new MySqlConnection(GetConnectionString());
 
         // ═════════════════════════════════════════
         //  Authentication

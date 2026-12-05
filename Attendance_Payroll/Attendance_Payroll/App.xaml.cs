@@ -15,6 +15,18 @@ namespace Attendance_Payroll
     {
         protected override void OnStartup(StartupEventArgs e)
         {
+            try
+            {
+                DatabaseHelper.EnsureConfigured();
+            }
+            catch (InvalidOperationException ex)
+            {
+                MessageBox.Show(ex.Message, "Configuration error",
+                                MessageBoxButton.OK, MessageBoxImage.Error);
+                Shutdown(1);
+                return;
+            }
+
             ThemeManager.Initialize();
             base.OnStartup(e);
         }

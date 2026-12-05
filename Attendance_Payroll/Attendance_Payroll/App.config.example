@@ -1,4 +1,21 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ══════════════════════════════════════════════════════════════
+  SETUP NOTES — Attendance_Payroll
+  ══════════════════════════════════════════════════════════════
+  1. Copy this file to App.config in the same folder (App.config is git-ignored,
+     so your real credentials are never committed).
+  2. Create a MySQL user for the app by running create_app_user.sql
+     (one folder up) as a MySQL admin, after importing
+     attendance_payroll_database.sql. Change the password in that script first.
+  3. In App.config, replace YOUR_MYSQL_USER and YOUR_MYSQL_PASSWORD.
+     Adjust Server and Port if MySQL is not on this machine.
+  4. Do NOT change the Database name (final_attendancepayrollsystem).
+  5. Rebuild so App.config is copied next to the executable
+     (Attendance_Payroll.exe.config).
+  If the connection string is missing or still contains YOUR_, the app shows
+  a configuration error at startup and exits.
+-->
 <configuration>
     <startup>
         <supportedRuntime version="v4.0" sku=".NETFramework,Version=v4.7.2" />
@@ -17,7 +34,7 @@
             │    Pwd      — MySQL password (leave blank if none)           │
             └─────────────────────────────────────────────────────────────┘
         -->
-        <add name="TTPDatabase" connectionString="Server=localhost;Port=3306;Database=final_attendancepayrollsystem;Uid=root;Pwd=root;CharSet=utf8mb4;Connection Timeout=10;" providerName="MySql.Data.MySqlClient" />
+        <add name="TTPDatabase" connectionString="Server=localhost;Port=3306;Database=final_attendancepayrollsystem;Uid=YOUR_MYSQL_USER;Pwd=YOUR_MYSQL_PASSWORD;CharSet=utf8mb4;Connection Timeout=10;" providerName="MySql.Data.MySqlClient" />
     </connectionStrings>
 
     <appSettings>

@@ -10,11 +10,25 @@ public sealed class AttendanceDataService
 {
     private static readonly string[] AttendanceSequence = ["IN", "BREAK_START", "BREAK_END", "OUT"];
 
-    private readonly string _connectionString =
-        ConfigurationManager.ConnectionStrings["AttendanceDatabase"]?.ConnectionString
-        ?? "Server=localhost;Port=3306;Database=final_attendancepayrollsystem;Uid=root;Pwd=root;CharSet=utf8mb4;";
+    private const string ConnectionName = "AttendanceDatabase";
 
-    public MySqlConnection GetConnection() => new(_connectionString);
+    // Reads the connection string from App.config. There is no built-in fallback:
+    // a missing or placeholder value is a setup error, reported clearly.
+    public static string GetConnectionString()
+    {
+        var cs = ConfigurationManager.ConnectionStrings[ConnectionName]?.ConnectionString;
+        if (string.IsNullOrWhiteSpace(cs) || cs.Contains("YOUR_", StringComparison.Ordinal))
+            throw new InvalidOperationException(
+                "Database connection is not configured.\r\n\r\n" +
+                "Copy App.config.example to App.config (next to the application) and set the " +
+                $"\"{ConnectionName}\" connection string to your MySQL server, user and password.");
+        return cs;
+    }
+
+    // Call at startup to fail fast with a clear message.
+    public static void EnsureConfigured() => GetConnectionString();
+
+    public MySqlConnection GetConnection() => new(GetConnectionString());
 
     public AttendanceDashboardStats GetDashboardStats()
     {
