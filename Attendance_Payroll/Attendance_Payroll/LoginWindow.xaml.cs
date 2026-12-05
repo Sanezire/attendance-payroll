@@ -1,4 +1,5 @@
 using System;
+using Attendance.Shared;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;

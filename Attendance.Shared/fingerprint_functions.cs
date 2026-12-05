@@ -37,7 +37,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace Attendance_Payroll
+namespace Attendance.Shared
 {
     /// <summary>
     /// Low-level wrapper around a DigitalPersona DPUruNet <see cref="Reader"/>.

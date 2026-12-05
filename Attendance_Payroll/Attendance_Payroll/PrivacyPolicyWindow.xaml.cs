@@ -1,4 +1,5 @@
 using System.Windows;
+using Attendance.Shared;
 
 namespace Attendance_Payroll
 {

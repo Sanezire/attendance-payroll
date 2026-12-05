@@ -1,5 +1,6 @@
 ﻿using MySql.Data.MySqlClient;
 using System;
+using Attendance.Shared;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Collections.ObjectModel;

@@ -1,4 +1,5 @@
 ﻿using System;
+using Attendance.Shared;
 using System.Collections.Generic;
 using System.Configuration;
 using System.Data;
@@ -15,6 +16,15 @@ namespace Attendance_Payroll
     {
         protected override void OnStartup(StartupEventArgs e)
         {
+            SharedLog.Warn = Logger.Warn;
+            ThemeManager.LoadSavedTheme = () => Attendance_Payroll.Properties.Settings.Default.Theme;
+            ThemeManager.SaveTheme = theme =>
+            {
+                Attendance_Payroll.Properties.Settings.Default.Theme = theme;
+                Attendance_Payroll.Properties.Settings.Default.Save();
+            };
+            ThemeManager.ActivityLogger = (type, description) => DatabaseHelper.LogActivity(type, description);
+
             try
             {
                 DatabaseHelper.EnsureConfigured();

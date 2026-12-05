@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using Attendance.Shared;
 using Attendance_System.Models;
 using Attendance_System.Services;
 
@@ -535,7 +536,8 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
             ScannerStatus = "Scanner active. Place a registered finger on the reader.";
             StopScanCooldown();
             FingerprintImageLabel = "Waiting for fingerprint...";
-            await _fingerprintService.StartScanningAsync(templates, _scanCts.Token);
+            await EnsureReaderReadyAsync(_fingerprintService);
+            await _fingerprintService.StartIdentificationAsync(ToTemplateList(templates), _scanCts.Token);
         }
         catch (OperationCanceledException)
         {
@@ -559,7 +561,7 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
         var wasRunning = IsSessionRunning || _scanCts is not null;
         _scannerStopping = true;
         _scanCts?.Cancel();
-        _fingerprintService?.StopScanning();
+        _fingerprintService?.StopCapturing();
         _fingerprintService?.Dispose();
         _fingerprintService = null;
         _scanCts = null;
@@ -573,45 +575,63 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
         }
     }
 
+    private static List<(string EmployeeId, byte[] Template)> ToTemplateList(IEnumerable<BiometricTemplate> templates)
+        => templates.Select(t => (t.EmployeeId, t.Template)).ToList();
+
+    private async Task EnsureReaderReadyAsync(IFingerprintService service)
+    {
+        string? lastError = null;
+        service.ErrorOccurred += (_, message) =>
+        {
+            lastError = message;
+            Application.Current.Dispatcher.Invoke(() => ScannerStatus = message);
+        };
+
+        if (!await service.InitializeAsync())
+        {
+            throw new InvalidOperationException(lastError ?? "The fingerprint reader could not be initialized.");
+        }
+    }
+
     private void ProcessFingerprintScan(FingerprintCapturedEventArgs args)
     {
         UpdateFingerprintImage(args);
 
-        if (string.IsNullOrWhiteSpace(args.EmployeeId))
+        if (string.IsNullOrWhiteSpace(args.MatchedEmployeeId))
         {
             FingerprintImageLabel = "Fingerprint preview captured. No registered employee matched.";
             return;
         }
 
-        if (TryGetEmployeeCooldown(args.EmployeeId, out var remaining))
+        if (TryGetEmployeeCooldown(args.MatchedEmployeeId, out var remaining))
         {
             var seconds = Math.Max(1, (int)Math.Ceiling(remaining.TotalSeconds));
-            ScannerStatus = $"Scan ignored for {args.EmployeeId}. Employee cooldown: {seconds} seconds remaining.";
+            ScannerStatus = $"Scan ignored for {args.MatchedEmployeeId}. Employee cooldown: {seconds} seconds remaining.";
             CooldownStatus = ScannerStatus;
             return;
         }
 
         try
         {
-            var logType = _dataService.GetNextLogTypeForToday(args.EmployeeId);
+            var logType = _dataService.GetNextLogTypeForToday(args.MatchedEmployeeId);
             if (logType is null)
             {
-                var completedEmployee = Employees.FirstOrDefault(e => e.EmployeeId == args.EmployeeId);
-                var displayName = completedEmployee?.FullName ?? args.EmployeeId;
+                var completedEmployee = Employees.FirstOrDefault(e => e.EmployeeId == args.MatchedEmployeeId);
+                var displayName = completedEmployee?.FullName ?? args.MatchedEmployeeId;
                 ScannerStatus = $"{displayName}'s attendance is already completed for today. No additional attendance record was created.";
                 FingerprintImageLabel = $"Completed today | {displayName} | Last scan: {DateTime.Now:HH:mm:ss}";
                 return;
             }
 
-            var employee = Employees.FirstOrDefault(e => e.EmployeeId == args.EmployeeId);
+            var employee = Employees.FirstOrDefault(e => e.EmployeeId == args.MatchedEmployeeId);
             var log = new AttendanceLog
             {
-                EmployeeId = args.EmployeeId,
-                EmployeeName = employee?.FullName ?? args.EmployeeId,
+                EmployeeId = args.MatchedEmployeeId,
+                EmployeeName = employee?.FullName ?? args.MatchedEmployeeId,
                 LogType = logType,
                 LogTime = DateTime.Now,
                 VerificationMethod = "Biometric",
-                ConfidenceScore = args.ConfidenceScore,
+                ConfidenceScore = args.MatchConfidence,
                 Notes = "Captured by attendance scanner.",
                 IsVerified = true,
                 SyncStatus = "Pending"
@@ -620,8 +640,8 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
             log.LogId = _dataService.AddAttendanceLog(log);
             LiveLogs.Insert(0, log);
             ScannerStatus = $"{log.DisplayName} {log.LogTypeDisplay.ToLowerInvariant()} recorded. Fingerprint accepted. {log.DisplayName} must wait {ScanCooldownSeconds} seconds before scanning again.";
-            FingerprintImageLabel = $"Captured {DateTime.Now:HH:mm:ss} | {log.DisplayName} | Confidence: {args.ConfidenceScore}%";
-            StartEmployeeScanCooldown(args.EmployeeId, log.DisplayName);
+            FingerprintImageLabel = $"Captured {DateTime.Now:HH:mm:ss} | {log.DisplayName} | Confidence: {args.MatchConfidence:F0}%";
+            StartEmployeeScanCooldown(args.MatchedEmployeeId, log.DisplayName);
             Refresh();
         }
         catch (Exception ex)
@@ -653,6 +673,7 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
         {
             using var service = FingerprintServiceFactory.Create();
             service.StatusChanged += (_, message) => Application.Current.Dispatcher.Invoke(() => ScannerStatus = message);
+            await EnsureReaderReadyAsync(service);
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
             var template = await service.CaptureTemplateAsync(cts.Token);
 
@@ -748,12 +769,13 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
                 tcs.TrySetResult(args);
             };
 
-            var scanTask = service.StartScanningAsync(templates, cts.Token);
+            await EnsureReaderReadyAsync(service);
+            var scanTask = service.StartIdentificationAsync(ToTemplateList(templates), cts.Token);
             var timeoutTask = Task.Delay(TimeSpan.FromSeconds(20));
             var completed = await Task.WhenAny(tcs.Task, timeoutTask);
 
             cts.Cancel();
-            service.StopScanning();
+            service.StopCapturing();
 
             FingerprintCapturedEventArgs? captured = completed == tcs.Task
                 ? await tcs.Task
@@ -775,7 +797,7 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
                 return (false, timeoutMessage);
             }
 
-            if (_dataService.AuthorizeAdminFingerprint(captured.EmployeeId, operation, out var message))
+            if (_dataService.AuthorizeAdminFingerprint(captured.MatchedEmployeeId, operation, out var message))
             {
                 StatusMessage = message;
                 ScannerStatus = message;
@@ -897,8 +919,8 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
         if (bitmap is null) return;
 
         FingerprintImage = bitmap;
-        FingerprintImageLabel = args.ConfidenceScore > 0
-            ? $"Captured {DateTime.Now:HH:mm:ss} | Confidence: {args.ConfidenceScore}%"
+        FingerprintImageLabel = args.MatchConfidence > 0
+            ? $"Captured {DateTime.Now:HH:mm:ss} | Confidence: {args.MatchConfidence:F0}%"
             : $"Captured {DateTime.Now:HH:mm:ss}";
     }
 

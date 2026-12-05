@@ -1,4 +1,5 @@
 using System.Windows;
+using Attendance.Shared;
 using Attendance_System.Services;
 
 namespace Attendance_System;

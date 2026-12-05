@@ -45,7 +45,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using DPUruNet;
 
-namespace Attendance_Payroll
+namespace Attendance.Shared
 {
     // ─────────────────────────────────────────────────────────────────────────
     //  Event data for a fingerprint capture / identification event
@@ -338,7 +338,7 @@ namespace Attendance_Payroll
                             catch (Exception ex)
                             {
                                 // Skip any corrupted stored template and continue.
-                                Logger.Warn("Skipping unreadable stored fingerprint template for employee " + empId, ex);
+                                SharedLog.Warn("Skipping unreadable stored fingerprint template for employee " + empId, ex);
                             }
                         }
 
@@ -573,10 +573,7 @@ namespace Attendance_Payroll
 
             _cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
 
-            RaiseStatus(enrolledTemplates?.Count > 0
-                ? $"✅  Scanning active (Simulation) — {enrolledTemplates.Count} " +
-                  "template(s) loaded. Place finger on scanner…"
-                : "⚠  No fingerprint templates registered. Enrol employees first.");
+            RaiseStatus("Simulation preview only. Connect the fingerprint reader for matching.");
 
             try
             {
@@ -587,24 +584,6 @@ namespace Attendance_Payroll
                         await Task.Delay(_rng.Next(2_000, 4_500), _cts.Token);
                         if (_cts.Token.IsCancellationRequested) break;
 
-                        if (enrolledTemplates == null || enrolledTemplates.Count == 0)
-                        {
-                            RaiseStatus("⚠  No templates — waiting…");
-                            continue;
-                        }
-
-                        RaiseStatus("🖐  Fingerprint detected — matching…  (simulated)");
-                        await Task.Delay(300, _cts.Token);
-                        if (_cts.Token.IsCancellationRequested) break;
-
-                        var match = enrolledTemplates[_rng.Next(enrolledTemplates.Count)];
-                        int quality = _rng.Next(72, 99);
-                        decimal conf = (decimal)_rng.Next(85, 100);
-
-                        // ── Generate a synthetic fingerprint-like grayscale image ──
-                        // Produces concentric arc ridges centred slightly above the
-                        // midpoint, with per-pixel noise — visually resembles a loop
-                        // fingerprint and proves image transport works end-to-end.
                         const int simW = 300, simH = 360;
                         var imgBytes = new byte[simW * simH];
                         double cx = simW / 2.0, cy = simH * 0.55;
@@ -614,9 +593,7 @@ namespace Attendance_Payroll
                             {
                                 double r = Math.Sqrt((px - cx) * (px - cx)
                                                    + (py - cy) * (py - cy));
-                                // ridge spacing ≈ 8 px — tune 0.78 for denser/sparser ridges
                                 double ridge = Math.Sin(r * 0.78) * 0.5 + 0.5;
-                                // taper intensity toward the border for a natural oval shape
                                 double dx = (px - cx) / (simW * 0.5);
                                 double dy = (py - cy) / (simH * 0.5);
                                 double fade = Math.Max(0, 1.0 - (dx * dx + dy * dy));
@@ -627,16 +604,16 @@ namespace Attendance_Payroll
 
                         RaiseCapture(new FingerprintCapturedEventArgs
                         {
-                            TemplateData = match.Template,
-                            QualityScore = quality,
-                            MatchedEmployeeId = match.EmployeeId,
-                            MatchConfidence = conf,
+                            TemplateData = new byte[0],
+                            QualityScore = 0,
+                            MatchedEmployeeId = string.Empty,
+                            MatchConfidence = 0m,
                             RawImageBytes = imgBytes,
                             ImageWidth = simW,
                             ImageHeight = simH
                         });
 
-                        RaiseStatus("✅  Match confirmed (simulated) — ready for next scan…");
+                        RaiseStatus("Simulation preview only. Connect the fingerprint reader for matching.");
                     }
                     catch (OperationCanceledException) { break; }
                     catch (Exception ex)
@@ -649,7 +626,7 @@ namespace Attendance_Payroll
             finally
             {
                 Interlocked.Exchange(ref _loopRunning, 0);
-                RaiseStatus("⏹  Attendance scanning stopped.");
+                RaiseStatus("Attendance scanning stopped.");
             }
         }
 
