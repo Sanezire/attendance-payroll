@@ -178,31 +178,68 @@ namespace Attendance_Payroll
                     conn.Open();
                     const string sql = @"
                         SELECT su.user_id, su.username, su.employee_id, su.user_role,
+                               su.password AS stored_password,
                                ei.first_name, ei.last_name
                         FROM   system_users su
                         JOIN   employee_infos ei ON su.employee_id = ei.employee_id
                         WHERE  su.username  = @uname
-                          AND  su.password  = @pwd
                           AND  su.is_active = 1
                         LIMIT  1";
+
+                    int userId;
+                    string storedPassword;
+                    string role;
 
                     using (var cmd = new MySqlCommand(sql, conn))
                     {
                         cmd.Parameters.AddWithValue("@uname", username.Trim());
-                        cmd.Parameters.AddWithValue("@pwd", password);
 
                         using (var reader = cmd.ExecuteReader())
                         {
                             if (!reader.Read()) return null;
-                            return PopulateSessionFromUserReader(reader);
+
+                            storedPassword = reader.GetString("stored_password");
+                            if (!PasswordHasher.Verify(password, storedPassword)) return null;
+
+                            userId = reader.GetInt32("user_id");
+                            role = PopulateSessionFromUserReader(reader);
                         }
                     }
+
+                    // Legacy plain-text password: replace it with a BCrypt hash now.
+                    if (PasswordHasher.NeedsRehash(storedPassword))
+                        UpgradePasswordHash(conn, userId, storedPassword, password);
+
+                    return role;
                 }
             }
             catch (Exception ex)
             {
                 throw new Exception("Login failed: " + ex.Message, ex);
             }
+        }
+
+        // Replaces a legacy plain-text password with its BCrypt hash after a successful login.
+        // Best effort: a failure (e.g. system_users.password not widened yet) must not block login.
+        private static void UpgradePasswordHash(MySqlConnection conn, int userId, string oldStored, string password)
+        {
+            try
+            {
+                const string sql = @"
+                    UPDATE system_users
+                    SET    password = @hash
+                    WHERE  user_id  = @uid
+                      AND  password = @old";
+
+                using (var cmd = new MySqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@hash", PasswordHasher.Hash(password));
+                    cmd.Parameters.AddWithValue("@uid", userId);
+                    cmd.Parameters.AddWithValue("@old", oldStored);
+                    cmd.ExecuteNonQuery();
+                }
+            }
+            catch { }
         }
 
         /// <summary>
@@ -452,7 +489,7 @@ namespace Attendance_Payroll
                 {
                     cmd.Parameters.AddWithValue("@eid", employeeId.Trim());
                     cmd.Parameters.AddWithValue("@uname", username.Trim());
-                    cmd.Parameters.AddWithValue("@pwd", password);
+                    cmd.Parameters.AddWithValue("@pwd", PasswordHasher.Hash(password));
                     cmd.Parameters.AddWithValue("@role", userRole);
                     return cmd.ExecuteNonQuery() > 0;
                 }

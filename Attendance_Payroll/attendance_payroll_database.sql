@@ -433,7 +433,7 @@ CREATE TABLE `system_users` (
   `user_id` int NOT NULL AUTO_INCREMENT,
   `employee_id` varchar(10) DEFAULT NULL,
   `username` varchar(50) NOT NULL,
-  `password` varchar(50) NOT NULL,
+  `password` varchar(100) NOT NULL,
   `user_role` enum('Admin','HR','Manager','Payroll','Employee') NOT NULL,
   `is_active` tinyint(1) DEFAULT '1',
   `last_login` timestamp NULL DEFAULT NULL,
@@ -452,9 +452,14 @@ CREATE TABLE `system_users` (
 -- Dumping data for table `system_users`
 --
 
+-- NOTE: the seeded accounts below have UNUSABLE placeholder BCrypt hashes (no plain-text
+-- passwords are stored in this file). Before first use, set a real password by generating a
+-- BCrypt hash (cost 12) and running, for example:
+--   UPDATE `system_users` SET `password` = '<bcrypt hash>' WHERE `username` = 'admin';
+--
 LOCK TABLES `system_users` WRITE;
 /*!40000 ALTER TABLE `system_users` DISABLE KEYS */;
-INSERT INTO `system_users` VALUES (1,'EMP00001','admin','000000','Admin',1,'2026-05-23 07:22:53','2025-12-14 00:12:03','2026-05-23 07:22:53'),(2,'EMP00002','johncarl','000000','Employee',1,'2026-03-12 08:02:35','2025-12-14 01:07:20','2026-03-12 08:02:35'),(5,'EMP00003','keilah','000000','Employee',1,'2025-12-17 05:45:23','2025-12-16 10:44:32','2025-12-17 05:45:23'),(6,'EMP00005','ravenala','000000','Employee',1,'2025-12-17 04:14:28','2025-12-17 04:14:19','2025-12-17 04:14:28'),(7,'EMP00004','taltal','000000','Payroll',1,'2026-03-12 10:58:05','2026-03-12 08:05:01','2026-03-12 10:58:05'),(8,'EMP00007','test','000000','Employee',1,'2026-03-12 14:07:09','2026-03-12 12:13:55','2026-03-12 14:07:09'),(9,'DEMO-001','maria.santos','demo1234','Employee',1,NULL,'2026-03-15 10:27:00','2026-03-15 10:27:00'),(10,'DEMO-002','juan.delacruz','demo1234','Employee',1,NULL,'2026-03-15 10:27:00','2026-03-15 10:27:00');
+INSERT INTO `system_users` VALUES (1,'EMP00001','admin','$2b$12$7frIU3hjd0jtXstgLsRJOuUYnUH0NwuTXik4/9ZCU8xufqTAwhBqG','Admin',1,'2026-05-23 07:22:53','2025-12-14 00:12:03','2026-05-23 07:22:53'),(2,'EMP00002','johncarl','$2b$12$7frIU3hjd0jtXstgLsRJOuUYnUH0NwuTXik4/9ZCU8xufqTAwhBqG','Employee',1,'2026-03-12 08:02:35','2025-12-14 01:07:20','2026-03-12 08:02:35'),(5,'EMP00003','keilah','$2b$12$7frIU3hjd0jtXstgLsRJOuUYnUH0NwuTXik4/9ZCU8xufqTAwhBqG','Employee',1,'2025-12-17 05:45:23','2025-12-16 10:44:32','2025-12-17 05:45:23'),(6,'EMP00005','ravenala','$2b$12$7frIU3hjd0jtXstgLsRJOuUYnUH0NwuTXik4/9ZCU8xufqTAwhBqG','Employee',1,'2025-12-17 04:14:28','2025-12-17 04:14:19','2025-12-17 04:14:28'),(7,'EMP00004','taltal','$2b$12$7frIU3hjd0jtXstgLsRJOuUYnUH0NwuTXik4/9ZCU8xufqTAwhBqG','Payroll',1,'2026-03-12 10:58:05','2026-03-12 08:05:01','2026-03-12 10:58:05'),(8,'EMP00007','test','$2b$12$7frIU3hjd0jtXstgLsRJOuUYnUH0NwuTXik4/9ZCU8xufqTAwhBqG','Employee',1,'2026-03-12 14:07:09','2026-03-12 12:13:55','2026-03-12 14:07:09'),(9,'DEMO-001','maria.santos','$2b$12$7frIU3hjd0jtXstgLsRJOuUYnUH0NwuTXik4/9ZCU8xufqTAwhBqG','Employee',1,NULL,'2026-03-15 10:27:00','2026-03-15 10:27:00'),(10,'DEMO-002','juan.delacruz','$2b$12$7frIU3hjd0jtXstgLsRJOuUYnUH0NwuTXik4/9ZCU8xufqTAwhBqG','Employee',1,NULL,'2026-03-15 10:27:00','2026-03-15 10:27:00');
 /*!40000 ALTER TABLE `system_users` ENABLE KEYS */;
 UNLOCK TABLES;
 

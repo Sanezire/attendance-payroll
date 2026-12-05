@@ -430,28 +430,37 @@ public sealed class AttendanceDataService
             conn.Open();
 
             const string sql = @"
-                SELECT user_id, username
+                SELECT user_id, username, password
                 FROM system_users
                 WHERE user_role = 'Admin'
-                  AND is_active = 1
-                  AND password = @password
-                LIMIT 1";
+                  AND is_active = 1";
 
-            using var cmd = new MySqlCommand(sql, conn);
-            cmd.Parameters.AddWithValue("@password", password);
-
-            using var reader = cmd.ExecuteReader();
-            if (reader.Read())
+            var admins = new List<(int UserId, string Username, string Stored)>();
+            using (var cmd = new MySqlCommand(sql, conn))
+            using (var reader = cmd.ExecuteReader())
             {
-                var userId = reader.GetInt32("user_id");
-                var username = ReadString(reader, "username");
-                reader.Close();
-                LogAuthorizationAttempt(operation, true, userId, username, "password");
+                while (reader.Read())
+                {
+                    admins.Add((
+                        reader.GetInt32("user_id"),
+                        ReadString(reader, "username"),
+                        ReadString(reader, "password")));
+                }
+            }
+
+            foreach (var admin in admins)
+            {
+                if (!PasswordHasher.Verify(password, admin.Stored)) continue;
+
+                // Legacy plain-text password: replace it with a BCrypt hash now.
+                if (PasswordHasher.NeedsRehash(admin.Stored))
+                    UpgradePasswordHash(conn, admin.UserId, admin.Stored, password);
+
+                LogAuthorizationAttempt(operation, true, admin.UserId, admin.Username, "password");
                 message = "Administrator authorization granted.";
                 return true;
             }
 
-            reader.Close();
             LogAuthorizationAttempt(operation, false, null, null, "password");
             message = "Administrator password is incorrect.";
             return false;
@@ -461,6 +470,29 @@ public sealed class AttendanceDataService
             LogAuthorizationAttempt(operation, false, null, null, "password");
             message = "Administrator authorization failed: " + ex.Message;
             return false;
+        }
+    }
+
+    // Replaces a legacy plain-text password with its BCrypt hash after successful verification.
+    // Best effort: a failure (e.g. system_users.password not widened yet) must not block authorization.
+    private static void UpgradePasswordHash(MySqlConnection conn, int userId, string oldStored, string password)
+    {
+        try
+        {
+            const string sql = @"
+                UPDATE system_users
+                SET password = @hash
+                WHERE user_id = @uid
+                  AND password = @old";
+
+            using var cmd = new MySqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@hash", PasswordHasher.Hash(password));
+            cmd.Parameters.AddWithValue("@uid", userId);
+            cmd.Parameters.AddWithValue("@old", oldStored);
+            cmd.ExecuteNonQuery();
+        }
+        catch
+        {
         }
     }
 
