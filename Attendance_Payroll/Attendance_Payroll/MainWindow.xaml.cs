@@ -2141,7 +2141,7 @@ namespace Attendance_Payroll
                 }
 
                 // Fix #6: use the factory â€” tries DigitalPersona, falls back to simulation
-                if (_fingerprintService == null || !_fingerprintService.IsDeviceConnected)
+                if (_fingerprintService == null || !(_fingerprintService is DigitalPersonaFingerprintService) || !_fingerprintService.IsDeviceConnected)
                 {
                     DisposeCurrentFingerprintService();
                     _fingerprintService = FingerprintServiceFactory.Create();
@@ -2151,6 +2151,17 @@ namespace Attendance_Payroll
                     _fingerprintService.StatusChanged += OnRegScannerStatus;
                     _fingerprintService.ErrorOccurred -= OnRegScannerError;
                     _fingerprintService.ErrorOccurred += OnRegScannerError;
+                }
+
+                if (!(_fingerprintService is DigitalPersonaFingerprintService))
+                {
+                    DisposeCurrentFingerprintService();
+                    FingerprintDeviceGate.Release(FingerprintDeviceGate.OwnerRegistration);
+                    FpScanStatus.Text = FingerprintServiceFactory.FingerprintReaderRequiredMessage;
+                    FpFooterNote.Text = FingerprintServiceFactory.FingerprintReaderRequiredMessage;
+                    UpdateFingerprintRegisterButtonState();
+                    _regInProgress = false;
+                    return;
                 }
 
                 FpScanStatus.Text = "Initializing deviceâ€¦";
@@ -2236,6 +2247,13 @@ namespace Attendance_Payroll
                 // (much more accurate than storing a single scan).
                 byte[] finalTemplate;
                 int avgQuality = 90;
+
+                if (!(_fingerprintService is DigitalPersonaFingerprintService))
+                {
+                    FpScanStatus.Text = FingerprintServiceFactory.FingerprintReaderRequiredMessage;
+                    FpFooterNote.Text = FingerprintServiceFactory.FingerprintReaderRequiredMessage;
+                    return;
+                }
 
                 try
                 {

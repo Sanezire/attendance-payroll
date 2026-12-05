@@ -471,6 +471,8 @@ namespace Attendance_Payroll
     // ═════════════════════════════════════════════════════════════════════════
     public static class FingerprintServiceFactory
     {
+        public const string FingerprintReaderRequiredMessage = "Connect the fingerprint reader to register.";
+
         /// <summary>
         /// Returns a <see cref="DigitalPersonaFingerprintService"/> when the
         /// DPUruNet SDK is installed and a reader can be enumerated, otherwise
@@ -505,11 +507,7 @@ namespace Attendance_Payroll
             if (service is DigitalPersonaFingerprintService)
                 return DigitalPersonaFingerprintService.CreateEnrollmentTemplate(fmdSamples);
 
-            if (fmdSamples == null || fmdSamples.Count == 0)
-                throw new ArgumentException("No scan samples provided.");
-
-            // Simulated service: return the last scan as the "template".
-            return fmdSamples[fmdSamples.Count - 1];
+            throw new InvalidOperationException(FingerprintReaderRequiredMessage);
         }
     }
 
