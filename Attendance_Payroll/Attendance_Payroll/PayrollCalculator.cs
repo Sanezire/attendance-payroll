@@ -89,12 +89,13 @@ namespace Attendance_Payroll
             return Math.Round(share, 2);
         }
 
-        // Pag-IBIG / HDMF — 2 % (1 % if ≤ ₱1,500); employee max ₱100/month
+        // Pag-IBIG / HDMF — 2 % (1 % if ≤ ₱1,500) of monthly fund salary,
+        // maximum fund salary ₱10,000 (Circular 460) → employee max ₱200/month
         public static decimal HDMFEmployeeShare(decimal monthlySalary)
         {
             decimal rate = monthlySalary <= 1500m ? 0.01m : 0.02m;
-            decimal share = monthlySalary * rate;
-            return Math.Round(Math.Min(share, 100m), 2);
+            decimal share = rate * Math.Min(monthlySalary, 10_000m);
+            return Math.Round(share, 2);
         }
 
         // BIR Withholding Tax — 2023-onward annual table, annualised method
