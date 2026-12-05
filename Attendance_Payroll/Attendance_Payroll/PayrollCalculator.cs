@@ -184,7 +184,9 @@ namespace Attendance_Payroll
             decimal hdmf = Math.Round(HDMFEmployeeShare(emp.MonthlyRate) * periodRatio, 2);
 
             decimal taxableIncome = grossPay - sss - phic - hdmf;
-            decimal tax = Math.Round(WithholdingTax(taxableIncome) * periodRatio, 2);
+            decimal tax = periodRatio > 0m
+                ? Math.Round(WithholdingTax(taxableIncome / periodRatio) * periodRatio, 2)
+                : 0m;
 
             decimal totalDed = lateDed + undertimeDed
                              + cashAdvance + loanDed + otherDed
