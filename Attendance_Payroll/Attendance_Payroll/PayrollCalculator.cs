@@ -104,7 +104,7 @@ namespace Attendance_Payroll
             return Math.Round(Math.Min(share, 100m), 2);
         }
 
-        // BIR Withholding Tax — TRAIN Law, annualised method
+        // BIR Withholding Tax — 2023-onward annual table, annualised method
         // Pass MONTHLY taxable income; returns MONTHLY tax
         public static decimal WithholdingTax(decimal monthlyTaxableIncome)
         {
@@ -112,9 +112,8 @@ namespace Attendance_Payroll
             decimal annualTax;
 
             if (annual <= 250_000m) annualTax = 0m;
-            else if (annual <= 400_000m) annualTax = 22_500m + (annual - 250_000m) * 0.15m;
-            else if (annual <= 800_000m) annualTax = 22_500m + 150_000m * 0.15m
-                                                      + (annual - 400_000m) * 0.20m;
+            else if (annual <= 400_000m) annualTax = (annual - 250_000m) * 0.15m;
+            else if (annual <= 800_000m) annualTax = 22_500m + (annual - 400_000m) * 0.20m;
             else if (annual <= 2_000_000m) annualTax = 102_500m + (annual - 800_000m) * 0.25m;
             else if (annual <= 8_000_000m) annualTax = 402_500m + (annual - 2_000_000m) * 0.30m;
             else annualTax = 2_202_500m + (annual - 8_000_000m) * 0.35m;
