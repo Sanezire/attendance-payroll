@@ -537,7 +537,12 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
             StopScanCooldown();
             FingerprintImageLabel = "Waiting for fingerprint...";
             await EnsureReaderReadyAsync(_fingerprintService);
-            await _fingerprintService.StartIdentificationAsync(ToTemplateList(templates), _scanCts.Token);
+            // Run the polling loop on a background thread. It makes blocking reader calls
+            // (CaptureSyncPoll, up to 1.5 s each) and would otherwise freeze the UI thread.
+            var scanService = _fingerprintService;
+            var scanTemplates = ToTemplateList(templates);
+            var scanToken = _scanCts.Token;
+            await Task.Run(() => scanService.StartIdentificationAsync(scanTemplates, scanToken));
         }
         catch (OperationCanceledException)
         {
@@ -770,7 +775,10 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
             };
 
             await EnsureReaderReadyAsync(service);
-            var scanTask = service.StartIdentificationAsync(ToTemplateList(templates), cts.Token);
+            // Background thread: the identification loop blocks on the reader and must not run on the UI thread.
+            var adminScanTemplates = ToTemplateList(templates);
+            var adminScanToken = cts.Token;
+            var scanTask = Task.Run(() => service.StartIdentificationAsync(adminScanTemplates, adminScanToken));
             var timeoutTask = Task.Delay(TimeSpan.FromSeconds(20));
             var completed = await Task.WhenAny(tcs.Task, timeoutTask);
 
