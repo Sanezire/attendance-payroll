@@ -6,20 +6,8 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="pack://application:,,,/Attendance.Shared;component/Themes/DarkTheme.xaml"/>
+                <ResourceDictionary Source="pack://application:,,,/Attendance.Shared;component/Themes/Styles.xaml"/>
             </ResourceDictionary.MergedDictionaries>
-
-            <Style TargetType="TextBlock">
-                <Setter Property="FontFamily" Value="Segoe UI"/>
-            </Style>
-            <Style TargetType="TextBox">
-                <Setter Property="FontFamily" Value="Segoe UI"/>
-            </Style>
-            <Style TargetType="ComboBox">
-                <Setter Property="FontFamily" Value="Segoe UI"/>
-            </Style>
-            <Style TargetType="Button">
-                <Setter Property="FontFamily" Value="Segoe UI"/>
-            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>
