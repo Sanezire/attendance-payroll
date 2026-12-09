@@ -263,7 +263,6 @@
             <Grid Grid.Column="1" Margin="4,16,24,16">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
@@ -312,64 +311,8 @@
                     </WrapPanel>
                 </Grid>
 
-                <!-- Summary cards -->
-                <UniformGrid Grid.Row="1" Rows="1" Columns="4" Margin="0,20,0,0">
-                    <Border Style="{StaticResource GlassCard}" Padding="16" Margin="0,0,12,0">
-                        <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <Border Width="40" Height="40" CornerRadius="10" Background="{DynamicResource HoverBrush}" VerticalAlignment="Center">
-                                <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconUsers}" Width="20" Height="20"
-                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="Active employees" FontSize="13" Foreground="{DynamicResource TextMutedBrush}"/>
-                                <TextBlock Text="{Binding ActiveEmployees}" FontSize="28" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                    <Border Style="{StaticResource GlassCard}" Padding="16" Margin="0,0,12,0">
-                        <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <Border Width="40" Height="40" CornerRadius="10" Background="{DynamicResource OkBgBrush}" VerticalAlignment="Center">
-                                <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconCheck}" Width="20" Height="20"
-                                                Foreground="{DynamicResource OkFgBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="Present today" FontSize="13" Foreground="{DynamicResource TextMutedBrush}"/>
-                                <TextBlock Text="{Binding PresentToday}" FontSize="28" FontWeight="SemiBold" Foreground="{DynamicResource OkFgBrush}"/>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                    <Border Style="{StaticResource GlassCard}" Padding="16" Margin="0,0,12,0">
-                        <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <Border Width="40" Height="40" CornerRadius="10" Background="{DynamicResource HoverBrush}" VerticalAlignment="Center">
-                                <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconFingerprint}" Width="20" Height="20"
-                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="Enrolled fingerprints" FontSize="13" Foreground="{DynamicResource TextMutedBrush}"/>
-                                <TextBlock Text="{Binding EnrolledFingerprints}" FontSize="28" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                    <Border Style="{StaticResource GlassCard}" Padding="16">
-                        <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <Border Width="40" Height="40" CornerRadius="10" Background="{DynamicResource HoverBrush}" VerticalAlignment="Center">
-                                <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconList}" Width="20" Height="20"
-                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                                <TextBlock Text="Logs today" FontSize="13" Foreground="{DynamicResource TextMutedBrush}"/>
-                                <TextBlock Text="{Binding LogsToday}" FontSize="28" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-                </UniformGrid>
-
                 <!-- Logs and live session -->
-                <Grid Grid.Row="2" Margin="0,20,0,0">
+                <Grid Grid.Row="1" Margin="0,20,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="1.5*"/>
                         <ColumnDefinition Width="1*"/>
