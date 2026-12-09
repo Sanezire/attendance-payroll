@@ -869,6 +869,7 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
         if (active.Count == 0)
         {
             StopScanCooldown();
+            ClearFingerprintDisplay();
             return;
         }
 
@@ -879,6 +880,12 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
             .OrderBy(x => x.EmployeeId)
             .Select(x => $"{x.EmployeeId}: {Math.Max(1, (int)Math.Ceiling(x.Remaining.TotalSeconds))} seconds remaining"));
         IsScanCooldownActive = true;
+    }
+
+    private void ClearFingerprintDisplay()
+    {
+        FingerprintImage = null;
+        FingerprintImageLabel = "Waiting for fingerprint...";
     }
 
     private void StopScanCooldown()
