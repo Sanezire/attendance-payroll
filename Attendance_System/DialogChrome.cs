@@ -4,12 +4,13 @@ using System.Windows.Media;
 namespace Attendance_System;
 
 /// <summary>
-/// Gives the borderless pop-up windows rounded corners (no square window outline).
-/// The window itself is transparent; its root element is clipped to a rounded rectangle.
+/// Makes the borderless pop-up windows look like a single glass card: the window itself is
+/// transparent and its root element is clipped to the card's rounded rectangle, so there is
+/// no frame or square outline around the card.
 /// </summary>
 public static class DialogChrome
 {
-    public const double CornerRadius = 26;
+    public const double CornerRadius = 20;   // matches the glass card
 
     public static void ApplyRoundedClip(FrameworkElement root)
     {
