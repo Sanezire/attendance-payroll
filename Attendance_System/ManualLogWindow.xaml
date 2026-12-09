@@ -6,6 +6,11 @@
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
         Icon="/TTP.png"
+        WindowStyle="None"
+        BorderThickness="1"
+        BorderBrush="{DynamicResource GlassEdgeBrush}"
+        MouseLeftButtonDown="Window_MouseLeftButtonDown"
+        PreviewKeyDown="Window_PreviewKeyDown"
         Background="{DynamicResource AppBgBrush}"
         Foreground="{DynamicResource TextPrimaryBrush}"
         FontFamily="{StaticResource AppFont}">
