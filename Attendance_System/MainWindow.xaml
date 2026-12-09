@@ -320,8 +320,12 @@
 
                     <!-- Live session -->
                     <Border Grid.Column="0" Style="{StaticResource GlassCardFlat}" CornerRadius="22" Margin="0,0,20,0" Padding="20">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto">
-                            <StackPanel>
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+                            <StackPanel Grid.Row="0">
                                 <Grid>
                                     <TextBlock Text="Live session" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"
                                                Foreground="{DynamicResource TextPrimaryBrush}"/>
@@ -371,6 +375,8 @@
 
                                 <TextBlock Text="Recent scans" FontSize="13" FontWeight="SemiBold" Margin="0,20,0,4"
                                            Foreground="{DynamicResource TextPrimaryBrush}"/>
+                            </StackPanel>
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                                 <ItemsControl ItemsSource="{Binding LiveLogs}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
@@ -416,8 +422,8 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
-                            </StackPanel>
-                        </ScrollViewer>
+                            </ScrollViewer>
+                        </Grid>
                     </Border>
 
                     <Grid Grid.Column="1">
