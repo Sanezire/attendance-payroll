@@ -10,6 +10,7 @@ public partial class ManualLogWindow : Window
     public ManualLogWindow(AttendanceViewModel viewModel)
     {
         InitializeComponent();
+        DialogChrome.ApplyRoundedClip(ChromeRoot);
         DataContext = viewModel;
     }
 

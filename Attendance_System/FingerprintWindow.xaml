@@ -8,15 +8,14 @@
         ResizeMode="CanResize"
         Icon="/TTP.png"
         WindowStyle="None"
-        BorderThickness="1"
-        BorderBrush="{DynamicResource GlassEdgeBrush}"
+        AllowsTransparency="True"
         MouseLeftButtonDown="Window_MouseLeftButtonDown"
         PreviewKeyDown="Window_PreviewKeyDown"
-        Background="{DynamicResource AppBgBrush}"
+        Background="Transparent"
         Foreground="{DynamicResource TextPrimaryBrush}"
         FontFamily="{StaticResource AppFont}">
 
-    <Grid ClipToBounds="True">
+    <Grid x:Name="ChromeRoot" ClipToBounds="True" Background="{DynamicResource AppBgBrush}">
         <Grid IsHitTestVisible="False">
             <Ellipse Width="320" Height="320" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-110,-90,0"
                      Fill="{DynamicResource Shape3Brush}">

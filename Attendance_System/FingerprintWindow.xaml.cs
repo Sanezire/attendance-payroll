@@ -9,6 +9,7 @@ public partial class FingerprintWindow : Window
     public FingerprintWindow(AttendanceViewModel viewModel)
     {
         InitializeComponent();
+        DialogChrome.ApplyRoundedClip(ChromeRoot);
         DataContext = viewModel;
     }
 

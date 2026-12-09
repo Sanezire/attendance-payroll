@@ -9,6 +9,7 @@ public partial class AdminPasswordWindow : Window
     public AdminPasswordWindow(string operation, string feedback = "")
     {
         InitializeComponent();
+        DialogChrome.ApplyRoundedClip(ChromeRoot);
         OperationText.Text = $"Use the administrator password or a registered administrator fingerprint to continue: {operation}.";
         FeedbackText.Text = feedback;
         Loaded += (_, _) => PasswordInput.Focus();
