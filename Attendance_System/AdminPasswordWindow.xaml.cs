@@ -90,12 +90,6 @@ public partial class AdminPasswordWindow : Window
             _ => new SolidColorBrush(Color.FromRgb(230, 167, 0))
         };
     }
-}
-
-public enum AdminAuthorizationMethod
-{
-    Password,
-    Fingerprint
 
     // The window has no title bar: drag it by any empty area, and Esc closes it.
     private void Window_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -119,4 +113,10 @@ public enum AdminAuthorizationMethod
         e.Handled = true;
         CancelButton_Click(this, new RoutedEventArgs());
     }
+}
+
+public enum AdminAuthorizationMethod
+{
+    Password,
+    Fingerprint
 }
