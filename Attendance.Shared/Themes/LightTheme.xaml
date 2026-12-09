@@ -63,5 +63,7 @@
     <SolidColorBrush x:Key="Shape2Brush" Color="#80EF5350"/>
     <SolidColorBrush x:Key="Shape3Brush" Color="#80D32F2F"/>
     <SolidColorBrush x:Key="FocusRingBrush" Color="#4C9AFF"/>
+    <SolidColorBrush x:Key="ScrollThumbBrush" Color="#40000000"/>
+    <SolidColorBrush x:Key="ScrollThumbHoverBrush" Color="#73000000"/>
     <Color x:Key="ShadowColor">#3C286E</Color>
 </ResourceDictionary>
