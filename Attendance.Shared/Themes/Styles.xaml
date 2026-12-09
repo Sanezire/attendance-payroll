@@ -61,6 +61,12 @@
         </Setter>
     </Style>
 
+    <!-- Glass card WITHOUT the drop shadow. Use it for cards that contain running animations:
+         an Effect makes WPF re-render the whole card and re-blur the shadow on every frame. -->
+    <Style x:Key="GlassCardFlat" TargetType="Border" BasedOn="{StaticResource GlassCard}">
+        <Setter Property="Effect" Value="{x:Null}"/>
+    </Style>
+
     <!-- Buttons -->
     <ControlTemplate x:Key="GlassButtonTemplate" TargetType="Button">
         <Border x:Name="Root"

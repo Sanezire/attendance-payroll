@@ -177,8 +177,10 @@
 
     <Grid ClipToBounds="True">
 
-        <!-- Flat colour shapes behind the glass; the blur gives the frosted look -->
-        <Grid IsHitTestVisible="False">
+        <!-- Flat colour shapes behind the glass; the blur gives the frosted look.
+             CacheMode: the blurred shapes are rendered once as a bitmap instead of being
+             re-blurred whenever an animation (live session panel) repaints the area above them. -->
+        <Grid IsHitTestVisible="False" CacheMode="BitmapCache">
             <Ellipse Width="460" Height="460" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-120,-120,0,0"
                      Fill="{DynamicResource Shape1Brush}">
                 <Ellipse.Effect><BlurEffect Radius="60" KernelType="Gaussian"/></Ellipse.Effect>
@@ -462,7 +464,7 @@
                     </Grid>
 
                     <!-- Live session -->
-                    <Border Grid.Column="1" Style="{StaticResource GlassCard}" CornerRadius="22" Margin="20,0,0,0" Padding="20">
+                    <Border Grid.Column="1" Style="{StaticResource GlassCardFlat}" CornerRadius="22" Margin="20,0,0,0" Padding="20">
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel>
                                 <Grid>
