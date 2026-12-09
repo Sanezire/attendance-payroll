@@ -1,6 +1,6 @@
 <Solution>
   <Project Path="Attendance.Shared/Attendance.Shared.csproj" />
-  <Project Path="Attendance_Payroll/Attendance_Payroll/Attendance_Payroll.csproj" />
+  <Project Path="Attendance_Payroll/Attendance_Payroll/Attendance_Payroll.csproj" Id="f99283c8-ea2a-44a5-bfa6-5d813e0a408c" />
   <Project Path="Attendance_Payroll/Attendance_Payroll.Tests/Attendance_Payroll.Tests.csproj" />
   <Project Path="Attendance_System/Attendance_System.csproj" />
 </Solution>

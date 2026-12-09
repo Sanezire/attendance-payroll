@@ -193,7 +193,9 @@
     <Resource Include="TTP.png" />
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\Attendance.Shared\Attendance.Shared.csproj" />
-  </ItemGroup>
+<ProjectReference Include="..\..\Attendance.Shared\Attendance.Shared.csproj">
+  <SetTargetFramework>TargetFramework=net472</SetTargetFramework>
+  <SkipGetTargetFrameworkProperties>true</SkipGetTargetFrameworkProperties>
+</ProjectReference>  </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>
