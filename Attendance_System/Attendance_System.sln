@@ -5,6 +5,8 @@ VisualStudioVersion = 18.4.11605.240 stable
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Attendance_System", "Attendance_System.csproj", "{0916B436-895E-B65D-B2CA-76AB84695A81}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Attendance.Shared", "..\Attendance.Shared\Attendance.Shared.csproj", "{6B1E4A52-3C7D-4F0A-9E21-5D8C7A1B4E90}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -15,6 +17,10 @@ Global
 		{0916B436-895E-B65D-B2CA-76AB84695A81}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{0916B436-895E-B65D-B2CA-76AB84695A81}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{0916B436-895E-B65D-B2CA-76AB84695A81}.Release|Any CPU.Build.0 = Release|Any CPU
+		{6B1E4A52-3C7D-4F0A-9E21-5D8C7A1B4E90}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{6B1E4A52-3C7D-4F0A-9E21-5D8C7A1B4E90}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{6B1E4A52-3C7D-4F0A-9E21-5D8C7A1B4E90}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{6B1E4A52-3C7D-4F0A-9E21-5D8C7A1B4E90}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
