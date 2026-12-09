@@ -71,7 +71,7 @@
 
         <!-- Scanner ripples (two rings, second one offset) -->
         <Style x:Key="ScanRing" TargetType="Border">
-            <Setter Property="CornerRadius" Value="24"/>
+            <Setter Property="CornerRadius" Value="34"/>
             <Setter Property="BorderThickness" Value="2"/>
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
             <Setter Property="Opacity" Value="0"/>
@@ -94,7 +94,7 @@
             </Style.Triggers>
         </Style>
         <Style x:Key="ScanRingLate" TargetType="Border">
-            <Setter Property="CornerRadius" Value="24"/>
+            <Setter Property="CornerRadius" Value="34"/>
             <Setter Property="BorderThickness" Value="2"/>
             <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
             <Setter Property="Opacity" Value="0"/>
@@ -121,7 +121,7 @@
         <Style x:Key="ScanSweep" TargetType="Border">
             <Setter Property="Height" Value="2"/>
             <Setter Property="CornerRadius" Value="1"/>
-            <Setter Property="Margin" Value="30,0"/>
+            <Setter Property="Margin" Value="44,0"/>
             <Setter Property="VerticalAlignment" Value="Top"/>
             <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
             <Setter Property="Visibility" Value="Collapsed"/>
@@ -132,7 +132,7 @@
                     <DataTrigger.EnterActions>
                         <BeginStoryboard x:Name="SweepAnim">
                             <Storyboard RepeatBehavior="Forever" AutoReverse="True">
-                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" From="22" To="196" Duration="0:0:1.4">
+                                <DoubleAnimation Storyboard.TargetProperty="(UIElement.RenderTransform).(TranslateTransform.Y)" From="32" To="286" Duration="0:0:1.4">
                                     <DoubleAnimation.EasingFunction>
                                         <SineEase EasingMode="EaseInOut"/>
                                     </DoubleAnimation.EasingFunction>
@@ -371,100 +371,12 @@
                 <!-- Logs and live session -->
                 <Grid Grid.Row="2" Margin="0,20,0,0">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="372"/>
+                        <ColumnDefinition Width="1.5*"/>
+                        <ColumnDefinition Width="1*"/>
                     </Grid.ColumnDefinitions>
 
-                    <Grid Grid.Column="0">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-
-                        <Border Grid.Row="0" Style="{StaticResource GlassCard}" Padding="16,12" Margin="0,0,0,12">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" Margin="0,0,12,0">
-                                    <TextBlock Text="From" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextMutedBrush}"/>
-                                    <DatePicker SelectedDate="{Binding FilterFrom}" Width="140"/>
-                                </StackPanel>
-                                <StackPanel Grid.Column="1" Margin="0,0,12,0">
-                                    <TextBlock Text="To" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextMutedBrush}"/>
-                                    <DatePicker SelectedDate="{Binding FilterTo}" Width="140"/>
-                                </StackPanel>
-                                <StackPanel Grid.Column="2" Margin="0,0,12,0">
-                                    <TextBlock Text="Type" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextMutedBrush}"/>
-                                    <ComboBox ItemsSource="{Binding LogTypes}" SelectedItem="{Binding FilterLogType}" Width="140"/>
-                                </StackPanel>
-                                <StackPanel Grid.Column="3">
-                                    <TextBlock Text="Search" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextMutedBrush}"/>
-                                    <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"/>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
-
-                        <Border Grid.Row="1" Style="{StaticResource GlassCard}" Padding="0,0,0,6">
-                            <DataGrid ItemsSource="{Binding Logs}" SelectedItem="{Binding SelectedLog}"
-                                      AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
-                                      CanUserResizeColumns="False" CanUserSortColumns="False" CanUserReorderColumns="False"
-                                      HeadersVisibility="Column" GridLinesVisibility="None"
-                                      SelectionMode="Single" SelectionUnit="FullRow"
-                                      Background="Transparent" BorderThickness="0"
-                                      RowHeight="46" ColumnHeaderHeight="40"
-                                      HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-                                <DataGrid.Columns>
-                                    <DataGridTextColumn Header="ID" Binding="{Binding LogId}" Width="70" ElementStyle="{StaticResource MutedCell}"/>
-                                    <DataGridTextColumn Header="Employee" Binding="{Binding DisplayName}" Width="1.5*" MinWidth="160" ElementStyle="{StaticResource StrongCell}"/>
-                                    <DataGridTemplateColumn Header="Type" Width="130">
-                                        <DataGridTemplateColumn.CellTemplate>
-                                            <DataTemplate>
-                                                <Border Style="{StaticResource LogBadge}">
-                                                    <TextBlock Text="{Binding LogTypeDisplay}" Style="{StaticResource LogBadgeText}"/>
-                                                </Border>
-                                            </DataTemplate>
-                                        </DataGridTemplateColumn.CellTemplate>
-                                    </DataGridTemplateColumn>
-                                    <DataGridTextColumn Header="Date" Binding="{Binding LogDateStr}" Width="120"/>
-                                    <DataGridTextColumn Header="Time" Binding="{Binding LogTimeStr}" Width="100"/>
-                                    <DataGridTextColumn Header="Method" Binding="{Binding VerificationMethod}" Width="120"/>
-                                    <DataGridTextColumn Header="Notes" Binding="{Binding Notes}" Width="*" MinWidth="140" ElementStyle="{StaticResource MutedCell}"/>
-                                </DataGrid.Columns>
-                            </DataGrid>
-                        </Border>
-
-                        <Grid Grid.Row="2" Margin="0,12,0,0">
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left">
-                                <Button Click="EditSelectedButton_Click" Height="34" Margin="0,0,8,0">
-                                    <StackPanel Orientation="Horizontal">
-                                        <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconEdit}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="Edit selected" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </Button>
-                                <Button Command="{Binding DeleteSelectedCommand}" Height="34">
-                                    <StackPanel Orientation="Horizontal">
-                                        <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconTrash}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                        <TextBlock Text="Delete selected" VerticalAlignment="Center"/>
-                                    </StackPanel>
-                                </Button>
-                            </StackPanel>
-                            <Button Command="{Binding DeleteAllLogsCommand}" Style="{StaticResource QuietDangerButton}" Height="34"
-                                    HorizontalAlignment="Right">
-                                <StackPanel Orientation="Horizontal">
-                                    <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconTrash}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="Delete all logs" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Button>
-                        </Grid>
-                    </Grid>
-
                     <!-- Live session -->
-                    <Border Grid.Column="1" Style="{StaticResource GlassCardFlat}" CornerRadius="22" Margin="20,0,0,0" Padding="20">
+                    <Border Grid.Column="0" Style="{StaticResource GlassCardFlat}" CornerRadius="22" Margin="0,0,20,0" Padding="20">
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel>
                                 <Grid>
@@ -478,8 +390,8 @@
                                     </Border>
                                 </Grid>
 
-                                <Grid Width="220" Height="220" Margin="0,18,0,0" HorizontalAlignment="Center">
-                                    <Border CornerRadius="24" BorderThickness="1"
+                                <Grid Width="320" Height="320" Margin="0,18,0,0" HorizontalAlignment="Center">
+                                    <Border CornerRadius="34" BorderThickness="1"
                                             Background="{DynamicResource ScannerInnerBgBrush}"
                                             BorderBrush="{DynamicResource ScannerImageBorderBrush}"/>
                                     <Border Style="{StaticResource ScanRing}" RenderTransformOrigin="0.5,0.5">
@@ -489,13 +401,13 @@
                                         <Border.RenderTransform><ScaleTransform ScaleX="0.6" ScaleY="0.6"/></Border.RenderTransform>
                                     </Border>
                                     <ContentControl Style="{StaticResource IdleGlyph}" Tag="{StaticResource IconFingerprint}"
-                                                    Width="104" Height="104" FontSize="1.1"
+                                                    Width="150" Height="150" FontSize="1.1"
                                                     Foreground="{DynamicResource TextMutedBrush}"
                                                     HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    <Image Source="{Binding FingerprintImage}" Stretch="Uniform" Margin="16"
+                                    <Image Source="{Binding FingerprintImage}" Stretch="Uniform" Margin="24"
                                            RenderOptions.BitmapScalingMode="HighQuality"/>
                                     <Border Style="{StaticResource ScanSweep}">
-                                        <Border.RenderTransform><TranslateTransform Y="22"/></Border.RenderTransform>
+                                        <Border.RenderTransform><TranslateTransform Y="32"/></Border.RenderTransform>
                                     </Border>
                                 </Grid>
 
@@ -564,6 +476,100 @@
                             </StackPanel>
                         </ScrollViewer>
                     </Border>
+
+                    <Grid Grid.Column="1">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
+
+                        <Border Grid.Row="0" Style="{StaticResource GlassCard}" Padding="16,12" Margin="0,0,0,12">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <StackPanel Grid.Row="0" Grid.Column="0" Margin="0,0,6,10">
+                                    <TextBlock Text="From" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    <DatePicker SelectedDate="{Binding FilterFrom}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Row="0" Grid.Column="1" Margin="6,0,0,10">
+                                    <TextBlock Text="To" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    <DatePicker SelectedDate="{Binding FilterTo}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Row="1" Grid.Column="0" Margin="0,0,6,0">
+                                    <TextBlock Text="Type" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    <ComboBox ItemsSource="{Binding LogTypes}" SelectedItem="{Binding FilterLogType}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Row="1" Grid.Column="1" Margin="6,0,0,0">
+                                    <TextBlock Text="Search" FontSize="12" Margin="0,0,0,4" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <Border Grid.Row="1" Style="{StaticResource GlassCard}" Padding="0,0,0,6">
+                            <DataGrid ItemsSource="{Binding Logs}" SelectedItem="{Binding SelectedLog}"
+                                      AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False"
+                                      CanUserResizeColumns="False" CanUserSortColumns="False" CanUserReorderColumns="False"
+                                      HeadersVisibility="Column" GridLinesVisibility="None"
+                                      SelectionMode="Single" SelectionUnit="FullRow"
+                                      Background="Transparent" BorderThickness="0"
+                                      RowHeight="46" ColumnHeaderHeight="40"
+                                      HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="ID" Binding="{Binding LogId}" Width="70" Visibility="Collapsed" ElementStyle="{StaticResource MutedCell}"/>
+                                    <DataGridTextColumn Header="Employee" Binding="{Binding DisplayName}" Width="*" MinWidth="90" ElementStyle="{StaticResource StrongCell}"/>
+                                    <DataGridTemplateColumn Header="Type" Width="104">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Border Style="{StaticResource LogBadge}">
+                                                    <TextBlock Text="{Binding LogTypeDisplay}" Style="{StaticResource LogBadgeText}"/>
+                                                </Border>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                    <DataGridTextColumn Header="Date" Binding="{Binding LogDateStr}" Width="92"/>
+                                    <DataGridTextColumn Header="Time" Binding="{Binding LogTimeStr}" Width="60"/>
+                                    <DataGridTextColumn Header="Method" Binding="{Binding VerificationMethod}" Width="120" Visibility="Collapsed"/>
+                                    <DataGridTextColumn Header="Notes" Binding="{Binding Notes}" Width="*" MinWidth="140" Visibility="Collapsed" ElementStyle="{StaticResource MutedCell}"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </Border>
+
+                        <Grid Grid.Row="2" Margin="0,12,0,0">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Left">
+                                <Button Click="EditSelectedButton_Click" Height="34" Margin="0,0,8,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconEdit}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Edit selected" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Command="{Binding DeleteSelectedCommand}" Height="34">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconTrash}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Delete selected" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                            <Button Grid.Row="1" Command="{Binding DeleteAllLogsCommand}" Style="{StaticResource QuietDangerButton}" Height="34"
+                                    HorizontalAlignment="Left" Margin="0,8,0,0">
+                                <StackPanel Orientation="Horizontal">
+                                    <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconTrash}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Delete all logs" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </Grid>
                 </Grid>
             </Grid>
         </Grid>
