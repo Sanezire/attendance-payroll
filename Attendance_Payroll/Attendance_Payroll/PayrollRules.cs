@@ -20,7 +20,7 @@ namespace Attendance_Payroll
 
         // Overtime multipliers (applied to the hourly rate)
         public decimal OtRegularMultiplier { get; set; } = 1.25m;
-        public decimal OtRestDayMultiplier { get; set; } = 1.30m;
+        public decimal OtRestDayMultiplier { get; set; } = 1.69m;
         public decimal OtRegularHolidayMultiplier { get; set; } = 2.60m;
         public decimal OtSpecialHolidayMultiplier { get; set; } = 1.69m;
         public decimal RestDayWorkedMultiplier { get; set; } = 1.30m;

@@ -285,7 +285,7 @@ namespace Attendance_Payroll.Tests
 
         [Theory]
         [InlineData("Regular", 250)]
-        [InlineData("RestDay", 260)]
+        [InlineData("RestDay", 338)]
         [InlineData("RegularHoliday", 520)]
         [InlineData("SpecialHoliday", 338)]
         public void OvertimePay_UsesTheDayTypeMultiplier(string dayType, double expected)

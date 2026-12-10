@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS payroll_rules (
   rule_id                             int NOT NULL AUTO_INCREMENT,
   effective_date                      date NOT NULL,
   ot_regular_multiplier               decimal(6,4) NOT NULL DEFAULT 1.2500,
-  ot_rest_day_multiplier              decimal(6,4) NOT NULL DEFAULT 1.3000,
+  ot_rest_day_multiplier              decimal(6,4) NOT NULL DEFAULT 1.6900,
   ot_regular_holiday_multiplier       decimal(6,4) NOT NULL DEFAULT 2.6000,
   ot_special_holiday_multiplier       decimal(6,4) NOT NULL DEFAULT 1.6900,
   regular_holiday_worked_multiplier   decimal(6,4) NOT NULL DEFAULT 2.0000,
