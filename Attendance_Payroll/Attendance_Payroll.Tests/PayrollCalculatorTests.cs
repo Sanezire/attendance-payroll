@@ -1,3 +1,4 @@
+using System;
 using Xunit;
 
 namespace Attendance_Payroll.Tests
@@ -136,6 +137,59 @@ namespace Attendance_Payroll.Tests
             Assert.Equal(100.00m, r.HDMFDeduction, 2);
             Assert.Equal(503.75m, r.TaxDeduction, 2);
             Assert.Equal(13_271.25m, r.NetPay, 2);
+        }
+
+        [Fact]
+        public void NightMinutes_FullNightShift_IsEightHours()
+        {
+            DateTime day = new DateTime(2026, 3, 2);
+            Assert.Equal(480, PayrollCalculator.NightMinutes(day.AddHours(22), day.AddDays(1).AddHours(6)));
+        }
+
+        [Fact]
+        public void NightMinutes_DayShift_IsZero()
+        {
+            DateTime day = new DateTime(2026, 3, 2);
+            Assert.Equal(0, PayrollCalculator.NightMinutes(day.AddHours(8), day.AddHours(17)));
+        }
+
+        [Fact]
+        public void NightMinutes_EveningShift_CountsAfterTen()
+        {
+            DateTime day = new DateTime(2026, 3, 2);
+            Assert.Equal(60, PayrollCalculator.NightMinutes(day.AddHours(18), day.AddHours(23)));
+        }
+
+        [Fact]
+        public void NightMinutes_EarlyMorningShift_CountsBeforeSix()
+        {
+            DateTime day = new DateTime(2026, 3, 2);
+            Assert.Equal(120, PayrollCalculator.NightMinutes(day.AddHours(4), day.AddHours(12)));
+        }
+
+        [Fact]
+        public void NightMinutes_BreakInsideNightWindow_IsSubtracted()
+        {
+            DateTime day = new DateTime(2026, 3, 2);
+            int minutes = PayrollCalculator.NightMinutes(
+                day.AddHours(21), day.AddDays(1).AddHours(3),
+                day.AddDays(1).AddHours(0), day.AddDays(1).AddHours(1));
+            Assert.Equal(240, minutes);
+        }
+
+        [Fact]
+        public void NightDifferential_UsesRuleRate()
+        {
+            Assert.Equal(40m, PayrollCalculator.NightDifferential(100m, 4m), 2);
+        }
+
+        [Fact]
+        public void HolidayPay_RegularIsPaidUnworkedAndDoubleWhenWorked_SpecialOnlyWhenWorked()
+        {
+            Assert.Equal(1000m, PayrollCalculator.RegularHolidayPay(1000m, false), 2);
+            Assert.Equal(2000m, PayrollCalculator.RegularHolidayPay(1000m, true), 2);
+            Assert.Equal(0m, PayrollCalculator.SpecialHolidayPay(1000m, false), 2);
+            Assert.Equal(1300m, PayrollCalculator.SpecialHolidayPay(1000m, true), 2);
         }
     }
 }

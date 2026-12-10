@@ -65,6 +65,37 @@ namespace Attendance_Payroll
         }
 
         // Night differential: extra fraction of the hourly rate for 22:00–06:00
+        private static double OverlapMinutes(DateTime aStart, DateTime aEnd, DateTime bStart, DateTime bEnd)
+        {
+            DateTime overlapStart = aStart > bStart ? aStart : bStart;
+            DateTime overlapEnd = aEnd < bEnd ? aEnd : bEnd;
+            return overlapEnd > overlapStart ? (overlapEnd - overlapStart).TotalMinutes : 0d;
+        }
+
+        public static int NightMinutes(DateTime timeIn, DateTime timeOut, DateTime? breakStart = null, DateTime? breakEnd = null)
+        {
+            if (timeOut <= timeIn) return 0;
+
+            DateTime breakFrom = DateTime.MinValue;
+            DateTime breakTo = DateTime.MinValue;
+            if (breakStart.HasValue && breakEnd.HasValue && breakEnd.Value > breakStart.Value)
+            {
+                breakFrom = breakStart.Value > timeIn ? breakStart.Value : timeIn;
+                breakTo = breakEnd.Value < timeOut ? breakEnd.Value : timeOut;
+            }
+
+            double minutes = 0d;
+            for (DateTime day = timeIn.Date.AddDays(-1); day <= timeOut.Date; day = day.AddDays(1))
+            {
+                DateTime nightStart = day.AddHours(22);
+                DateTime nightEnd = day.AddDays(1).AddHours(6);
+                minutes += OverlapMinutes(timeIn, timeOut, nightStart, nightEnd);
+                minutes -= OverlapMinutes(breakFrom, breakTo, nightStart, nightEnd);
+            }
+
+            return (int)Math.Max(0d, Math.Round(minutes));
+        }
+
         public static decimal NightDifferential(decimal hourlyRate, decimal nightHours, PayrollRules rules = null)
         {
             rules = rules ?? PayrollRules.Defaults();

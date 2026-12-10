@@ -1861,10 +1861,20 @@ namespace Attendance_Payroll
             DateTime start, DateTime end,
             WorkSchedule sched,
             DateTime? hireDate = null,
-            List<DateTime> incompleteDays = null)
+            List<DateTime> incompleteDays = null,
+            decimal monthlyRate = 0m,
+            PayrollRules rules = null)
         {
             var days = GetDailyAttendanceBreakdown(empId, start, end);
             DateTime today = DateTime.Today;
+            rules = rules ?? PayrollRules.Defaults();
+            decimal dailyRate = sched.WorkingDaysPerMonth > 0
+                ? PayrollCalculator.DailyRate(monthlyRate, sched.WorkingDaysPerMonth) : 0m;
+            decimal hourlyRate = sched.StandardHoursPerDay > 0
+                ? PayrollCalculator.HourlyRate(dailyRate, sched.StandardHoursPerDay) : 0m;
+            decimal regularHolidayPay = 0m;
+            decimal specialHolidayPay = 0m;
+            int nightMinutes = 0;
 
             int totalWorkDays = 0;
             int daysPresent = 0;
@@ -1883,10 +1893,29 @@ namespace Attendance_Payroll
                 if (d.DayOfWeek == DayOfWeek.Sunday) continue;
                 if (hireDate.HasValue && d < hireDate.Value.Date) continue;
 
-                bool isHoliday = IsHoliday(d, out _);
+                bool isHoliday = IsHoliday(d, out string holidayType);
                 bool isLeave = HasApprovedLeave(empId, d, out bool leavePaid);
 
-                if (isHoliday) { holidays++; continue; }
+                var row = days.FirstOrDefault(r => r.LogDate.Date == d);
+                bool hasIn = row != null && row.TimeIn != null;
+                bool hasOut = row != null && row.TimeOut != null;
+
+                if (isHoliday)
+                {
+                    holidays++;
+                    bool workedHoliday = hasIn || hasOut;
+                    if (holidayType == "Special")
+                        specialHolidayPay += PayrollCalculator.SpecialHolidayPay(dailyRate, workedHoliday, rules);
+                    else
+                        regularHolidayPay += PayrollCalculator.RegularHolidayPay(dailyRate, workedHoliday, rules);
+
+                    if (hasIn && hasOut)
+                        nightMinutes += PayrollCalculator.NightMinutes(row.TimeIn.Value, row.TimeOut.Value, row.BreakStart, row.BreakEnd);
+                    else if (workedHoliday && incompleteDays != null)
+                        incompleteDays.Add(d);
+                    continue;
+                }
+
                 if (isLeave)
                 {
                     if (leavePaid) leaveDays++;
@@ -1897,9 +1926,6 @@ namespace Attendance_Payroll
 
                 totalWorkDays++;
 
-                var row = days.FirstOrDefault(r => r.LogDate.Date == d);
-                bool hasIn = row != null && row.TimeIn != null;
-                bool hasOut = row != null && row.TimeOut != null;
                 if (!hasIn && !hasOut)
                 {
                     daysAbsent++;
@@ -1915,6 +1941,7 @@ namespace Attendance_Payroll
                 }
 
                 daysPresent++;
+                nightMinutes += PayrollCalculator.NightMinutes(row.TimeIn.Value, row.TimeOut.Value, row.BreakStart, row.BreakEnd);
 
                 int breakMins = (row.BreakStart.HasValue && row.BreakEnd.HasValue)
                     ? (int)(row.BreakEnd.Value - row.BreakStart.Value).TotalMinutes
@@ -1945,6 +1972,8 @@ namespace Attendance_Payroll
                     earlyDeptMinutes += (int)(expectedOut - row.TimeOut.Value).TotalMinutes;
             }
 
+            decimal nightDifferential = PayrollCalculator.NightDifferential(hourlyRate, nightMinutes / 60m, rules);
+
             using (var conn = GetConnection())
             {
                 conn.Open();
@@ -1953,9 +1982,10 @@ namespace Attendance_Payroll
                       (employee_id, period_id,
                        total_working_days, days_present, days_absent,
                        late_minutes, early_departure_minutes, overtime_minutes,
-                       regular_hours, overtime_hours, leave_days, holidays)
+                       regular_hours, overtime_hours, leave_days, holidays,
+                       regular_holiday_pay, special_holiday_pay, night_differential)
                     VALUES
-                      (@eid,@pid,@twd,@dp,@da,@lm,@ed,@otm,@rh,@oh,@ld,@h)
+                      (@eid,@pid,@twd,@dp,@da,@lm,@ed,@otm,@rh,@oh,@ld,@h,@rhp,@shp,@nd)
                     ON DUPLICATE KEY UPDATE
                       total_working_days      = @twd,
                       days_present            = @dp,
@@ -1967,6 +1997,9 @@ namespace Attendance_Payroll
                       overtime_hours          = @oh,
                       leave_days              = @ld,
                       holidays                = @h,
+                      regular_holiday_pay     = @rhp,
+                      special_holiday_pay     = @shp,
+                      night_differential      = @nd,
                       updated_at              = NOW()";
 
                 using (var cmd = new MySqlCommand(sql, conn))
@@ -1983,6 +2016,9 @@ namespace Attendance_Payroll
                     cmd.Parameters.AddWithValue("@oh", overtimeHours);
                     cmd.Parameters.AddWithValue("@ld", leaveDays);
                     cmd.Parameters.AddWithValue("@h", holidays);
+                    cmd.Parameters.AddWithValue("@rhp", Math.Round(regularHolidayPay, 2));
+                    cmd.Parameters.AddWithValue("@shp", Math.Round(specialHolidayPay, 2));
+                    cmd.Parameters.AddWithValue("@nd", Math.Round(nightDifferential, 2));
                     return cmd.ExecuteNonQuery() > 0;
                 }
             }
@@ -2015,7 +2051,8 @@ namespace Attendance_Payroll
                     const string sql = @"
                         SELECT days_present, days_absent, late_minutes,
                                early_departure_minutes, overtime_minutes,
-                               regular_hours, overtime_hours, leave_days
+                               regular_hours, overtime_hours, leave_days,
+                               regular_holiday_pay, special_holiday_pay, night_differential
                         FROM   attendance_summary
                         WHERE  employee_id = @eid AND period_id = @pid";
                     using (var cmd = new MySqlCommand(sql, conn))
@@ -2033,8 +2070,10 @@ namespace Attendance_Payroll
                                 EarlyDeptMinutes = r.GetInt32("early_departure_minutes"),
                                 OvertimeHours = r.GetDecimal("overtime_hours"),
                                 RegularHours = r.GetDecimal("regular_hours"),
-                                LeaveDays = r.GetDecimal("leave_days")
-                                // Holiday pay fields left as 0 — computed per day above if needed
+                                LeaveDays = r.GetDecimal("leave_days"),
+                                RegularHolidayPay = r.GetDecimal("regular_holiday_pay"),
+                                SpecialHolidayPay = r.GetDecimal("special_holiday_pay"),
+                                NightDifferential = r.GetDecimal("night_differential")
                             };
                         }
                     }
@@ -2187,9 +2226,11 @@ namespace Attendance_Payroll
             var sched = GetDefaultSchedule()
                 ?? throw new Exception("No default work schedule is configured.");
 
+            var rules = PayrollRulesRepository.GetRulesFor(endDate);
+
             // 4. Build (or refresh) attendance_summary from raw logs
             var incompleteDays = new List<DateTime>();
-            BuildAttendanceSummary(employeeId, periodId, startDate, endDate, sched, emp.DateHired, incompleteDays);
+            BuildAttendanceSummary(employeeId, periodId, startDate, endDate, sched, emp.DateHired, incompleteDays, emp.MonthlyRate, rules);
 
             // 5. Read back the saved summary
             var att = GetAttendanceSummaryData(employeeId, periodId)
@@ -2197,7 +2238,6 @@ namespace Attendance_Payroll
             att.PeriodWorkingDays = CountPeriodWorkingDays(employeeId, startDate, endDate);
 
             // 6. Compute payroll with the rules in effect at the end of the period
-            var rules = PayrollRulesRepository.GetRulesFor(endDate);
             var result = PayrollCalculator.Compute(
                 emp, att, sched, allowance, bonus, cashAdvance, loanDed, otherDed, rules);
             result.IncompleteLogDays = incompleteDays;
