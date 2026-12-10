@@ -1729,7 +1729,8 @@
                                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
                                 Padding="20,14">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock x:Name="AttFormIcon" Text="✍" FontSize="16"
+                                <TextBlock x:Name="AttFormIcon" Text="&#xE70F;" FontFamily="Segoe MDL2 Assets" FontSize="16"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
                                            Margin="0,0,10,0" VerticalAlignment="Center"/>
                                 <TextBlock x:Name="AttFormTitle" Text="Manual Attendance"
                                            Foreground="{DynamicResource TextPrimaryBrush}" FontSize="15" FontWeight="Bold"
