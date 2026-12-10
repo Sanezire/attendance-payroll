@@ -742,15 +742,33 @@
                     <Grid CacheMode="BitmapCache">
                         <Ellipse Width="460" Height="460" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-120,-120,0,0"
                                  Fill="{DynamicResource Shape1Brush}">
-                            <Ellipse.Effect><BlurEffect Radius="60" KernelType="Gaussian"/></Ellipse.Effect>
+                            <Ellipse.OpacityMask>
+                                <RadialGradientBrush>
+                                    <GradientStop Color="#FF000000" Offset="0"/>
+                                    <GradientStop Color="#99000000" Offset="0.45"/>
+                                    <GradientStop Color="#00000000" Offset="1"/>
+                                </RadialGradientBrush>
+                            </Ellipse.OpacityMask>
                         </Ellipse>
                         <Ellipse Width="520" Height="520" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,120,-160,0"
                                  Fill="{DynamicResource Shape2Brush}">
-                            <Ellipse.Effect><BlurEffect Radius="60" KernelType="Gaussian"/></Ellipse.Effect>
+                            <Ellipse.OpacityMask>
+                                <RadialGradientBrush>
+                                    <GradientStop Color="#FF000000" Offset="0"/>
+                                    <GradientStop Color="#99000000" Offset="0.45"/>
+                                    <GradientStop Color="#00000000" Offset="1"/>
+                                </RadialGradientBrush>
+                            </Ellipse.OpacityMask>
                         </Ellipse>
                         <Ellipse Width="540" Height="540" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="520,0,0,-260"
                                  Fill="{DynamicResource Shape3Brush}">
-                            <Ellipse.Effect><BlurEffect Radius="60" KernelType="Gaussian"/></Ellipse.Effect>
+                            <Ellipse.OpacityMask>
+                                <RadialGradientBrush>
+                                    <GradientStop Color="#FF000000" Offset="0"/>
+                                    <GradientStop Color="#99000000" Offset="0.45"/>
+                                    <GradientStop Color="#00000000" Offset="1"/>
+                                </RadialGradientBrush>
+                            </Ellipse.OpacityMask>
                         </Ellipse>
                     </Grid>
                 </ControlTemplate>
@@ -768,11 +786,23 @@
                     <Grid CacheMode="BitmapCache">
                         <Ellipse Width="340" Height="340" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-110,-110,0,0"
                                  Fill="{DynamicResource Shape1Brush}">
-                            <Ellipse.Effect><BlurEffect Radius="50" KernelType="Gaussian"/></Ellipse.Effect>
+                            <Ellipse.OpacityMask>
+                                <RadialGradientBrush>
+                                    <GradientStop Color="#FF000000" Offset="0"/>
+                                    <GradientStop Color="#99000000" Offset="0.45"/>
+                                    <GradientStop Color="#00000000" Offset="1"/>
+                                </RadialGradientBrush>
+                            </Ellipse.OpacityMask>
                         </Ellipse>
                         <Ellipse Width="360" Height="360" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-130,-130"
                                  Fill="{DynamicResource Shape2Brush}">
-                            <Ellipse.Effect><BlurEffect Radius="50" KernelType="Gaussian"/></Ellipse.Effect>
+                            <Ellipse.OpacityMask>
+                                <RadialGradientBrush>
+                                    <GradientStop Color="#FF000000" Offset="0"/>
+                                    <GradientStop Color="#99000000" Offset="0.45"/>
+                                    <GradientStop Color="#00000000" Offset="1"/>
+                                </RadialGradientBrush>
+                            </Ellipse.OpacityMask>
                         </Ellipse>
                     </Grid>
                 </ControlTemplate>

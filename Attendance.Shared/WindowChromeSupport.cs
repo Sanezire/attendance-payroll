@@ -1,4 +1,7 @@
+using System;
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Interop;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
@@ -7,6 +10,9 @@ namespace Attendance.Shared
 {
     public static class WindowChromeSupport
     {
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
         private const string MaximizeGlyph = "M0.5,0.5 H9.5 V9.5 H0.5 Z";
         private const string RestoreGlyph = "M2.5,0.5 H9.5 V7.5 M0.5,2.5 H7.5 V9.5 H0.5 Z";
 
@@ -31,7 +37,24 @@ namespace Attendance.Shared
                 (s, e) => window.Close()));
 
             window.StateChanged += (s, e) => UpdateWindowState(window);
-            window.SourceInitialized += (s, e) => UpdateWindowState(window);
+            window.SourceInitialized += (s, e) =>
+            {
+                UpdateWindowState(window);
+                RoundCorners(window);
+            };
+        }
+
+        private static void RoundCorners(Window window)
+        {
+            try
+            {
+                var handle = new WindowInteropHelper(window).Handle;
+                int round = 2;
+                DwmSetWindowAttribute(handle, 33, ref round, sizeof(int));
+            }
+            catch (Exception)
+            {
+            }
         }
 
         private static void UpdateWindowState(Window window)
