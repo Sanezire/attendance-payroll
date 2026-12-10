@@ -16,6 +16,7 @@ namespace Attendance_Payroll
         public LoginWindow()
         {
             InitializeComponent();
+            WindowChromeSupport.Attach(this);
             Loaded += LoginWindow_Loaded;
             Closing += LoginWindow_Closing;
             txtUsername.Focus();

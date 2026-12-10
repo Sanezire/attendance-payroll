@@ -11,229 +11,45 @@
         WindowStartupLocation="CenterScreen"
         WindowState="Maximized"
         Background="{DynamicResource AppBgBrush}"
-        FontFamily="Segoe UI"
-        WindowStyle="None"
-        ResizeMode="CanResizeWithGrip"
+        Foreground="{DynamicResource TextPrimaryBrush}"
+        FontFamily="{StaticResource AppFont}"
         Loaded="Window_Loaded">
 
     <Window.Resources>
 
-        <!-- Sidebar nav -->
-        <Style x:Key="NavButtonStyle" TargetType="Button">
-            <Setter Property="Background"     Value="Transparent"/>
-            <Setter Property="Foreground"     Value="{DynamicResource TextMutedBrush}"/>
-            <Setter Property="FontSize"       Value="13"/>
-            <Setter Property="Height"         Value="46"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="HorizontalContentAlignment" Value="Left"/>
-            <Setter Property="Padding"        Value="20,0"/>
-            <Setter Property="Cursor"         Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="bg" Background="{TemplateBinding Background}"
-                                BorderThickness="3,0,0,0" BorderBrush="Transparent">
-                            <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"
-                                              Margin="{TemplateBinding Padding}"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bg" Property="Background" Value="{DynamicResource NavHoverBgBrush}"/>
-                                <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
+        <Style x:Key="NavButtonStyle" TargetType="Button" BasedOn="{StaticResource QuietButton}">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="Padding" Value="16,0"/>
+            <Setter Property="Margin" Value="0,0,0,2"/>
         </Style>
 
         <Style x:Key="NavButtonActiveStyle" TargetType="Button" BasedOn="{StaticResource NavButtonStyle}">
             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
             <Setter Property="Background" Value="{DynamicResource NavActiveBgBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="bg" Background="{TemplateBinding Background}"
-                                BorderThickness="3,0,0,0" BorderBrush="#CC1C1C">
-                            <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"
-                                              Margin="{TemplateBinding Padding}"/>
+                        <Border Background="{TemplateBinding Background}" CornerRadius="8">
+                            <Grid>
+                                <Border Width="3" Height="16" CornerRadius="2" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                        Background="{DynamicResource AccentBrush}"/>
+                                <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                            </Grid>
                         </Border>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
 
-        <!-- Stat card -->
-        <Style x:Key="StatCardStyle" TargetType="Border">
-            <Setter Property="Background"   Value="{DynamicResource CardBgBrush}"/>
-            <Setter Property="CornerRadius" Value="6"/>
-            <Setter Property="Padding"      Value="22,18"/>
+        <Style x:Key="EmpActionBtn" TargetType="Button" BasedOn="{StaticResource GlassButton}">
+            <Setter Property="Padding" Value="16,0"/>
         </Style>
 
-        <!-- Action buttons used in toolbars -->
-        <Style x:Key="EmpActionBtn" TargetType="Button">
-            <Setter Property="Height"         Value="36"/>
-            <Setter Property="Padding"        Value="16,0"/>
-            <Setter Property="FontSize"       Value="12"/>
-            <Setter Property="FontWeight"     Value="SemiBold"/>
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Cursor"         Value="Hand"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="bd" Background="{TemplateBinding Background}"
-                                CornerRadius="4">
-                            <ContentPresenter HorizontalAlignment="Center"
-                                              VerticalAlignment="Center"
-                                              TextElement.Foreground="{TemplateBinding Foreground}"/>
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="bd" Property="Opacity" Value="0.85"/>
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="bd" Property="Opacity" Value="0.7"/>
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="bd" Property="Background" Value="{DynamicResource CardAltBgBrush}"/>
-                                <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
+        <Style x:Key="FormComboStyle" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}"/>
 
-        <!-- Dark ComboBox -->
-        <Style x:Key="FormComboStyle" TargetType="ComboBox">
-            <Setter Property="Background"     Value="{DynamicResource InputBgBrush}"/>
-            <Setter Property="Foreground"     Value="{DynamicResource TextPrimaryBrush}"/>
-            <Setter Property="BorderBrush"    Value="{DynamicResource BorderLightBrush}"/>
-            <Setter Property="BorderThickness" Value="0,0,0,2"/>
-            <Setter Property="Height"         Value="38"/>
-            <Setter Property="FontSize"       Value="12"/>
-            <Setter Property="Cursor"         Value="Hand"/>
-            <Setter Property="ItemContainerStyle">
-                <Setter.Value>
-                    <Style TargetType="ComboBoxItem">
-                        <Setter Property="Background" Value="{DynamicResource InputBgBrush}"/>
-                        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
-                        <Setter Property="FontSize"   Value="12"/>
-                        <Setter Property="Padding"    Value="12,8"/>
-                        <Setter Property="Template">
-                            <Setter.Value>
-                                <ControlTemplate TargetType="ComboBoxItem">
-                                    <Border x:Name="Bd" Background="{TemplateBinding Background}"
-                                            Padding="{TemplateBinding Padding}">
-                                        <ContentPresenter/>
-                                    </Border>
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource NavHoverBgBrush}"/>
-                                        </Trigger>
-                                        <Trigger Property="IsSelected" Value="True">
-                                            <Setter TargetName="Bd" Property="Background" Value="#CC1C1C"/>
-                                        </Trigger>
-                                    </ControlTemplate.Triggers>
-                                </ControlTemplate>
-                            </Setter.Value>
-                        </Setter>
-                    </Style>
-                </Setter.Value>
-            </Setter>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ComboBox">
-                        <Grid>
-                            <ToggleButton x:Name="ToggleBtn" Focusable="False"
-                                IsChecked="{Binding IsDropDownOpen, Mode=TwoWay,
-                                            RelativeSource={RelativeSource TemplatedParent}}"
-                                ClickMode="Press">
-                                <ToggleButton.Template>
-                                    <ControlTemplate TargetType="ToggleButton">
-                                        <Border x:Name="TgBorder" Background="{DynamicResource InputBgBrush}"
-                                                BorderBrush="{DynamicResource BorderLightBrush}" BorderThickness="0,0,0,2">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*"/>
-                                                    <ColumnDefinition Width="28"/>
-                                                </Grid.ColumnDefinitions>
-                                                <TextBlock Grid.Column="1" Text="▾" Foreground="{DynamicResource TextMutedBrush}"
-                                                           FontSize="11" HorizontalAlignment="Center"
-                                                           VerticalAlignment="Center"/>
-                                            </Grid>
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsChecked" Value="True">
-                                                <Setter TargetName="TgBorder" Property="BorderBrush" Value="#CC1C1C"/>
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </ToggleButton.Template>
-                            </ToggleButton>
-                            <TextBlock IsHitTestVisible="False"
-                                Text="{Binding SelectionBoxItem, RelativeSource={RelativeSource TemplatedParent}}"
-                                Margin="12,0,30,0" VerticalAlignment="Center"
-                                Foreground="{DynamicResource TextPrimaryBrush}"/>
-                            <Popup Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}"
-                                   AllowsTransparency="True" Focusable="False"
-                                   PopupAnimation="Slide" MinWidth="{TemplateBinding ActualWidth}">
-                                <Border Background="{DynamicResource PopupBgBrush}" BorderBrush="{DynamicResource BorderLightBrush}" BorderThickness="1">
-                                    <ScrollViewer MaxHeight="180" Background="{DynamicResource PopupBgBrush}">
-                                        <StackPanel IsItemsHost="True" Background="{DynamicResource PopupBgBrush}"/>
-                                    </ScrollViewer>
-                                </Border>
-                            </Popup>
-                        </Grid>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <!-- DataGrid column header dark style -->
-        <Style TargetType="DataGridColumnHeader">
-            <Setter Property="Background"        Value="{DynamicResource GridHeaderBgBrush}"/>
-            <Setter Property="Foreground"        Value="{DynamicResource TextMutedBrush}"/>
-            <Setter Property="FontSize"          Value="11"/>
-            <Setter Property="FontWeight"        Value="Bold"/>
-            <Setter Property="Padding"           Value="12,0"/>
-            <Setter Property="Height"            Value="38"/>
-            <Setter Property="BorderBrush"       Value="{DynamicResource BorderBrush}"/>
-            <Setter Property="BorderThickness"   Value="0,0,1,1"/>
-            <Setter Property="SeparatorBrush"    Value="{DynamicResource BorderBrush}"/>
-        </Style>
-
-        <!-- DataGrid row dark style -->
-        <Style TargetType="DataGridRow">
-            <Setter Property="Background" Value="{DynamicResource GridRowBgBrush}"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
-            <Setter Property="BorderThickness" Value="0,0,0,1"/>
-            <Style.Triggers>
-                <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource GridRowHoverBrush}"/>
-                </Trigger>
-                <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource GridRowSelectBrush}"/>
-                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-
-        <!-- DataGrid cell dark style -->
-        <Style TargetType="DataGridCell">
-            <Setter Property="BorderThickness" Value="0"/>
-            <Setter Property="Padding"         Value="4,0"/>
-            <Setter Property="Background"      Value="Transparent"/>
-            <Style.Triggers>
-                <Trigger Property="IsSelected" Value="True">
-                    <Setter Property="Background" Value="Transparent"/>
-                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
-                </Trigger>
-            </Style.Triggers>
-        </Style>
-
-        <!-- Theme toggle switch -->
         <Style x:Key="ThemeToggleStyle" TargetType="ToggleButton">
             <Setter Property="Width" Value="52"/>
             <Setter Property="Height" Value="28"/>
@@ -243,18 +59,32 @@
                     <ControlTemplate TargetType="ToggleButton">
                         <Border x:Name="track" CornerRadius="14"
                                 Background="{DynamicResource ToggleTrackOffBrush}">
-                            <Grid>
-                                <Ellipse x:Name="thumb" Width="22" Height="22"
-                                         Fill="{DynamicResource ToggleThumbBrush}"
-                                         HorizontalAlignment="Left" Margin="3,0,0,0"
-                                         VerticalAlignment="Center"/>
-                            </Grid>
+                            <Ellipse x:Name="thumb" Width="22" Height="22"
+                                     Fill="{DynamicResource ToggleThumbBrush}"
+                                     HorizontalAlignment="Left" Margin="3,0,0,0"
+                                     VerticalAlignment="Center">
+                                <Ellipse.RenderTransform>
+                                    <TranslateTransform x:Name="ThumbShift" X="0"/>
+                                </Ellipse.RenderTransform>
+                            </Ellipse>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="track" Property="Background" Value="{DynamicResource AccentBrush}"/>
-                                <Setter TargetName="thumb" Property="HorizontalAlignment" Value="Right"/>
-                                <Setter TargetName="thumb" Property="Margin" Value="0,0,3,0"/>
+                                <Trigger.EnterActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="ThumbShift" Storyboard.TargetProperty="X" To="24" Duration="0:0:0.18"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.EnterActions>
+                                <Trigger.ExitActions>
+                                    <BeginStoryboard>
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="ThumbShift" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.18"/>
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </Trigger.ExitActions>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -262,140 +92,157 @@
             </Setter>
         </Style>
 
-        <!-- Form text input -->
-        <Style x:Key="FormInputStyle" TargetType="TextBox">
-            <Setter Property="Background"        Value="{DynamicResource InputBgBrush}"/>
-            <Setter Property="Foreground"        Value="{DynamicResource TextPrimaryBrush}"/>
-            <Setter Property="BorderBrush"       Value="{DynamicResource BorderLightBrush}"/>
-            <Setter Property="BorderThickness"   Value="0,0,0,2"/>
-            <Setter Property="Padding"           Value="10,7"/>
-            <Setter Property="FontSize"          Value="12"/>
-            <Setter Property="Height"            Value="38"/>
-            <Setter Property="VerticalContentAlignment" Value="Center"/>
-            <Setter Property="CaretBrush"        Value="#CC1C1C"/>
-            <Style.Triggers>
-                <Trigger Property="IsFocused" Value="True">
-                    <Setter Property="BorderBrush" Value="#CC1C1C"/>
-                    <Setter Property="Background"  Value="{DynamicResource InputFocusBgBrush}"/>
-                </Trigger>
-                <Trigger Property="IsReadOnly" Value="True">
-                    <Setter Property="Background"  Value="{DynamicResource CardAltBgBrush}"/>
-                    <Setter Property="Foreground"  Value="{DynamicResource TextDimBrush}"/>
-                </Trigger>
-            </Style.Triggers>
+        <Style x:Key="StatCardStyle" TargetType="Border" BasedOn="{StaticResource CardIn}">
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Padding" Value="22,18"/>
+        </Style>
+
+        <Style x:Key="FormInputStyle" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="Padding" Value="10,7"/>
         </Style>
 
     </Window.Resources>
 
-    <Grid>
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0"
+                      UseAeroCaptionButtons="False" CornerRadius="0"/>
+    </WindowChrome.WindowChrome>
+
+    <Grid x:Name="RootLayout" ClipToBounds="True">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <ContentControl Grid.RowSpan="2" Style="{StaticResource BackdropShapes}"/>
+
+        <Grid Grid.Row="0" Height="40">
+            <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1"/>
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0" IsHitTestVisible="False">
+                <Border Width="28" Height="20" CornerRadius="5" Background="White">
+                    <Image Source="/TTP.png" Stretch="Uniform" Margin="2" RenderOptions.BitmapScalingMode="HighQuality"/>
+                </Border>
+                <TextBlock Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" FontSize="12"
+                           Margin="10,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Style="{StaticResource CaptionButton}" Command="{x:Static SystemCommands.MinimizeWindowCommand}">
+                    <Path Data="M0,5 H10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1" SnapsToDevicePixels="True"/>
+                </Button>
+                <Button Style="{StaticResource CaptionButton}" Command="{x:Static SystemCommands.MaximizeWindowCommand}">
+                    <Path x:Name="MaximizeGlyph" Data="M0.5,0.5 H9.5 V9.5 H0.5 Z" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1" SnapsToDevicePixels="True"/>
+                </Button>
+                <Button Style="{StaticResource CaptionCloseButton}" Command="{x:Static SystemCommands.CloseWindowCommand}">
+                    <Path Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1" SnapsToDevicePixels="True"/>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="220"/>
+            <ColumnDefinition Width="264"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-        <!-- ══════ SIDEBAR ══════ -->
-        <Border x:Name="SidebarBorder" Grid.Column="0" Background="{DynamicResource SidebarBgBrush}">
+        <Border x:Name="SidebarBorder" Grid.Column="0" Style="{StaticResource GlassCard}" CornerRadius="20" Margin="16" Padding="14">
             <DockPanel>
-                <Border DockPanel.Dock="Top" Background="{DynamicResource SidebarHeaderBgBrush}"
-                        BorderBrush="#CC1C1C" BorderThickness="0,0,0,1"
-                        Padding="20,18">
-                    <StackPanel Orientation="Horizontal">
-                        <Border Width="36" Height="36" Background="#CC1C1C"
-                                CornerRadius="3" Margin="0,0,12,0">
-                            <TextBlock Text="TTP" Foreground="White" FontSize="11"
-                                       FontWeight="Black" HorizontalAlignment="Center"
-                                       VerticalAlignment="Center"/>
-                        </Border>
-                        <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="TATS  TEES" Foreground="{DynamicResource TextPrimaryBrush}"
-                                       FontSize="11" FontWeight="Bold"/>
-                            <TextBlock Text="AND  PRINTS" Foreground="#CC1C1C"
-                                       FontSize="10" FontWeight="SemiBold"/>
-                        </StackPanel>
+                <Grid DockPanel.Dock="Top" Margin="6,6,6,22">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Width="56" Height="40" CornerRadius="10" Background="White">
+                        <Image Source="/TTP.png" Stretch="Uniform" Margin="4"
+                               RenderOptions.BitmapScalingMode="HighQuality"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="TTP Payroll" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        <TextBlock Text="Admin console" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
                     </StackPanel>
-                </Border>
+                </Grid>
 
-                <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
-                    <Button x:Name="btnLogout" Style="{StaticResource NavButtonStyle}"
-                            Click="BtnLogout_Click">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="⇠" FontSize="16" Margin="0,0,10,0"
-                                       VerticalAlignment="Center" Foreground="#CC1C1C"/>
-                            <TextBlock Text="Logout" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                </Border>
+                <Button x:Name="btnLogout" DockPanel.Dock="Bottom" Style="{StaticResource NavButtonStyle}"
+                        Click="BtnLogout_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="⇠" FontSize="16" Margin="0,0,12,0"
+                                   VerticalAlignment="Center" Foreground="{DynamicResource AccentTextBrush}"/>
+                        <TextBlock Text="Logout" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
 
-                <Border DockPanel.Dock="Bottom" Background="{DynamicResource SidebarHeaderBgBrush}"
-                        Padding="16,14" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
+                <Border DockPanel.Dock="Bottom" Background="{DynamicResource HoverBrush}" CornerRadius="12"
+                        Padding="14" Margin="0,0,0,10">
                     <StackPanel>
                         <TextBlock x:Name="SidebarUsername" Text="Loading…"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" FontWeight="SemiBold"/>
+                                   Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis"/>
                         <TextBlock x:Name="SidebarRole" Text=""
-                                   Foreground="#CC1C1C" FontSize="11" Margin="0,2,0,0"/>
+                                   Foreground="{DynamicResource AccentTextBrush}" FontSize="12" Margin="0,4,0,0"/>
                     </StackPanel>
                 </Border>
 
-                <StackPanel DockPanel.Dock="Top" Margin="0,12,0,0">
-                    <TextBlock Text="MAIN MENU" Foreground="{DynamicResource TextFaintBrush}"
-                               FontSize="10" FontWeight="Bold" Margin="20,8,0,6"/>
+                <StackPanel DockPanel.Dock="Top">
+                    <TextBlock Text="MAIN MENU" Foreground="{DynamicResource TextMutedBrush}"
+                               FontSize="10" FontWeight="Bold" Margin="16,0,0,8"/>
 
                     <Button x:Name="btnDashboard" Style="{StaticResource NavButtonActiveStyle}"
                             Click="NavButton_Click" Tag="Dashboard">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="⬛" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="⬛" FontSize="14" Margin="0,0,12,0" VerticalAlignment="Center"/>
                             <TextBlock Text="Dashboard" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnEmployees" Style="{StaticResource NavButtonStyle}"
                             Click="NavButton_Click" Tag="Employees">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="👥" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="👥" FontSize="14" Margin="0,0,12,0" VerticalAlignment="Center"/>
                             <TextBlock Text="Employees" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnAttendance" Style="{StaticResource NavButtonStyle}"
                             Click="NavButton_Click" Tag="Attendance">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="📋" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="📋" FontSize="14" Margin="0,0,12,0" VerticalAlignment="Center"/>
                             <TextBlock Text="Attendance" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnPayroll" Style="{StaticResource NavButtonStyle}"
                             Click="NavButton_Click" Tag="Payroll">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="💳" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="💳" FontSize="14" Margin="0,0,12,0" VerticalAlignment="Center"/>
                             <TextBlock Text="Payroll" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnLeave" Style="{StaticResource NavButtonStyle}"
                             Click="NavButton_Click" Tag="Leave">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="📅" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="📅" FontSize="14" Margin="0,0,12,0" VerticalAlignment="Center"/>
                             <TextBlock Text="Leave" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnReports" Style="{StaticResource NavButtonStyle}"
                             Click="NavButton_Click" Tag="Reports">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="📊" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="📊" FontSize="14" Margin="0,0,12,0" VerticalAlignment="Center"/>
                             <TextBlock Text="Reports" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
 
-                    <TextBlock Text="SETTINGS" Foreground="{DynamicResource TextFaintBrush}"
-                               FontSize="10" FontWeight="Bold" Margin="20,18,0,6"/>
+                    <TextBlock Text="SETTINGS" Foreground="{DynamicResource TextMutedBrush}"
+                               FontSize="10" FontWeight="Bold" Margin="16,20,0,8"/>
                     <Button x:Name="btnSettings" Style="{StaticResource NavButtonStyle}"
                             Click="NavButton_Click" Tag="Settings">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="⚙" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="⚙" FontSize="14" Margin="0,0,12,0" VerticalAlignment="Center"/>
                             <TextBlock Text="Settings" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
                     <Button x:Name="btnUsers" Style="{StaticResource NavButtonStyle}"
                             Click="NavButton_Click" Tag="Users">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="🔑" FontSize="14" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="🔑" FontSize="14" Margin="0,0,12,0" VerticalAlignment="Center"/>
                             <TextBlock Text="User Accounts" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
@@ -403,28 +250,30 @@
             </DockPanel>
         </Border>
 
-        <!-- ══════ MAIN CONTENT ══════ -->
-        <Grid x:Name="MainContentGrid" Grid.Column="1" Background="{DynamicResource ContentBgBrush}">
+        <Grid x:Name="MainContentGrid" Grid.Column="1" Margin="4,16,24,16">
             <Grid.RowDefinitions>
-                <RowDefinition Height="62"/>
+                <RowDefinition Height="56"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
-            <!-- Top bar -->
-            <Border x:Name="TopBarBorder" Grid.Row="0" Background="{DynamicResource TopBarBgBrush}"
-                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
+            <Border x:Name="TopBarBorder" Grid.Row="0" Background="Transparent"
                     MouseLeftButtonDown="TopBar_MouseDown">
-                <Grid Margin="28,0">
+                <Grid Margin="4,0,0,4">
                     <TextBlock x:Name="PageTitle" Text="Dashboard"
-                               Foreground="{DynamicResource TextPrimaryBrush}" FontSize="18" FontWeight="Bold"
-                               VerticalAlignment="Center"/>
+                               Foreground="{DynamicResource TextPrimaryBrush}" FontSize="28" FontWeight="SemiBold"
+                               VerticalAlignment="Bottom"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
-                                VerticalAlignment="Center">
-                        <TextBlock x:Name="TopBarClock" Foreground="{DynamicResource TextDimBrush}"
-                                   FontSize="12" VerticalAlignment="Center" Margin="0,0,16,0"/>
-                        <Border Background="#CC1C1C" CornerRadius="3" Padding="10,5">
+                                VerticalAlignment="Bottom" Margin="0,0,0,6">
+                        <Border Background="{DynamicResource HoverBrush}" CornerRadius="11" Padding="10,3" Margin="0,0,10,0">
+                            <StackPanel Orientation="Horizontal">
+                                <Ellipse Style="{StaticResource LiveDot}"/>
+                                <TextBlock x:Name="TopBarClock" Foreground="{DynamicResource TextMutedBrush}"
+                                           FontSize="12" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Background="{DynamicResource AccentBrush}" CornerRadius="11" Padding="10,3">
                             <TextBlock x:Name="TopBarRole" Text="Admin"
-                                       Foreground="White" FontSize="11" FontWeight="SemiBold"/>
+                                       Foreground="White" FontSize="12" FontWeight="SemiBold"/>
                         </Border>
                     </StackPanel>
                 </Grid>
@@ -456,7 +305,7 @@
                         <Border Grid.Column="1" Style="{StaticResource StatCardStyle}" Margin="6,0">
                             <StackPanel>
                                 <TextBlock Text="PRESENT TODAY" Foreground="{DynamicResource TextDimBrush}" FontSize="10" FontWeight="Bold"/>
-                                <TextBlock x:Name="StatPresent" Text="—" Foreground="#44CC44"
+                                <TextBlock x:Name="StatPresent" Text="—" Foreground="{DynamicResource OkFgBrush}"
                                            FontSize="32" FontWeight="Black" Margin="0,8,0,4"/>
                                 <TextBlock Text="Clocked in" Foreground="{DynamicResource TextSubtleBrush}" FontSize="11"/>
                             </StackPanel>
@@ -464,7 +313,7 @@
                         <Border Grid.Column="2" Style="{StaticResource StatCardStyle}" Margin="6,0">
                             <StackPanel>
                                 <TextBlock Text="PENDING LEAVE" Foreground="{DynamicResource TextDimBrush}" FontSize="10" FontWeight="Bold"/>
-                                <TextBlock x:Name="StatLeave" Text="—" Foreground="#FFAA00"
+                                <TextBlock x:Name="StatLeave" Text="—" Foreground="{DynamicResource WarnFgBrush}"
                                            FontSize="32" FontWeight="Black" Margin="0,8,0,4"/>
                                 <TextBlock Text="Awaiting approval" Foreground="{DynamicResource TextSubtleBrush}" FontSize="11"/>
                             </StackPanel>
@@ -472,7 +321,7 @@
                         <Border Grid.Column="3" Style="{StaticResource StatCardStyle}" Margin="12,0,0,0">
                             <StackPanel>
                                 <TextBlock Text="SYSTEM USERS" Foreground="{DynamicResource TextDimBrush}" FontSize="10" FontWeight="Bold"/>
-                                <TextBlock x:Name="StatUsers" Text="—" Foreground="#CC1C1C"
+                                <TextBlock x:Name="StatUsers" Text="—" Foreground="{DynamicResource AccentTextBrush}"
                                            FontSize="32" FontWeight="Black" Margin="0,8,0,4"/>
                                 <TextBlock Text="Accounts registered" Foreground="{DynamicResource TextSubtleBrush}" FontSize="11"/>
                             </StackPanel>
@@ -484,7 +333,7 @@
                     <WrapPanel>
                         <WrapPanel.Resources>
                             <Style TargetType="Button">
-                                <Setter Property="Background"    Value="{DynamicResource CardBgBrush}"/>
+                                <Setter Property="Background"    Value="{DynamicResource GlassBrush}"/>
                                 <Setter Property="Foreground"    Value="{DynamicResource TextSecondaryBrush}"/>
                                 <Setter Property="BorderThickness" Value="0"/>
                                 <Setter Property="Padding"       Value="18,14"/>
@@ -501,7 +350,7 @@
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
                                                     <Setter TargetName="bg" Property="Background" Value="{DynamicResource GridRowHoverBrush}"/>
-                                                    <Setter TargetName="bg" Property="BorderBrush" Value="#CC1C1C"/>
+                                                    <Setter TargetName="bg" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                                                 </Trigger>
                                             </ControlTemplate.Triggers>
                                         </ControlTemplate>
@@ -543,7 +392,7 @@
 
                     <TextBlock Text="RECENT ACTIVITY" Foreground="{DynamicResource TextSubtleBrush}"
                                FontSize="11" FontWeight="Bold" Margin="0,16,0,14"/>
-                    <Border Background="{DynamicResource CardBgBrush}" CornerRadius="6">
+                    <Border Style="{StaticResource CardIn}">
                         <ItemsControl x:Name="RecentActivityList">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
@@ -619,7 +468,7 @@
                         <StackPanel Grid.Column="2" Orientation="Horizontal">
                             <Button x:Name="btnAddEmp" Content="＋  Add Employee"
                                     Style="{StaticResource EmpActionBtn}"
-                                    Background="#CC1C1C" Foreground="White"
+                                    Background="{DynamicResource AccentBrush}" Foreground="White"
                                     Margin="0,0,8,0"
                                     Click="BtnAddEmployee_Click"/>
                             <Button x:Name="btnEditEmp" Content="✎  Edit"
@@ -635,11 +484,11 @@
                         </StackPanel>
                     </Grid>
 
-                    <DataGrid x:Name="dgEmployees" Grid.Row="1"
+                    <DataGrid x:Name="dgEmployees" RowStyle="{StaticResource FadeInRow}" Grid.Row="1"
                               AutoGenerateColumns="False"
                               Foreground="{DynamicResource TextSecondaryBrush}"
-                              Background="{DynamicResource CardBgBrush}"
-                              BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}"
+                              Background="{DynamicResource GlassBrush}"
+                              BorderThickness="1" BorderBrush="{DynamicResource GlassEdgeBrush}"
                               RowBackground="{DynamicResource GridRowBgBrush}"
                               AlternatingRowBackground="{DynamicResource GridRowAltBgBrush}"
                               GridLinesVisibility="Horizontal"
@@ -674,8 +523,7 @@
 
                 <!-- Employee Add/Edit form -->
                 <Border Grid.Column="1" x:Name="EmployeeFormPanel"
-                        Background="{DynamicResource CardBgBrush}"
-                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
+                        Style="{StaticResource CardIn}" Margin="12,0,0,0">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -706,11 +554,11 @@
                                     </Style>
                                 </StackPanel.Resources>
 
-                                <Border x:Name="FormErrorBanner" Background="#2D0000"
-                                        BorderBrush="#CC1C1C" BorderThickness="0,0,0,2"
+                                <Border x:Name="FormErrorBanner" Background="{DynamicResource DangerBgBrush}"
+                                        BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,0,0,2"
                                         Padding="12,8" CornerRadius="3"
                                         Margin="0,0,0,10" Visibility="Collapsed">
-                                    <TextBlock x:Name="FormErrorText" Foreground="#FF6666"
+                                    <TextBlock x:Name="FormErrorText" Foreground="{DynamicResource AccentTextBrush}"
                                                FontSize="11" TextWrapping="Wrap"/>
                                 </Border>
 
@@ -743,7 +591,7 @@
                                         <Style TargetType="DatePickerTextBox">
                                             <Setter Property="Background" Value="{DynamicResource InputBgBrush}"/>
                                             <Setter Property="Foreground" Value="White"/>
-                                            <Setter Property="CaretBrush" Value="#CC1C1C"/>
+                                            <Setter Property="CaretBrush" Value="{DynamicResource AccentBrush}"/>
                                             <Setter Property="BorderThickness" Value="0"/>
                                             <Setter Property="Padding" Value="10,7"/>
                                             <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -752,7 +600,7 @@
                                                     <ControlTemplate TargetType="DatePickerTextBox">
                                                         <TextBox Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
                                                                  BorderBrush="{DynamicResource BorderLightBrush}" BorderThickness="0,0,0,2"
-                                                                 CaretBrush="#CC1C1C" Padding="10,7"
+                                                                 CaretBrush="{DynamicResource AccentBrush}" Padding="10,7"
                                                                  FontSize="12" VerticalContentAlignment="Center"
                                                                  Text="{Binding Path=Text, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                                                     </ControlTemplate>
@@ -772,7 +620,7 @@
                                         <Style TargetType="DatePickerTextBox">
                                             <Setter Property="Background" Value="{DynamicResource InputBgBrush}"/>
                                             <Setter Property="Foreground" Value="White"/>
-                                            <Setter Property="CaretBrush" Value="#CC1C1C"/>
+                                            <Setter Property="CaretBrush" Value="{DynamicResource AccentBrush}"/>
                                             <Setter Property="BorderThickness" Value="0"/>
                                             <Setter Property="Padding" Value="10,7"/>
                                             <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -781,7 +629,7 @@
                                                     <ControlTemplate TargetType="DatePickerTextBox">
                                                         <TextBox Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
                                                                  BorderBrush="{DynamicResource BorderLightBrush}" BorderThickness="0,0,0,2"
-                                                                 CaretBrush="#CC1C1C" Padding="10,7"
+                                                                 CaretBrush="{DynamicResource AccentBrush}" Padding="10,7"
                                                                  FontSize="12" VerticalContentAlignment="Center"
                                                                  Text="{Binding Path=Text, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                                                     </ControlTemplate>
@@ -827,7 +675,7 @@
                             <StackPanel Orientation="Horizontal">
                                 <Button x:Name="btnSaveEmp" Content="SAVE"
                                         Style="{StaticResource EmpActionBtn}"
-                                        Background="#CC1C1C" Foreground="White"
+                                        Background="{DynamicResource AccentBrush}" Foreground="White"
                                         Margin="0,0,10,0" MinWidth="90"
                                         Click="BtnSaveEmployee_Click"/>
                                 <Button Content="CANCEL"
@@ -984,18 +832,18 @@
                     <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,14">
                         <Button x:Name="btnManualAtt" Content="✍  Manual Attendance"
                                 Style="{StaticResource EmpActionBtn}"
-                                Background="#CC1C1C" Foreground="White"
+                                Background="{DynamicResource AccentBrush}" Foreground="White"
                                 Margin="0,0,8,0"
                                 Click="BtnManualAttendance_Click"/>
                         <Button x:Name="btnFingerprintReg" Content="🖐  Fingerprint Registration"
                                 Style="{StaticResource EmpActionBtn}"
-                                Background="#1A3A5C" Foreground="#66AAFF"
+                                Background="{DynamicResource InfoBgBrush}" Foreground="{DynamicResource InfoFgBrush}"
                                 Margin="0,0,8,0"
                                 Click="BtnFingerprintRegistration_Click"/>
                         <!-- Fix #4: Start Attendance opens overlay only — scanner does NOT auto-start -->
                         <Button x:Name="btnStartAtt" Content="▶  Start Attendance"
                                 Style="{StaticResource EmpActionBtn}"
-                                Background="#1A4A1A" Foreground="#44CC44"
+                                Background="{DynamicResource OkBgBrush}" Foreground="{DynamicResource OkFgBrush}"
                                 Margin="0,0,20,0"
                                 Click="BtnStartAttendance_Click"/>
 
@@ -1013,7 +861,7 @@
                         </Button>
                         <Button x:Name="btnDeleteLog"
                                 Style="{StaticResource EmpActionBtn}"
-                                Background="#3A1515" Foreground="#CC6666"
+                                Background="{DynamicResource DangerBgBrush}" Foreground="{DynamicResource AccentTextBrush}"
                                 IsEnabled="False"
                                 Click="BtnDeleteLog_Click">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -1024,11 +872,11 @@
                     </StackPanel>
 
                     <!-- Attendance DataGrid -->
-                    <DataGrid x:Name="dgAttendance" Grid.Row="2"
+                    <DataGrid x:Name="dgAttendance" RowStyle="{StaticResource FadeInRow}" Grid.Row="2"
                               AutoGenerateColumns="False"
                               Foreground="{DynamicResource TextSecondaryBrush}"
-                              Background="{DynamicResource CardBgBrush}"
-                              BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}"
+                              Background="{DynamicResource GlassBrush}"
+                              BorderThickness="1" BorderBrush="{DynamicResource GlassEdgeBrush}"
                               RowBackground="{DynamicResource GridRowBgBrush}"
                               AlternatingRowBackground="{DynamicResource GridRowAltBgBrush}"
                               GridLinesVisibility="Horizontal"
@@ -1064,8 +912,7 @@
 
                 <!-- ── Right: slide-in form panel ── -->
                 <Border Grid.Column="1" x:Name="AttFormPanel"
-                        Background="{DynamicResource CardBgBrush}"
-                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
+                        Style="{StaticResource CardIn}" Margin="12,0,0,0">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto"/>
@@ -1101,11 +948,11 @@
                                 </StackPanel.Resources>
 
                                 <!-- Error banner -->
-                                <Border x:Name="AttFormErrorBanner" Background="#2D0000"
-                                        BorderBrush="#CC1C1C" BorderThickness="0,0,0,2"
+                                <Border x:Name="AttFormErrorBanner" Background="{DynamicResource DangerBgBrush}"
+                                        BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,0,0,2"
                                         Padding="12,8" CornerRadius="3"
                                         Margin="0,0,0,10" Visibility="Collapsed">
-                                    <TextBlock x:Name="AttFormErrorText" Foreground="#FF6666"
+                                    <TextBlock x:Name="AttFormErrorText" Foreground="{DynamicResource AccentTextBrush}"
                                                FontSize="11" TextWrapping="Wrap"/>
                                 </Border>
 
@@ -1138,7 +985,7 @@
                                         <Style TargetType="DatePickerTextBox">
                                             <Setter Property="Background" Value="{DynamicResource InputBgBrush}"/>
                                             <Setter Property="Foreground" Value="White"/>
-                                            <Setter Property="CaretBrush" Value="#CC1C1C"/>
+                                            <Setter Property="CaretBrush" Value="{DynamicResource AccentBrush}"/>
                                             <Setter Property="BorderThickness" Value="0"/>
                                             <Setter Property="Padding" Value="10,7"/>
                                             <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -1148,7 +995,7 @@
                                                         <TextBox x:Name="PART_TextBox"
                                                                  Background="{DynamicResource InputBgBrush}"
                                                                  Foreground="{DynamicResource TextPrimaryBrush}"
-                                                                 CaretBrush="#CC1C1C"
+                                                                 CaretBrush="{DynamicResource AccentBrush}"
                                                                  BorderBrush="{DynamicResource BorderLightBrush}"
                                                                  BorderThickness="0,0,0,2"
                                                                  Padding="10,7"
@@ -1241,17 +1088,17 @@
                                             <TextBlock x:Name="FpEmpPosition" Foreground="{DynamicResource TextDimBrush}"
                                                        FontSize="11" Margin="0,2,0,8"/>
 
-                                            <Border Background="#1A2A1A" CornerRadius="3"
+                                            <Border Background="{DynamicResource OkBgBrush}" CornerRadius="3"
                                                     Padding="10,6" x:Name="FpEnrolledBadge"
                                                     Visibility="Collapsed">
-                                                <TextBlock Foreground="#44CC44" FontSize="11"
+                                                <TextBlock Foreground="{DynamicResource OkFgBrush}" FontSize="11"
                                                            FontWeight="SemiBold"
                                                            Text="✅  Fingerprint already enrolled"/>
                                             </Border>
-                                            <Border Background="#2A1A1A" CornerRadius="3"
+                                            <Border Background="{DynamicResource DangerBgBrush}" CornerRadius="3"
                                                     Padding="10,6" x:Name="FpNotEnrolledBadge"
                                                     Visibility="Collapsed">
-                                                <TextBlock Foreground="#FF8866" FontSize="11"
+                                                <TextBlock Foreground="{DynamicResource AccentTextBrush}" FontSize="11"
                                                            FontWeight="SemiBold"
                                                            Text="⬜  No fingerprint on file"/>
                                             </Border>
@@ -1275,7 +1122,7 @@
                                     <Border x:Name="FpScanArea" Visibility="Collapsed"
                                             Background="{DynamicResource ScannerPanelBgBrush}"
                                             CornerRadius="8"
-                                            BorderBrush="#2A5A2A" BorderThickness="2"
+                                            BorderBrush="{DynamicResource OkBgBrush}" BorderThickness="2"
                                             Padding="20,24" Margin="0,0,0,14">
                                         <StackPanel HorizontalAlignment="Center">
                                             <TextBlock x:Name="FpScanIcon" Text="🖐"
@@ -1284,7 +1131,7 @@
                                             <!-- Fix #1: scan counter "Scan 2 / 5" -->
                                             <TextBlock x:Name="FpScanCountText"
                                                        Text=""
-                                                       Foreground="#66AAFF" FontSize="13"
+                                                       Foreground="{DynamicResource InfoFgBrush}" FontSize="13"
                                                        FontWeight="Bold"
                                                        HorizontalAlignment="Center"
                                                        Margin="0,8,0,0"
@@ -1292,18 +1139,18 @@
 
                                             <TextBlock x:Name="FpScanStatus"
                                                        Text="Waiting for scanner…"
-                                                       Foreground="#44CC44" FontSize="12"
+                                                       Foreground="{DynamicResource OkFgBrush}" FontSize="12"
                                                        HorizontalAlignment="Center"
                                                        TextWrapping="Wrap"
                                                        Margin="0,6,0,0"/>
 
                                             <!-- Progress bar — fills as each scan succeeds -->
                                             <Border x:Name="FpProgressBar"
-                                                    Background="#2A5A2A" CornerRadius="2"
+                                                    Background="{DynamicResource OkBgBrush}" CornerRadius="2"
                                                     Height="6" Margin="0,14,0,0"
                                                     Width="160" Visibility="Collapsed">
                                                 <Border x:Name="FpProgressFill"
-                                                        Background="#44CC44" CornerRadius="2"
+                                                        Background="{DynamicResource OkFgBrush}" CornerRadius="2"
                                                         HorizontalAlignment="Left" Width="0"/>
                                             </Border>
                                         </StackPanel>
@@ -1313,14 +1160,14 @@
                                     <Button x:Name="btnDoRegisterFingerprint"
                                             Content="🖐  Register Fingerprint"
                                             Style="{StaticResource EmpActionBtn}"
-                                            Background="#1A3A5C" Foreground="#66AAFF"
+                                            Background="{DynamicResource InfoBgBrush}" Foreground="{DynamicResource InfoFgBrush}"
                                             IsEnabled="False" Height="42"
                                             Click="BtnDoRegisterFingerprint_Click"/>
 
                                     <Button x:Name="btnDeleteFingerprint"
                                             Content="🗑  Remove Fingerprint"
                                             Style="{StaticResource EmpActionBtn}"
-                                            Background="#2A1A1A" Foreground="#CC6666"
+                                            Background="{DynamicResource DangerBgBrush}" Foreground="{DynamicResource AccentTextBrush}"
                                             IsEnabled="False" Height="38"
                                             Margin="0,8,0,0"
                                             Click="BtnDeleteFingerprint_Click"/>
@@ -1367,7 +1214,7 @@
                                             Grid.Column="1"
                                             Content="⏹  Cancel Scan"
                                             Style="{StaticResource EmpActionBtn}"
-                                            Background="#3A2A1A" Foreground="#FFAA44"
+                                            Background="{DynamicResource WarnBgBrush}" Foreground="{DynamicResource WarnFgBrush}"
                                             Height="34" MinWidth="100"
                                             Margin="8,0,0,0"
                                             Click="BtnCancelFingerprintReg_Click"/>
@@ -1393,7 +1240,7 @@
                             <StackPanel Orientation="Horizontal">
                                 <Button x:Name="btnSaveAttLog" Content="SAVE"
                                         Style="{StaticResource EmpActionBtn}"
-                                        Background="#CC1C1C" Foreground="White"
+                                        Background="{DynamicResource AccentBrush}" Foreground="White"
                                         Margin="0,0,10,0" MinWidth="90"
                                         Click="BtnSaveAttendanceLog_Click"/>
                                 <Button Content="CANCEL"
@@ -1455,20 +1302,20 @@
                                     <Button x:Name="btnStartScanner"
                                             Content="Start Scanner"
                                             Style="{StaticResource EmpActionBtn}"
-                                            Background="#1A4A1A" Foreground="#44CC44"
+                                            Background="{DynamicResource OkBgBrush}" Foreground="{DynamicResource OkFgBrush}"
                                             Margin="0,0,8,0"
                                             Click="BtnStartScanner_Click"/>
                                     <Button x:Name="btnStopScanner"
                                             Content="Stop Scanner"
                                             Style="{StaticResource EmpActionBtn}"
-                                            Background="#4A3A1A" Foreground="#FFAA44"
+                                            Background="{DynamicResource WarnBgBrush}" Foreground="{DynamicResource WarnFgBrush}"
                                             IsEnabled="False"
                                             Margin="0,0,8,0"
                                             Click="BtnStopScanner_Click"/>
                                     <Button x:Name="btnCloseAttSession"
                                             Content="Close"
                                             Style="{StaticResource EmpActionBtn}"
-                                            Background="#4A1A1A" Foreground="#FF6666"
+                                            Background="{DynamicResource DangerBgBrush}" Foreground="{DynamicResource AccentTextBrush}"
                                             Click="BtnCloseAttSession_Click"/>
                                 </StackPanel>
                             </Grid>
@@ -1559,7 +1406,7 @@
                                                 Padding="12,6" Margin="0,12,0,0"
                                                 Visibility="Collapsed">
                                             <TextBlock x:Name="CooldownText"
-                                                       Foreground="#FFAA44" FontSize="11"
+                                                       Foreground="{DynamicResource WarnFgBrush}" FontSize="11"
                                                        FontWeight="SemiBold"
                                                        HorizontalAlignment="Center"/>
                                         </Border>
@@ -1587,10 +1434,10 @@
                                                    Foreground="{DynamicResource TextMutedBrush}" FontSize="12"/>
                                     </StackPanel>
                                     <Border Grid.Column="1" x:Name="LastMatchBadge"
-                                            Background="#1A4A1A" CornerRadius="4"
+                                            Background="{DynamicResource OkBgBrush}" CornerRadius="4"
                                             Padding="12,6" VerticalAlignment="Center">
                                         <TextBlock x:Name="LastMatchType"
-                                                   Foreground="#44CC44" FontSize="13"
+                                                   Foreground="{DynamicResource OkFgBrush}" FontSize="13"
                                                    FontWeight="Bold"/>
                                     </Border>
                                 </Grid>
@@ -1617,9 +1464,9 @@
 
                             <ScrollViewer Grid.Row="1" x:Name="LiveLogScroll"
                                           VerticalScrollBarVisibility="Auto"
-                                          Background="{DynamicResource CardBgBrush}">
+                                          Background="{DynamicResource GlassBrush}">
                                 <ItemsControl x:Name="LiveLogList"
-                                              Background="{DynamicResource CardBgBrush}">
+                                              Background="{DynamicResource GlassBrush}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
                                             <Border BorderBrush="{DynamicResource LiveLogItemBorderBrush}"
@@ -1737,7 +1584,7 @@
                             <Button Grid.Column="1"
                                     Content="View Policy"
                                     Style="{StaticResource EmpActionBtn}"
-                                    Background="#CC1C1C"
+                                    Background="{DynamicResource AccentBrush}"
                                     Foreground="White"
                                     Height="38"
                                     MinWidth="120"
@@ -1782,7 +1629,7 @@
                                 <TextBlock Grid.Row="3" Grid.Column="0" Text="Database"
                                            Foreground="{DynamicResource TextDimBrush}" FontSize="12"/>
                                 <TextBlock x:Name="SettingsDbStatus" Grid.Row="3" Grid.Column="1"
-                                           Text="Connected" Foreground="#44CC44" FontSize="12"/>
+                                           Text="Connected" Foreground="{DynamicResource OkFgBrush}" FontSize="12"/>
                             </Grid>
                         </StackPanel>
                     </Border>
@@ -1871,13 +1718,13 @@
                         <Button x:Name="btnDeleteActivity" Content="✕  Delete"
                                 Style="{StaticResource EmpActionBtn}"
                                 Height="40" Width="132" MinWidth="132" Padding="16,0" FontSize="13"
-                                Background="#3A1515" Foreground="#CC6666"
+                                Background="{DynamicResource DangerBgBrush}" Foreground="{DynamicResource AccentTextBrush}"
                                 IsEnabled="False" Margin="0,0,8,0"
                                 Click="BtnDeleteActivity_Click"/>
                         <Button x:Name="btnClearAllActivity" Content="Clear All Logs"
                                 Style="{StaticResource EmpActionBtn}"
                                 Height="40" Width="132" MinWidth="132" Padding="16,0" FontSize="13"
-                                Background="#5A1010" Foreground="#FF9999"
+                                Background="{DynamicResource DangerBgBrush}" Foreground="{DynamicResource AccentTextBrush}"
                                 Click="BtnClearAllActivity_Click"/>
                     </StackPanel>
 
@@ -1891,11 +1738,11 @@
                             <ColumnDefinition x:Name="ActLogFormColumn" Width="0"/>
                         </Grid.ColumnDefinitions>
 
-                        <DataGrid x:Name="dgActivityLog" Grid.Column="0"
+                        <DataGrid x:Name="dgActivityLog" RowStyle="{StaticResource FadeInRow}" Grid.Column="0"
                                   AutoGenerateColumns="False"
                                   Foreground="{DynamicResource TextSecondaryBrush}"
-                                  Background="{DynamicResource CardBgBrush}"
-                                  BorderThickness="1" BorderBrush="{DynamicResource BorderBrush}"
+                                  Background="{DynamicResource GlassBrush}"
+                                  BorderThickness="1" BorderBrush="{DynamicResource GlassEdgeBrush}"
                                   RowBackground="{DynamicResource GridRowBgBrush}"
                                   AlternatingRowBackground="{DynamicResource GridRowAltBgBrush}"
                                   GridLinesVisibility="Horizontal"
@@ -1918,8 +1765,7 @@
                         </DataGrid>
 
                         <Border Grid.Column="1" x:Name="ActivityLogFormPanel"
-                                Background="{DynamicResource CardBgBrush}"
-                                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0"
+                                Style="{StaticResource CardIn}"
                                 Margin="12,0,0,0">
                             <Grid>
                                 <Grid.RowDefinitions>
@@ -1938,11 +1784,11 @@
 
                                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
                                     <StackPanel Margin="16,12,16,12">
-                                        <Border x:Name="ActLogFormErrorBanner" Background="#2D0000"
-                                                BorderBrush="#CC1C1C" BorderThickness="0,0,0,2"
+                                        <Border x:Name="ActLogFormErrorBanner" Background="{DynamicResource DangerBgBrush}"
+                                                BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,0,0,2"
                                                 Padding="10,8" CornerRadius="3"
                                                 Margin="0,0,0,10" Visibility="Collapsed">
-                                            <TextBlock x:Name="ActLogFormErrorText" Foreground="#FF6666"
+                                            <TextBlock x:Name="ActLogFormErrorText" Foreground="{DynamicResource AccentTextBrush}"
                                                        FontSize="11" TextWrapping="Wrap"/>
                                         </Border>
 
@@ -1986,7 +1832,7 @@
                                                 Click="BtnCancelActivity_Click"/>
                                         <Button x:Name="btnSaveActivity" Content="Save Changes"
                                                 Style="{StaticResource EmpActionBtn}"
-                                                Background="#CC1C1C" Foreground="White"
+                                                Background="{DynamicResource AccentBrush}" Foreground="White"
                                                 Click="BtnSaveActivity_Click"/>
                                     </StackPanel>
                                 </Border>
@@ -2010,6 +1856,7 @@
                 </StackPanel>
             </Border>
 
+        </Grid>
         </Grid>
     </Grid>
 </Window>

@@ -8,6 +8,7 @@ namespace Attendance_Payroll
         public PrivacyPolicyWindow()
         {
             InitializeComponent();
+            WindowChromeSupport.Attach(this);
             Loaded += PrivacyPolicyWindow_Loaded;
         }
 

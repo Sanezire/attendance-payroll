@@ -19,6 +19,7 @@ namespace Attendance_Payroll
         public RegisterWindow()
         {
             InitializeComponent();
+            WindowChromeSupport.Attach(this);
             TrySetIcon();
             Loaded += OnWindowLoaded;
         }
