@@ -1,5 +1,4 @@
 using System;
-using System.ComponentModel;
 using System.Windows.Controls;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -90,12 +89,7 @@ namespace Attendance.Shared
             if (chrome != null) chrome.GlassFrameThickness = new Thickness(-1);
 
             window.Background = Brushes.Transparent;
-            var descriptor = DependencyPropertyDescriptor.FromProperty(Control.BackgroundProperty, typeof(Window));
-            descriptor.AddValueChanged(window, (s, e) =>
-            {
-                if (!ReferenceEquals(window.Background, Brushes.Transparent))
-                    window.Background = Brushes.Transparent;
-            });
+            window.ContentRendered += (s, e) => window.Background = Brushes.Transparent;
 
             var root = window.FindName("RootLayout") as Panel;
             if (root != null) root.SetResourceReference(Panel.BackgroundProperty, "AcrylicTintBrush");
@@ -106,7 +100,13 @@ namespace Attendance.Shared
             var handle = new WindowInteropHelper(window).Handle;
             SetBackdrop(handle);
 
-            EventHandler themeChanged = (s, e) => window.Dispatcher.BeginInvoke(new Action(() => SetBackdrop(handle)));
+            EventHandler themeChanged = (s, e) => window.Dispatcher.BeginInvoke(
+                new Action(() =>
+                {
+                    SetBackdrop(handle);
+                    window.Background = Brushes.Transparent;
+                }),
+                System.Windows.Threading.DispatcherPriority.Background);
             ThemeManager.ThemeChanged += themeChanged;
             window.Closed += (s, e) => ThemeManager.ThemeChanged -= themeChanged;
         }
