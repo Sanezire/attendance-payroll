@@ -223,7 +223,8 @@ namespace Attendance_Payroll
             decimal cashAdvance = 0m,
             decimal loanDed = 0m,
             decimal otherDed = 0m,
-            PayrollRules rules = null)
+            PayrollRules rules = null,
+            decimal bonusPaidEarlierInYear = 0m)
         {
             rules = rules ?? PayrollRules.Defaults();
             decimal daily = DailyRate(emp.MonthlyRate, sched.WorkingDaysPerMonth);
@@ -260,7 +261,8 @@ namespace Attendance_Payroll
             decimal phic = Math.Round(PhilHealthEmployeeShare(emp.MonthlyRate, rules) * periodRatio, 2);
             decimal hdmf = Math.Round(HDMFEmployeeShare(emp.MonthlyRate, rules) * periodRatio, 2);
 
-            decimal exemptBonus = Math.Min(Math.Max(0m, bonus), TaxExemptBonusLimit);
+            decimal exemptionLeft = Math.Max(0m, TaxExemptBonusLimit - Math.Max(0m, bonusPaidEarlierInYear));
+            decimal exemptBonus = Math.Min(Math.Max(0m, bonus), exemptionLeft);
             decimal taxableIncome = Math.Max(0m, grossPay - exemptBonus - lateDed - undertimeDed - sss - phic - hdmf);
             decimal tax = periodRatio > 0m
                 ? Math.Round(WithholdingTax(taxableIncome / periodRatio, rules) * periodRatio, 2)
@@ -285,6 +287,7 @@ namespace Attendance_Payroll
                 NightDifferential = att.NightDifferential,
                 Allowance = allowance,
                 Bonus = bonus,
+                ExemptBonus = exemptBonus,
                 GrossPay = grossPay,
                 LateDeductions = lateDed,
                 UndertimeDeductions = undertimeDed,
@@ -349,6 +352,7 @@ namespace Attendance_Payroll
         public decimal NightDifferential { get; set; }
         public decimal Allowance { get; set; }
         public decimal Bonus { get; set; }
+        public decimal ExemptBonus { get; set; }
         public decimal GrossPay { get; set; }
         public decimal LateDeductions { get; set; }
         public decimal UndertimeDeductions { get; set; }

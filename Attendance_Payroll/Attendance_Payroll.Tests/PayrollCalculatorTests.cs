@@ -302,6 +302,48 @@ namespace Attendance_Payroll.Tests
         }
 
         [Fact]
+        public void Compute_BonusLimit_CountsBonusesAlreadyPaidEarlierInTheYear()
+        {
+            PayrollResult r = PayrollCalculator.Compute(Employee(), Attendance(26), Schedule(),
+                bonus: 20_000m, bonusPaidEarlierInYear: 80_000m);
+
+            Assert.Equal(10_000m, r.ExemptBonus, 2);
+            Assert.Equal(2_718.33m, r.TaxDeduction, 2);
+        }
+
+        [Fact]
+        public void Compute_BonusLimitAlreadyUsed_TaxesTheWholeBonus()
+        {
+            PayrollResult baseline = PayrollCalculator.Compute(Employee(), Attendance(26), Schedule());
+            PayrollResult r = PayrollCalculator.Compute(Employee(), Attendance(26), Schedule(),
+                bonus: 20_000m, bonusPaidEarlierInYear: 95_000m);
+
+            Assert.Equal(0m, r.ExemptBonus, 2);
+            Assert.True(r.TaxDeduction > baseline.TaxDeduction);
+        }
+
+        [Fact]
+        public void Compute_NoEarlierBonus_KeepsTheFullLimitAndIgnoresNegativeInput()
+        {
+            PayrollResult none = PayrollCalculator.Compute(Employee(), Attendance(26), Schedule(), bonus: 100_000m);
+            PayrollResult negative = PayrollCalculator.Compute(Employee(), Attendance(26), Schedule(),
+                bonus: 100_000m, bonusPaidEarlierInYear: -5_000m);
+
+            Assert.Equal(90_000m, none.ExemptBonus, 2);
+            Assert.Equal(90_000m, negative.ExemptBonus, 2);
+        }
+
+        [Fact]
+        public void Compute_AllowanceStaysTaxable_EvenWithBonusLimitLeft()
+        {
+            PayrollResult baseline = PayrollCalculator.Compute(Employee(), Attendance(26), Schedule());
+            PayrollResult withAllowance = PayrollCalculator.Compute(Employee(), Attendance(26), Schedule(), allowance: 5_000m);
+
+            Assert.True(withAllowance.TaxDeduction > baseline.TaxDeduction);
+            Assert.Equal(0m, withAllowance.ExemptBonus, 2);
+        }
+
+        [Fact]
         public void Compute_DayTypePay_IsAddedToGrossAndCarriedIntoTheResult()
         {
             AttendanceSummaryData att = Attendance(26);

@@ -2259,6 +2259,32 @@ namespace Attendance_Payroll
             }
         }
 
+        public static decimal GetBonusPaidEarlierInYear(
+            string employeeId, int periodId, DateTime periodStart, DateTime periodEnd)
+        {
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+                const string sql = @"
+                    SELECT COALESCE(SUM(pc.bonus), 0)
+                    FROM   payroll_calculations pc
+                    JOIN   payroll_periods pp ON pp.period_id = pc.period_id
+                    WHERE  pc.employee_id = @eid
+                      AND  pc.period_id <> @pid
+                      AND  pc.payment_status <> 'Failed'
+                      AND  YEAR(pp.end_date) = @year
+                      AND  pp.end_date < @start";
+                using (var cmd = new MySqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@eid", employeeId);
+                    cmd.Parameters.AddWithValue("@pid", periodId);
+                    cmd.Parameters.AddWithValue("@year", periodEnd.Year);
+                    cmd.Parameters.AddWithValue("@start", periodStart.Date);
+                    return Convert.ToDecimal(cmd.ExecuteScalar());
+                }
+            }
+        }
+
         // ═════════════════════════════════════════
         //  PAYROLL PROCESSING ORCHESTRATOR
         // ═════════════════════════════════════════
@@ -2306,8 +2332,11 @@ namespace Attendance_Payroll
             att.ContributionRatio = PayrollCalculator.ContributionRatio(startDate, endDate);
 
             // 6. Compute payroll with the rules in effect at the end of the period
+            decimal bonusEarlier = bonus > 0m
+                ? GetBonusPaidEarlierInYear(employeeId, periodId, startDate, endDate)
+                : 0m;
             var result = PayrollCalculator.Compute(
-                emp, att, sched, allowance, bonus, cashAdvance, loanDed, otherDed, rules);
+                emp, att, sched, allowance, bonus, cashAdvance, loanDed, otherDed, rules, bonusEarlier);
             result.IncompleteLogDays = incompleteDays;
 
             // 7. Persist

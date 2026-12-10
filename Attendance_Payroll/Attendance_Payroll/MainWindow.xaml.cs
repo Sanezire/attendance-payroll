@@ -3372,6 +3372,10 @@ namespace Attendance_Payroll
                         result.TaxDeduction,
                         result.LateDeductions + result.AbsenceDeductions,
                         result.TotalDeductions, result.NetPay)
+                    + (result.Bonus > 0m
+                        ? string.Format("\n\nBonus \u20b1{0:N2}, of which \u20b1{1:N2} is tax-exempt (\u20b1{2:N0} yearly limit).",
+                            result.Bonus, result.ExemptBonus, PayrollCalculator.TaxExemptBonusLimit)
+                        : "")
                     + (result.IncompleteLogDays.Count > 0 ? "\n\n" + result.IncompleteLogNote : ""),
                     "Payroll Computed",
                     MessageBoxButton.OK, MessageBoxImage.Information);
