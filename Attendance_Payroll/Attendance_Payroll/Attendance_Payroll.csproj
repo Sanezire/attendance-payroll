@@ -130,6 +130,9 @@
     <Compile Include="RememberedLogin.cs" />
     <Compile Include="PayrollCalculator.cs" />
     <Compile Include="PayrollExportService.cs" />
+    <Compile Include="PayrollRules.cs" />
+    <Compile Include="PayrollRulesRepository.cs" />
+    <Compile Include="PayrollRulesPanel.cs" />
     <Compile Include="PrivacyPolicyWindow.xaml.cs">
       <DependentUpon>PrivacyPolicyWindow.xaml</DependentUpon>
     </Compile>

@@ -2158,9 +2158,10 @@ namespace Attendance_Payroll
             var att = GetAttendanceSummaryData(employeeId, periodId)
                 ?? throw new Exception("Could not build attendance summary.");
 
-            // 6. Compute payroll
+            // 6. Compute payroll with the rules in effect at the end of the period
+            var rules = PayrollRulesRepository.GetRulesFor(endDate);
             var result = PayrollCalculator.Compute(
-                emp, att, sched, allowance, bonus, cashAdvance, loanDed, otherDed);
+                emp, att, sched, allowance, bonus, cashAdvance, loanDed, otherDed, rules);
 
             // 7. Persist
             SavePayrollCalculation(CurrentUserId, employeeId, periodId, result);

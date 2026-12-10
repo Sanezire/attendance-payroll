@@ -853,6 +853,7 @@ namespace Attendance_Payroll
             EnsureActivityTypeCombo();
             ConfigureActivityLogPermissions();
             LoadActivityLogs();
+            LoadPayrollRulesCard();
         }
 
         private void ConfigureActivityLogPermissions()
@@ -885,7 +886,8 @@ namespace Attendance_Payroll
                 "Attendance Added", "Attendance Updated", "Attendance Deleted",
                 "Fingerprint Registered", "Fingerprint Removed",
                 "Attendance Session Started", "Attendance Session Ended",
-                "Payroll View", "Payroll Processed", "Theme Changed", "Settings View",
+                "Payroll View", "Payroll Processed", "Payroll Rules Updated",
+                "Theme Changed", "Settings View",
                 "Activity Log Created", "Activity Log Updated", "Activity Log Deleted"
             };
             foreach (var t in types)

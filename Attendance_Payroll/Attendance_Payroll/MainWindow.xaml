@@ -2389,6 +2389,11 @@
                         </Grid>
                     </Border>
 
+                    <!-- Payroll rules (form built in PayrollRulesPanel.cs) -->
+                    <Border Style="{StaticResource StatCardStyle}" Margin="0,0,0,20">
+                        <StackPanel x:Name="PayrollRulesHost"/>
+                    </Border>
+
                     <!-- Privacy policy -->
                     <Border Style="{StaticResource StatCardStyle}" Margin="0,0,0,20">
                         <Grid>
@@ -2518,6 +2523,7 @@
                             <ComboBoxItem Content="Attendance Session Ended"/>
                             <ComboBoxItem Content="Payroll View"/>
                             <ComboBoxItem Content="Payroll Processed"/>
+                            <ComboBoxItem Content="Payroll Rules Updated"/>
                             <ComboBoxItem Content="Theme Changed"/>
                             <ComboBoxItem Content="Settings View"/>
                             <ComboBoxItem Content="Activity Log Created"/>

@@ -5,7 +5,8 @@ namespace Attendance_Payroll
 {
     // ─────────────────────────────────────────────────────────────────
     //  PayrollCalculator — stateless engine for Philippine payroll
-    //  DOLE / BIR TRAIN Law / SSS / PhilHealth / Pag-IBIG (2024 rates)
+    //  DOLE / BIR TRAIN Law / SSS / PhilHealth / Pag-IBIG — rates come
+    //  from PayrollRules (Settings → Payroll Rules), defaults = 2025 rates
     // ─────────────────────────────────────────────────────────────────
     public static class PayrollCalculator
     {
@@ -33,86 +34,104 @@ namespace Attendance_Payroll
 
         // ══ Overtime Pay (DOLE Philippines) ══════════════════════════
         // dayType: "Regular" | "RestDay" | "RegularHoliday" | "SpecialHoliday"
+        // Multipliers come from the payroll rules (Settings → Payroll Rules).
         public static decimal OvertimePay(
-            decimal hourlyRate, decimal otHours, string dayType = "Regular")
+            decimal hourlyRate, decimal otHours, string dayType = "Regular",
+            PayrollRules rules = null)
         {
+            rules = rules ?? PayrollRules.Defaults();
             decimal multiplier;
-            if (dayType == "RestDay") multiplier = 1.30m;
-            else if (dayType == "RegularHoliday") multiplier = 2.60m;
-            else if (dayType == "SpecialHoliday") multiplier = 1.69m;
-            else multiplier = 1.25m;  // regular weekday OT
+            if (dayType == "RestDay") multiplier = rules.OtRestDayMultiplier;
+            else if (dayType == "RegularHoliday") multiplier = rules.OtRegularHolidayMultiplier;
+            else if (dayType == "SpecialHoliday") multiplier = rules.OtSpecialHolidayMultiplier;
+            else multiplier = rules.OtRegularMultiplier;  // regular weekday OT
             return hourlyRate * multiplier * otHours;
         }
 
-        // Regular holiday: 2× if worked; 1× if absent (paid rest day)
-        public static decimal RegularHolidayPay(decimal dailyRate, bool worked)
-            => worked ? dailyRate * 2.0m : dailyRate;
-
-        // Special/legal holiday: 1.3× if worked; 0 if absent
-        public static decimal SpecialHolidayPay(decimal dailyRate, bool worked)
-            => worked ? dailyRate * 1.30m : 0m;
-
-        // Night differential: 10 % extra for hours between 22:00–06:00
-        public static decimal NightDifferential(decimal hourlyRate, decimal nightHours)
-            => hourlyRate * 0.10m * nightHours;
-
-        // ══ Government Contributions (2024) ══════════════════════════
-
-        // SSS employee share — 5 % of Monthly Salary Credit (MSC), 2025 schedule
-        // MSC: floor ₱5,000, ceiling ₱35,000, in ₱500 steps.
-        // Each bracket ends at MSC + 249.99 (x,249.99 / x,749.99);
-        // compensation below ₱5,250 → ₱5,000, ₱34,750 and above → ₱35,000.
-        public static decimal SSSEmployeeShare(decimal monthlySalary)
+        // Regular holiday: worked vs. unworked (paid) multipliers
+        public static decimal RegularHolidayPay(decimal dailyRate, bool worked, PayrollRules rules = null)
         {
-            const decimal MscFloor = 5_000m;
-            const decimal MscCeiling = 35_000m;
-            const decimal MscStep = 500m;
+            rules = rules ?? PayrollRules.Defaults();
+            return dailyRate * (worked ? rules.RegularHolidayWorkedMultiplier
+                                       : rules.RegularHolidayUnworkedMultiplier);
+        }
 
-            decimal msc = MscCeiling;
-            for (decimal candidate = MscFloor; candidate < MscCeiling; candidate += MscStep)
+        // Special holiday: premium if worked; unpaid if absent
+        public static decimal SpecialHolidayPay(decimal dailyRate, bool worked, PayrollRules rules = null)
+        {
+            rules = rules ?? PayrollRules.Defaults();
+            return worked ? dailyRate * rules.SpecialHolidayWorkedMultiplier : 0m;
+        }
+
+        // Night differential: extra fraction of the hourly rate for 22:00–06:00
+        public static decimal NightDifferential(decimal hourlyRate, decimal nightHours, PayrollRules rules = null)
+        {
+            rules = rules ?? PayrollRules.Defaults();
+            return hourlyRate * rules.NightDiffRate * nightHours;
+        }
+
+        // ══ Government Contributions ═════════════════════════════════
+
+        // SSS employee share — rate × Monthly Salary Credit (MSC).
+        // MSC runs from the floor to the ceiling in fixed steps; each bracket
+        // ends half a step (less ₱0.01) above its MSC, so compensation below
+        // floor + half a step → floor, and ceiling − half a step and above → ceiling.
+        public static decimal SSSEmployeeShare(decimal monthlySalary, PayrollRules rules = null)
+        {
+            rules = rules ?? PayrollRules.Defaults();
+            decimal floor = rules.SssMscFloor;
+            decimal ceiling = rules.SssMscCeiling;
+            decimal step = rules.SssMscStep > 0m ? rules.SssMscStep : 500m;
+            decimal halfStep = step / 2m - 0.01m;
+
+            decimal msc = ceiling;
+            for (decimal candidate = floor; candidate < ceiling; candidate += step)
             {
-                if (monthlySalary <= candidate + 249.99m)
+                if (monthlySalary <= candidate + halfStep)
                 {
                     msc = candidate;
                     break;
                 }
             }
-            return Math.Round(msc * 0.05m, 2);
+            return Math.Round(msc * rules.SssEmployeeRate, 2);
         }
 
-        // PhilHealth — 5 % total; employee pays 2.5 %; floor ₱250, ceiling ₱2,500/month
-        public static decimal PhilHealthEmployeeShare(decimal monthlySalary)
+        // PhilHealth — employee rate of monthly salary, clamped to min/max share
+        public static decimal PhilHealthEmployeeShare(decimal monthlySalary, PayrollRules rules = null)
         {
-            decimal share = monthlySalary * 0.025m;
-            share = Math.Max(share, 250m);
-            share = Math.Min(share, 2500m);
+            rules = rules ?? PayrollRules.Defaults();
+            decimal share = monthlySalary * rules.PhilHealthEmployeeRate;
+            share = Math.Max(share, rules.PhilHealthMinShare);
+            share = Math.Min(share, rules.PhilHealthMaxShare);
             return Math.Round(share, 2);
         }
 
-        // Pag-IBIG / HDMF — 2 % (1 % if ≤ ₱1,500) of monthly fund salary,
-        // maximum fund salary ₱10,000 (Circular 460) → employee max ₱200/month
-        public static decimal HDMFEmployeeShare(decimal monthlySalary)
+        // Pag-IBIG / HDMF — low rate up to the threshold, standard rate above it,
+        // applied to salary capped at the maximum fund salary
+        public static decimal HDMFEmployeeShare(decimal monthlySalary, PayrollRules rules = null)
         {
-            decimal rate = monthlySalary <= 1500m ? 0.01m : 0.02m;
-            decimal share = rate * Math.Min(monthlySalary, 10_000m);
+            rules = rules ?? PayrollRules.Defaults();
+            decimal rate = monthlySalary <= rules.HdmfLowThreshold ? rules.HdmfLowRate : rules.HdmfRate;
+            decimal share = rate * Math.Min(monthlySalary, rules.HdmfMaxFundSalary);
             return Math.Round(share, 2);
         }
 
-        // BIR Withholding Tax — 2023-onward annual table, annualised method
+        // BIR Withholding Tax — annual table from the rules, annualised method
         // Pass MONTHLY taxable income; returns MONTHLY tax
-        public static decimal WithholdingTax(decimal monthlyTaxableIncome)
+        public static decimal WithholdingTax(decimal monthlyTaxableIncome, PayrollRules rules = null)
         {
+            rules = rules ?? PayrollRules.Defaults();
             decimal annual = monthlyTaxableIncome * 12m;
-            decimal annualTax;
+            if (annual <= 0m) return 0m;
 
-            if (annual <= 250_000m) annualTax = 0m;
-            else if (annual <= 400_000m) annualTax = (annual - 250_000m) * 0.15m;
-            else if (annual <= 800_000m) annualTax = 22_500m + (annual - 400_000m) * 0.20m;
-            else if (annual <= 2_000_000m) annualTax = 102_500m + (annual - 800_000m) * 0.25m;
-            else if (annual <= 8_000_000m) annualTax = 402_500m + (annual - 2_000_000m) * 0.30m;
-            else annualTax = 2_202_500m + (annual - 8_000_000m) * 0.35m;
+            var bracket = (rules.TaxBrackets ?? PayrollRules.DefaultTaxBrackets())
+                .Where(b => annual > b.Over || b.Over == 0m)
+                .OrderByDescending(b => b.Over)
+                .FirstOrDefault();
+            if (bracket == null) return 0m;
 
-            return Math.Round(annualTax / 12m, 2);
+            decimal annualTax = bracket.BaseTax + (annual - bracket.Over) * bracket.Rate;
+            return Math.Round(Math.Max(0m, annualTax) / 12m, 2);
         }
 
         // ══ Master Compute ════════════════════════════════════════════
@@ -138,8 +157,10 @@ namespace Attendance_Payroll
             decimal bonus = 0m,
             decimal cashAdvance = 0m,
             decimal loanDed = 0m,
-            decimal otherDed = 0m)
+            decimal otherDed = 0m,
+            PayrollRules rules = null)
         {
+            rules = rules ?? PayrollRules.Defaults();
             decimal daily = DailyRate(emp.MonthlyRate, sched.WorkingDaysPerMonth);
             decimal hourly = HourlyRate(daily, sched.StandardHoursPerDay);
             decimal perMin = PerMinuteRate(hourly);
@@ -147,7 +168,7 @@ namespace Attendance_Payroll
             // Pay only for days present. Absent days are inherently unpaid —
             // no separate absence deduction is needed or correct.
             decimal basicSalary = daily * att.DaysPresent;
-            decimal overtimePay = OvertimePay(hourly, att.OvertimeHours);
+            decimal overtimePay = OvertimePay(hourly, att.OvertimeHours, "Regular", rules);
             decimal leavePay = daily * att.LeaveDays;  // approved paid-leave days
 
             decimal grossPay = basicSalary
@@ -173,13 +194,13 @@ namespace Attendance_Payroll
                 ? Math.Min(1m, (decimal)periodDays / (decimal)sched.WorkingDaysPerMonth)
                 : 1m;
 
-            decimal sss = Math.Round(SSSEmployeeShare(emp.MonthlyRate) * periodRatio, 2);
-            decimal phic = Math.Round(PhilHealthEmployeeShare(emp.MonthlyRate) * periodRatio, 2);
-            decimal hdmf = Math.Round(HDMFEmployeeShare(emp.MonthlyRate) * periodRatio, 2);
+            decimal sss = Math.Round(SSSEmployeeShare(emp.MonthlyRate, rules) * periodRatio, 2);
+            decimal phic = Math.Round(PhilHealthEmployeeShare(emp.MonthlyRate, rules) * periodRatio, 2);
+            decimal hdmf = Math.Round(HDMFEmployeeShare(emp.MonthlyRate, rules) * periodRatio, 2);
 
             decimal taxableIncome = grossPay - sss - phic - hdmf;
             decimal tax = periodRatio > 0m
-                ? Math.Round(WithholdingTax(taxableIncome / periodRatio) * periodRatio, 2)
+                ? Math.Round(WithholdingTax(taxableIncome / periodRatio, rules) * periodRatio, 2)
                 : 0m;
 
             decimal totalDed = lateDed + undertimeDed
