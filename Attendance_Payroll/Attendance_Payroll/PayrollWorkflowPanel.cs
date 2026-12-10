@@ -1,7 +1,12 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace Attendance_Payroll
 {
@@ -21,6 +26,7 @@ namespace Attendance_Payroll
         private Button _paySlipBtn;
         private Button _payAllSlipsBtn;
         private Button _payNewPeriodBtn;
+        private Button _payProcessAllBtn;
 
         private FrameworkElement BuildPayrollWorkflowBar()
         {
@@ -132,6 +138,14 @@ namespace Attendance_Payroll
             bool isDraft = stage == PayrollWorkflow.Draft;
             bool hasRows = summary != null && summary.EmployeesProcessed > 0;
 
+            if (_payProcessAllBtn != null)
+            {
+                _payProcessAllBtn.IsEnabled = period != null && isDraft;
+                _payProcessAllBtn.ToolTip = period == null ? "Select a pay period first."
+                    : isDraft ? "Process every active employee who hasn't been processed in this period yet."
+                    : "This period is " + stage?.ToLowerInvariant() + ". Return it to draft to process again.";
+            }
+
             _payProcessBtn.IsEnabled = summary == null || isDraft;
             _payProcessBtn.ToolTip = isDraft || summary == null ? null
                 : "This period is " + stage.ToLowerInvariant() + ". Return it to draft to process again.";
@@ -149,6 +163,144 @@ namespace Attendance_Payroll
             _payNewPeriodBtn.IsEnabled = PayPeriods.CanCreate();
             _payNewPeriodBtn.ToolTip = PayPeriods.CanCreate() ? "Create a new pay period."
                                                               : "Only Admin and Payroll users can create pay periods.";
+        }
+
+        /// <summary>Creates the "Process All" button; MainWindow adds it to the toolbar next to Process Payroll.</summary>
+        private Button CreatePayProcessAllButton()
+        {
+            _payProcessAllBtn = new Button
+            {
+                Content = "\u2699 Process All",
+                Height = 36,
+                Padding = new Thickness(18, 0, 18, 0),
+                Background = new SolidColorBrush(Color.FromRgb(0x14, 0x8F, 0x4A)),
+                Foreground = Brushes.White,
+                FontWeight = FontWeights.SemiBold,
+                BorderThickness = new Thickness(0),
+                Cursor = Cursors.Hand,
+                Margin = new Thickness(8, 16, 0, 0),
+                VerticalAlignment = VerticalAlignment.Bottom
+            };
+            if (TryFindResource("EmpActionBtn") is Style style) _payProcessAllBtn.Style = style;
+            _payProcessAllBtn.Height = 36;
+            _payProcessAllBtn.Padding = new Thickness(18, 0, 18, 0);
+            _payProcessAllBtn.Background = new SolidColorBrush(Color.FromRgb(0x14, 0x8F, 0x4A));
+            _payProcessAllBtn.Foreground = Brushes.White;
+            _payProcessAllBtn.Margin = new Thickness(8, 16, 0, 0);
+            _payProcessAllBtn.VerticalAlignment = VerticalAlignment.Bottom;
+            _payProcessAllBtn.Click += PayProcessAllBtn_Click;
+            return _payProcessAllBtn;
+        }
+
+        // Processes every active employee that has no saved payroll in the selected period.
+        // Employees already processed are left alone, so allowances/bonuses/deductions that were
+        // entered for them individually are never overwritten. Extras are 0 for everyone processed here.
+        private void PayProcessAllBtn_Click(object sender, RoutedEventArgs e)
+        {
+            var period = SelectedPayPeriod;
+            if (period == null)
+            {
+                MessageBox.Show(this, "Please select a payroll period.", "Validation",
+                    MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            List<EmployeeInfo> todo;
+            int alreadyDone;
+            try
+            {
+                PayrollWorkflow.EnsureEditable(period.PeriodId);   // throws if approved/locked
+                var employees = DatabaseHelper.GetAllEmployees(statusFilter: "Active");
+                var done = PayrollWorkflow.GetProcessedEmployeeIds(period.PeriodId);
+                todo = employees.Where(emp => !done.Contains(emp.EmployeeId)).ToList();
+                alreadyDone = employees.Count - todo.Count;
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn("Process All: could not prepare", ex);
+                MessageBox.Show(this, ex.Message, "Process All", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            if (todo.Count == 0)
+            {
+                MessageBox.Show(this,
+                    "Every active employee has already been processed for " + period.PayrollComboLabel + ".\n\n" +
+                    "To recalculate someone, select them and click Process Payroll.",
+                    "Process All", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var confirm = MessageBox.Show(this,
+                $"Process payroll for {todo.Count} employee{(todo.Count == 1 ? "" : "s")} in {period.PayrollComboLabel}?\n\n" +
+                "Allowance, bonus, cash advance and loan deductions will be \u20b10 for them." +
+                (alreadyDone > 0
+                    ? $"\n{alreadyDone} employee{(alreadyDone == 1 ? "" : "s")} already processed will be left as they are."
+                    : ""),
+                "Process All", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (confirm != MessageBoxResult.Yes) return;
+
+            var processed = new List<KeyValuePair<string, PayrollResult>>();
+            var failures = new List<string>();
+            _payProcessAllBtn.IsEnabled = false;
+            _payProcessBtn.IsEnabled = false;
+            Mouse.OverrideCursor = Cursors.Wait;
+            try
+            {
+                for (int i = 0; i < todo.Count; i++)
+                {
+                    var emp = todo[i];
+                    _payStatusBar.Text = $"Processing {i + 1} of {todo.Count}: {emp.FullName}\u2026";
+                    Dispatcher.Invoke(DispatcherPriority.Render, new Action(() => { }));   // repaint the status text
+                    try
+                    {
+                        processed.Add(new KeyValuePair<string, PayrollResult>(
+                            emp.FullName, DatabaseHelper.ProcessPayrollForEmployee(emp.EmployeeId, period.PeriodId)));
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.Warn("Process All: " + emp.EmployeeId, ex);
+                        failures.Add(emp.FullName + " \u2014 " + ex.Message);
+                    }
+                }
+            }
+            finally
+            {
+                Mouse.OverrideCursor = null;
+            }
+
+            if (processed.Count > 0)
+            {
+                _payLblGross.Text = $"\u20b1{processed.Sum(kv => kv.Value.GrossPay):N2}";
+                _payLblDed.Text = $"\u20b1{processed.Sum(kv => kv.Value.TotalDeductions):N2}";
+                _payLblNet.Text = $"\u20b1{processed.Sum(kv => kv.Value.NetPay):N2}";
+                _payLblDays.Text = processed.Sum(kv => kv.Value.DaysPresent).ToString();
+                _payResultGrid.ItemsSource = null;   // the grid has no employee column; payslips show the detail
+                DatabaseHelper.LogActivity("Payroll Processed (All)",
+                    $"Period: {period.PeriodId} | {processed.Count} processed, {failures.Count} failed");
+            }
+
+            RefreshPayrollWorkflow();   // also re-enables the buttons for a draft period
+            _payStatusBar.Text = $"\u2714 Processed {processed.Count} of {todo.Count} employees" +
+                                 (failures.Count > 0 ? $" ({failures.Count} failed)" : "") + ".";
+
+            var sb = new StringBuilder();
+            sb.AppendLine($"Processed {processed.Count} of {todo.Count} employee{(todo.Count == 1 ? "" : "s")}.");
+            if (alreadyDone > 0) sb.AppendLine($"{alreadyDone} already processed (not changed).");
+            sb.AppendLine();
+            foreach (var p in processed.Take(20))
+                sb.AppendLine($"  {p.Key}:  net \u20b1{p.Value.NetPay:N2}");
+            if (processed.Count > 20) sb.AppendLine($"  \u2026and {processed.Count - 20} more");
+            if (failures.Count > 0)
+            {
+                sb.AppendLine().AppendLine($"Could not process {failures.Count}:");
+                foreach (var f in failures.Take(10)) sb.AppendLine("  " + f);
+                if (failures.Count > 10) sb.AppendLine($"  \u2026and {failures.Count - 10} more");
+            }
+            sb.AppendLine().Append("Use All payslips to review each employee.");
+
+            MessageBox.Show(this, sb.ToString(), "Process All",
+                MessageBoxButton.OK, failures.Count > 0 ? MessageBoxImage.Warning : MessageBoxImage.Information);
         }
 
         private void PayNewPeriodBtn_Click(object sender, RoutedEventArgs e)

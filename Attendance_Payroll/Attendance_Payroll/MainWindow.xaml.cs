@@ -3045,6 +3045,7 @@ namespace Attendance_Payroll
             toolWrap.Children.Add(WrapControl(_payCashAdv, "Cash Advance (\u20b1)", new Thickness(0, 0, 12, 0)));
             toolWrap.Children.Add(WrapControl(_payLoanDed, "Loan Ded. (\u20b1)", new Thickness(0, 0, 16, 0)));
             toolWrap.Children.Add(_payProcessBtn);
+            toolWrap.Children.Add(CreatePayProcessAllButton());   // Process All (PayrollWorkflowPanel.cs)
             toolWrap.Children.Add(_payExportBtn);
 
             var toolStack = new StackPanel();

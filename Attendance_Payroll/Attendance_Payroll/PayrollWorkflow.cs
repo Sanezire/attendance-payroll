@@ -72,6 +72,24 @@ namespace Attendance_Payroll
             }
         }
 
+        /// <summary>Employee ids that already have saved payroll for the period.</summary>
+        public static HashSet<string> GetProcessedEmployeeIds(int periodId)
+        {
+            var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            using (var conn = DatabaseHelper.GetConnection())
+            {
+                conn.Open();
+                using (var cmd = new MySqlCommand(
+                    "SELECT employee_id FROM payroll_calculations WHERE period_id = @pid AND employee_id IS NOT NULL", conn))
+                {
+                    cmd.Parameters.AddWithValue("@pid", periodId);
+                    using (var r = cmd.ExecuteReader())
+                        while (r.Read()) ids.Add(r.GetString(0));
+                }
+            }
+            return ids;
+        }
+
         /// <summary>Throws unless the period is still a draft. Call before any payroll write.</summary>
         public static void EnsureEditable(int periodId)
         {
