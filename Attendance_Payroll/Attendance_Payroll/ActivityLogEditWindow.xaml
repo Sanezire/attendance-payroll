@@ -45,135 +45,133 @@
             </StackPanel>
         </Grid>
 
-        <Border Grid.Row="1" Style="{StaticResource CardIn}" CornerRadius="20" Margin="16,12,16,16">
-            <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
+    <Grid Grid.Row="1">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
 
-                <Border Grid.Row="0"
-                        BorderBrush="{DynamicResource LineBrush}"
-                        BorderThickness="0,0,0,1"
-                        Padding="20,16">
-                    <StackPanel>
-                        <TextBlock Text="Edit Activity Log"
-                                   Foreground="{DynamicResource TextPrimaryBrush}"
-                                   FontSize="18"
-                                   FontWeight="SemiBold"/>
-                        <TextBlock x:Name="ActivityIdText"
-                                   Foreground="{DynamicResource TextDimBrush}"
-                                   FontSize="12"
-                                   Margin="0,4,0,0"/>
-                    </StackPanel>
+        <Border Grid.Row="0"
+                BorderBrush="{DynamicResource LineBrush}"
+                BorderThickness="0,0,0,1"
+                Padding="20,16">
+            <StackPanel>
+                <TextBlock Text="Edit Activity Log"
+                           Foreground="{DynamicResource TextPrimaryBrush}"
+                           FontSize="18"
+                           FontWeight="SemiBold"/>
+                <TextBlock x:Name="ActivityIdText"
+                           Foreground="{DynamicResource TextDimBrush}"
+                           FontSize="12"
+                           Margin="0,4,0,0"/>
+            </StackPanel>
+        </Border>
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="20,18">
+                <Border x:Name="ErrorBanner"
+                        Background="{DynamicResource DangerBgBrush}"
+                        BorderBrush="{DynamicResource AccentBrush}"
+                        BorderThickness="0,0,0,2"
+                        Padding="12,9"
+                        CornerRadius="8"
+                        Margin="0,0,0,14"
+                        Visibility="Collapsed">
+                    <TextBlock x:Name="ErrorText"
+                               Foreground="{DynamicResource AccentTextBrush}"
+                               FontSize="12"
+                               TextWrapping="Wrap"/>
                 </Border>
 
-                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="20,18">
-                        <Border x:Name="ErrorBanner"
-                                Background="{DynamicResource DangerBgBrush}"
-                                BorderBrush="{DynamicResource AccentBrush}"
-                                BorderThickness="0,0,0,2"
-                                Padding="12,9"
-                                CornerRadius="8"
-                                Margin="0,0,0,14"
-                                Visibility="Collapsed">
-                            <TextBlock x:Name="ErrorText"
-                                       Foreground="{DynamicResource AccentTextBrush}"
-                                       FontSize="12"
-                                       TextWrapping="Wrap"/>
-                        </Border>
+                <TextBlock Text="ACTIVITY TYPE"
+                           Foreground="{DynamicResource TextMutedBrush}"
+                           FontSize="11"
+                           FontWeight="SemiBold"
+                           Margin="0,0,0,5"/>
+                <ComboBox x:Name="ActivityTypeBox"
+                          IsEditable="True"
+                          Height="40"/>
 
-                        <TextBlock Text="ACTIVITY TYPE"
+                <TextBlock Text="DESCRIPTION"
+                           Foreground="{DynamicResource TextMutedBrush}"
+                           FontSize="11"
+                           FontWeight="SemiBold"
+                           Margin="0,14,0,5"/>
+                <TextBox x:Name="DescriptionBox"
+                         Height="110"
+                         Padding="10,6"
+                         TextWrapping="Wrap"
+                         AcceptsReturn="True"
+                         VerticalScrollBarVisibility="Auto"
+                         VerticalContentAlignment="Top"/>
+
+                <Grid Margin="0,14,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="14"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="DATE"
                                    Foreground="{DynamicResource TextMutedBrush}"
                                    FontSize="11"
                                    FontWeight="SemiBold"
                                    Margin="0,0,0,5"/>
-                        <ComboBox x:Name="ActivityTypeBox"
-                                  IsEditable="True"
-                                  Height="40"/>
+                        <DatePicker x:Name="ActivityDatePicker"
+                                    Height="40"
+                                    FontSize="12"
+                                    SelectedDateFormat="Short"/>
+                    </StackPanel>
 
-                        <TextBlock Text="DESCRIPTION"
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="TIME (e.g. 2:30 PM)"
                                    Foreground="{DynamicResource TextMutedBrush}"
                                    FontSize="11"
                                    FontWeight="SemiBold"
-                                   Margin="0,14,0,5"/>
-                        <TextBox x:Name="DescriptionBox"
-                                 Height="110"
-                                 Padding="10,6"
-                                 TextWrapping="Wrap"
-                                 AcceptsReturn="True"
-                                 VerticalScrollBarVisibility="Auto"
-                                 VerticalContentAlignment="Top"/>
-
-                        <Grid Margin="0,14,0,0">
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="14"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-
-                            <StackPanel Grid.Column="0">
-                                <TextBlock Text="DATE"
-                                           Foreground="{DynamicResource TextMutedBrush}"
-                                           FontSize="11"
-                                           FontWeight="SemiBold"
-                                           Margin="0,0,0,5"/>
-                                <DatePicker x:Name="ActivityDatePicker"
-                                            Height="40"
-                                            FontSize="12"
-                                            SelectedDateFormat="Short"/>
-                            </StackPanel>
-
-                            <StackPanel Grid.Column="2">
-                                <TextBlock Text="TIME (e.g. 2:30 PM)"
-                                           Foreground="{DynamicResource TextMutedBrush}"
-                                           FontSize="11"
-                                           FontWeight="SemiBold"
-                                           Margin="0,0,0,5"/>
-                                <TextBox x:Name="ActivityTimeBox"
-                                         Height="40"
-                                         Padding="10,0"
-                                         VerticalContentAlignment="Center"/>
-                            </StackPanel>
-                        </Grid>
-
-                        <TextBlock Text="IP ADDRESS"
-                                   Foreground="{DynamicResource TextMutedBrush}"
-                                   FontSize="11"
-                                   FontWeight="SemiBold"
-                                   Margin="0,14,0,5"/>
-                        <TextBox x:Name="IpAddressBox"
+                                   Margin="0,0,0,5"/>
+                        <TextBox x:Name="ActivityTimeBox"
                                  Height="40"
                                  Padding="10,0"
-                                 VerticalContentAlignment="Center"
-                                 MaxLength="45"/>
+                                 VerticalContentAlignment="Center"/>
                     </StackPanel>
-                </ScrollViewer>
+                </Grid>
 
-                <Border Grid.Row="2"
-                        BorderBrush="{DynamicResource LineBrush}"
-                        BorderThickness="0,1,0,0"
-                        Padding="20,14">
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button Content="Cancel"
-                                Height="40"
-                                MinWidth="96"
-                                Padding="18,0"
-                                FontWeight="SemiBold"
-                                Margin="0,0,10,0"
-                                Click="Cancel_Click"/>
-                        <Button Content="Save Changes"
-                                Height="40"
-                                MinWidth="140"
-                                Padding="18,0"
-                                FontWeight="SemiBold"
-                                Style="{StaticResource AccentButton}"
-                                Click="Save_Click"/>
-                    </StackPanel>
-                </Border>
-            </Grid>
+                <TextBlock Text="IP ADDRESS"
+                           Foreground="{DynamicResource TextMutedBrush}"
+                           FontSize="11"
+                           FontWeight="SemiBold"
+                           Margin="0,14,0,5"/>
+                <TextBox x:Name="IpAddressBox"
+                         Height="40"
+                         Padding="10,0"
+                         VerticalContentAlignment="Center"
+                         MaxLength="45"/>
+            </StackPanel>
+        </ScrollViewer>
+
+        <Border Grid.Row="2"
+                BorderBrush="{DynamicResource LineBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="20,14">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="Cancel"
+                        Height="40"
+                        MinWidth="96"
+                        Padding="18,0"
+                        FontWeight="SemiBold"
+                        Margin="0,0,10,0"
+                        Click="Cancel_Click"/>
+                <Button Content="Save Changes"
+                        Height="40"
+                        MinWidth="140"
+                        Padding="18,0"
+                        FontWeight="SemiBold"
+                        Style="{StaticResource AccentButton}"
+                        Click="Save_Click"/>
+            </StackPanel>
         </Border>
+    </Grid>
     </Grid>
 </Window>
