@@ -1872,16 +1872,11 @@ namespace Attendance_Payroll
                 using (var conn = GetConnection())
                 {
                     conn.Open();
-                    const string sql =
-                        "SELECT holiday_type FROM holidays WHERE holiday_date = @d LIMIT 1";
-                    using (var cmd = new MySqlCommand(sql, conn))
-                    {
-                        cmd.Parameters.AddWithValue("@d", date.ToString("yyyy-MM-dd"));
-                        var result = cmd.ExecuteScalar();
-                        if (result == null || result == DBNull.Value) return false;
-                        holidayType = result.ToString();
-                        return true;
-                    }
+                    // Exact date, or a recurring (fixed-date) holiday from another year
+                    var holiday = HolidayRepository.Find(conn, date);
+                    if (holiday == null) return false;
+                    holidayType = holiday.Type;
+                    return true;
                 }
             }
             catch { return false; }

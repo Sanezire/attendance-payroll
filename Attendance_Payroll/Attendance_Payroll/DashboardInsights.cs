@@ -93,7 +93,7 @@ namespace Attendance_Payroll
         private static bool IsWorkday(MySqlConnection conn, DateTime day)
         {
             if (day.DayOfWeek == DayOfWeek.Sunday) return false;
-            return CountOf(conn, "SELECT COUNT(*) FROM holidays WHERE holiday_date = @d", P("@d", day.Date)) == 0;
+            return HolidayRepository.Find(conn, day.Date) == null;   // includes recurring holidays
         }
 
         private static TimeSpan ShiftCutoff()

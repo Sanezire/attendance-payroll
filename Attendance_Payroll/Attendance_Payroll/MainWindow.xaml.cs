@@ -854,6 +854,7 @@ namespace Attendance_Payroll
             ConfigureActivityLogPermissions();
             LoadActivityLogs();
             LoadPayrollRulesCard();
+            LoadHolidaysCard();
         }
 
         private void ConfigureActivityLogPermissions()
@@ -888,6 +889,7 @@ namespace Attendance_Payroll
                 "Attendance Session Started", "Attendance Session Ended",
                 "Payroll View", "Payroll Processed", "Payroll Rules Updated",
                 "Payroll Approved", "Payroll Reopened", "Payroll Locked", "Payslips Printed",
+                "Holiday Added", "Holiday Updated", "Holiday Deleted",
                 "Theme Changed", "Settings View",
                 "Activity Log Created", "Activity Log Updated", "Activity Log Deleted"
             };
