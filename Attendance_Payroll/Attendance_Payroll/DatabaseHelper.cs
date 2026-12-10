@@ -1981,12 +1981,7 @@ namespace Attendance_Payroll
                 daysPresent++;
                 nightMinutes += PayrollCalculator.NightMinutes(row.TimeIn.Value, row.TimeOut.Value, row.BreakStart, row.BreakEnd);
 
-                int breakMins = (row.BreakStart.HasValue && row.BreakEnd.HasValue)
-                    ? (int)(row.BreakEnd.Value - row.BreakStart.Value).TotalMinutes
-                    : sched.BreakDurationMinutes;
-
-                int grossMins = (int)(row.TimeOut.Value - row.TimeIn.Value).TotalMinutes;
-                int netMins = Math.Max(0, grossMins - breakMins);
+                int netMins = NetWorkedMinutes(row, sched);
                 int stdMins = sched.StandardHoursPerDay * 60;
 
                 regularHours += (decimal)Math.Min(netMins, stdMins) / 60m;
@@ -2002,12 +1997,14 @@ namespace Attendance_Payroll
                 var expectedIn = d + sched.ShiftStart
                                + TimeSpan.FromMinutes(sched.GracePeriodMinutes);
                 if (row.TimeIn.Value > expectedIn)
-                    lateMinutes += (int)(row.TimeIn.Value - expectedIn).TotalMinutes;
+                    lateMinutes += (int)(row.TimeIn.Value - expectedIn).TotalMinutes
+                                 - ScheduledBreakMinutes(d, expectedIn, row.TimeIn.Value, sched);
 
                 // Early departure: left before shift_end
                 var expectedOut = d + sched.ShiftEnd;
                 if (row.TimeOut.Value < expectedOut)
-                    earlyDeptMinutes += (int)(expectedOut - row.TimeOut.Value).TotalMinutes;
+                    earlyDeptMinutes += (int)(expectedOut - row.TimeOut.Value).TotalMinutes
+                                      - ScheduledBreakMinutes(d, row.TimeOut.Value, expectedOut, sched);
             }
 
             decimal nightDifferential = PayrollCalculator.NightDifferential(hourlyRate, nightMinutes / 60m, rules);
@@ -2073,11 +2070,24 @@ namespace Attendance_Payroll
 
         private static int NetWorkedMinutes(DailyAttendanceRow row, WorkSchedule sched)
         {
-            int breakMins = (row.BreakStart.HasValue && row.BreakEnd.HasValue)
-                ? (int)(row.BreakEnd.Value - row.BreakStart.Value).TotalMinutes
-                : sched.BreakDurationMinutes;
             int grossMins = (int)(row.TimeOut.Value - row.TimeIn.Value).TotalMinutes;
+            int breakMins;
+            if (row.BreakStart.HasValue && row.BreakEnd.HasValue)
+                breakMins = (int)(row.BreakEnd.Value - row.BreakStart.Value).TotalMinutes;
+            else if (grossMins >= sched.StandardHoursPerDay * 60)
+                breakMins = sched.BreakDurationMinutes;
+            else
+                breakMins = ScheduledBreakMinutes(row.LogDate, row.TimeIn.Value, row.TimeOut.Value, sched);
             return Math.Max(0, grossMins - breakMins);
+        }
+
+        private static int ScheduledBreakMinutes(DateTime day, DateTime from, DateTime to, WorkSchedule sched)
+        {
+            DateTime breakStart = day.Date + sched.ShiftStart + TimeSpan.FromHours(sched.StandardHoursPerDay / 2d);
+            DateTime breakEnd = breakStart.AddMinutes(sched.BreakDurationMinutes);
+            DateTime overlapStart = from > breakStart ? from : breakStart;
+            DateTime overlapEnd = to < breakEnd ? to : breakEnd;
+            return overlapEnd > overlapStart ? (int)(overlapEnd - overlapStart).TotalMinutes : 0;
         }
 
         /// <summary>
