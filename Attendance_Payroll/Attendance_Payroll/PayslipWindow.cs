@@ -150,7 +150,7 @@ namespace Attendance_Payroll
                 IsToolBarVisible = false,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                Padding = new Thickness(0, 24, 0, 24)
+                Padding = new Thickness(SystemParameters.VerticalScrollBarWidth, 24, 0, 24)
             };
             reader.SetResourceReference(Control.BackgroundProperty, "ContentBgBrush");
 
