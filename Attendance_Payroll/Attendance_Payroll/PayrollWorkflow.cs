@@ -1,6 +1,8 @@
 using MySql.Data.MySqlClient;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
 
 namespace Attendance_Payroll
 {
@@ -149,7 +151,10 @@ namespace Attendance_Payroll
                     SELECT pc.*,
                            ei.first_name, ei.last_name, ei.position,
                            ei.sss_num, ei.tin_num, ei.philhealth_num, ei.hdmf_num,
-                           pp.period_name, pp.start_date, pp.end_date, pp.pay_date, pp.status
+                           pp.period_name, pp.status,
+                           CAST(pp.start_date AS CHAR) AS start_txt,
+                           CAST(pp.end_date   AS CHAR) AS end_txt,
+                           CAST(pp.pay_date   AS CHAR) AS pay_txt
                     FROM   payroll_calculations pc
                     JOIN   payroll_periods pp ON pp.period_id = pc.period_id
                     LEFT JOIN employee_infos ei ON ei.employee_id = pc.employee_id
@@ -175,9 +180,9 @@ namespace Attendance_Payroll
                                 PhilHealthNo = Str(r, "philhealth_num"),
                                 HdmfNo = Str(r, "hdmf_num"),
                                 PeriodName = Str(r, "period_name"),
-                                StartDate = Date(r, "start_date") ?? DateTime.MinValue,
-                                EndDate = Date(r, "end_date") ?? DateTime.MinValue,
-                                PayDate = Date(r, "pay_date"),
+                                StartDate = Date(r, "start_txt") ?? DateTime.MinValue,
+                                EndDate = Date(r, "end_txt") ?? DateTime.MinValue,
+                                PayDate = Date(r, "pay_txt"),
                                 Stage = ToStage(Str(r, "status")),
                                 ProcessedBy = Str(r, "processed_by"),
                                 DaysPresent = Int(r, "days_present"),
@@ -214,14 +219,26 @@ namespace Attendance_Payroll
             return list;
         }
 
-        // Reads a DATE column without throwing on NULL or MySQL's zero date (0000-00-00),
-        // which Connector/NET cannot convert to System.DateTime. Returns null for both.
+        // Dates are selected as text (CAST(... AS CHAR)) and parsed here, so MySQL's zero date
+        // (0000-00-00, e.g. from periods inserted by hand) can't make Connector/NET throw
+        // "Unable to convert MySQL date/time value to System.DateTime". Zero/NULL → null.
         private static DateTime? Date(MySqlDataReader r, string col)
         {
             int o = r.GetOrdinal(col);
             if (r.IsDBNull(o)) return null;
-            var v = r.GetMySqlDateTime(o);
-            return v.IsValidDateTime ? v.GetDateTime() : (DateTime?)null;
+            object v = r.GetValue(o);
+            string text = v is byte[] bytes ? Encoding.UTF8.GetString(bytes) : Convert.ToString(v);
+            return ParseSqlDate(text);
+        }
+
+        /// <summary>Parses a MySQL DATE as text ("yyyy-MM-dd"); returns null for NULL, empty or zero dates.</summary>
+        public static DateTime? ParseSqlDate(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return null;
+            DateTime d;
+            return DateTime.TryParseExact(text.Trim().Substring(0, Math.Min(10, text.Trim().Length)), "yyyy-MM-dd",
+                       CultureInfo.InvariantCulture, DateTimeStyles.None, out d)
+                ? d : (DateTime?)null;
         }
 
         private static string Str(MySqlDataReader r, string col)
