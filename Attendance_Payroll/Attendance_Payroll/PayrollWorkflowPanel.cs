@@ -72,10 +72,6 @@ namespace Attendance_Payroll
             bar.Children.Add(_payReopenBtn);
             bar.Children.Add(_payLockBtn);
 
-            _payNewPeriodBtn = WorkflowButton("+ New period", null, PayNewPeriodBtn_Click);
-            _payNewPeriodBtn.Margin = new Thickness(12, 0, 8, 0);
-            bar.Children.Add(_payNewPeriodBtn);
-
             _payPeriodCombo.SelectionChanged += (s, e) => RefreshPayrollWorkflow();
             return bar;
         }
@@ -173,9 +169,34 @@ namespace Attendance_Payroll
             _payApproveBtn.ToolTip = PayrollWorkflow.CanApprove() ? null
                                      : "Only Admin and Payroll users can approve payroll.";
 
-            _payNewPeriodBtn.IsEnabled = PayPeriods.CanCreate();
-            _payNewPeriodBtn.ToolTip = PayPeriods.CanCreate() ? "Create a new pay period."
-                                                              : "Only Admin and Payroll users can create pay periods.";
+            if (_payNewPeriodBtn != null)
+            {
+                _payNewPeriodBtn.IsEnabled = PayPeriods.CanCreate();
+                _payNewPeriodBtn.ToolTip = PayPeriods.CanCreate() ? "Create a new pay period."
+                                                                  : "Only Admin and Payroll users can create pay periods.";
+            }
+        }
+
+        /// <summary>Creates the "+ New period" button; MainWindow adds it to the toolbar next to Export Report.</summary>
+        private Button CreatePayNewPeriodButton()
+        {
+            _payNewPeriodBtn = new Button
+            {
+                Content = "+ New period",
+                Height = 36,
+                Padding = new Thickness(18, 0, 18, 0),
+                Margin = new Thickness(8, 16, 0, 0),
+                FontWeight = FontWeights.SemiBold,
+                Cursor = Cursors.Hand,
+                VerticalAlignment = VerticalAlignment.Bottom
+            };
+            if (TryFindResource("EmpActionBtn") is Style style) _payNewPeriodBtn.Style = style;
+            _payNewPeriodBtn.Height = 36;
+            _payNewPeriodBtn.Padding = new Thickness(18, 0, 18, 0);
+            _payNewPeriodBtn.Margin = new Thickness(8, 16, 0, 0);
+            _payNewPeriodBtn.VerticalAlignment = VerticalAlignment.Bottom;
+            _payNewPeriodBtn.Click += PayNewPeriodBtn_Click;
+            return _payNewPeriodBtn;
         }
 
         /// <summary>Creates the "Process All" button; MainWindow adds it to the toolbar next to Process Payroll.</summary>

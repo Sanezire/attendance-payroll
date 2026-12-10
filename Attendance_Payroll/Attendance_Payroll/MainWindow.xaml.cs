@@ -2952,6 +2952,9 @@ namespace Attendance_Payroll
         }
 
         // â”€â”€ Builds all payroll controls and attaches them to PayrollPanel â”€â”€
+        // Corner radius shared by the Payroll tab's containers (matches the app's TableCard)
+        private const double PayrollCornerRadius = 14;
+
         private void BuildPayrollPanelUI()
         {
             PayrollPanel.Children.Clear();
@@ -2967,7 +2970,11 @@ namespace Attendance_Payroll
             var toolbar = new Border
             {
                 Background = ThemeManager.GetBrush("CardBgBrush"),
-                Padding = new Thickness(20, 14, 20, 14)
+                BorderBrush = ThemeManager.GetBrush("BorderBrush"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(PayrollCornerRadius),
+                Margin = new Thickness(20, 16, 20, 0),
+                Padding = new Thickness(20, 16, 20, 16)
             };
             Grid.SetRow(toolbar, 0);
 
@@ -3052,6 +3059,7 @@ namespace Attendance_Payroll
             toolWrap.Children.Add(_payProcessBtn);
             toolWrap.Children.Add(CreatePayProcessAllButton());   // Process All (PayrollWorkflowPanel.cs)
             toolWrap.Children.Add(_payExportBtn);
+            toolWrap.Children.Add(CreatePayNewPeriodButton());   // + New period (PayrollWorkflowPanel.cs)
 
             var toolStack = new StackPanel();
             toolStack.Children.Add(toolWrap);
@@ -3077,12 +3085,11 @@ namespace Attendance_Payroll
             // â”€â”€ ROW 2: DataGrid â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             _payResultGrid = new DataGrid
             {
-                Margin = new Thickness(20, 14, 20, 0),
                 AutoGenerateColumns = false,
                 IsReadOnly = true,
-                Background = ThemeManager.GetBrush("CardBgBrush"),
+                Background = Brushes.Transparent,
                 Foreground = ThemeManager.GetBrush("TextSecondaryBrush"),
-                BorderBrush = ThemeManager.GetBrush("BorderBrush"),
+                BorderThickness = new Thickness(0),
                 GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
                 HorizontalGridLinesBrush = ThemeManager.GetBrush("GridLineBrush"),
                 RowBackground = ThemeManager.GetBrush("GridRowBgBrush"),
@@ -3093,7 +3100,6 @@ namespace Attendance_Payroll
                 SelectionMode = DataGridSelectionMode.Single,
                 CanUserResizeRows = false
             };
-            Grid.SetRow(_payResultGrid, 2);
 
             // Column definitions: (header, binding path, format, width)
             var cols = new (string Header, string Path, string Fmt, double W)[]
@@ -3139,7 +3145,17 @@ namespace Attendance_Payroll
                 });
             }
 
-            root.Children.Add(_payResultGrid);
+            // The app's shared rounded table container (clips the grid and its header to the corners)
+            var gridCard = new ContentControl
+            {
+                Style = (Style)FindResource("TableCard"),
+                Background = ThemeManager.GetBrush("CardBgBrush"),
+                BorderBrush = ThemeManager.GetBrush("BorderBrush"),
+                Margin = new Thickness(20, 14, 20, 0),
+                Content = _payResultGrid
+            };
+            Grid.SetRow(gridCard, 2);
+            root.Children.Add(gridCard);
 
             // â”€â”€ ROW 3: Status bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             _payStatusBar = new TextBlock
@@ -3151,8 +3167,11 @@ namespace Attendance_Payroll
             var statusBorder = new Border
             {
                 Background = ThemeManager.GetBrush("CardBgBrush"),
-                Padding = new Thickness(20, 8, 20, 8),
-                Margin = new Thickness(0, 10, 0, 0),
+                BorderBrush = ThemeManager.GetBrush("BorderBrush"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(PayrollCornerRadius),
+                Padding = new Thickness(18, 9, 18, 9),
+                Margin = new Thickness(20, 14, 20, 16),
                 Child = _payStatusBar
             };
             Grid.SetRow(statusBorder, 3);
@@ -3228,7 +3247,9 @@ namespace Attendance_Payroll
             return new Border
             {
                 Background = ThemeManager.GetBrush("CardBgBrush"),
-                CornerRadius = new CornerRadius(8),
+                BorderBrush = ThemeManager.GetBrush("BorderBrush"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(PayrollCornerRadius),
                 Margin = margin,
                 Padding = new Thickness(16, 12, 16, 12),
                 Child = sp
