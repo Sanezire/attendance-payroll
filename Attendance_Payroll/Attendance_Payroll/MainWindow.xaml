@@ -2662,7 +2662,14 @@
                                     <DataGridTextColumn Header="TIME" Binding="{Binding TimeStr}" Width="165"/>
                                     <DataGridTextColumn Header="TYPE" Binding="{Binding ActivityType}" Width="160"/>
                                     <DataGridTextColumn Header="USER" Binding="{Binding Username}" Width="100"/>
-                                    <DataGridTextColumn Header="DESCRIPTION" Binding="{Binding Description}" Width="*"/>
+                                    <DataGridTextColumn Header="DESCRIPTION" Binding="{Binding Description}" Width="*">
+                                        <DataGridTextColumn.ElementStyle>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+                                                <Setter Property="ToolTip" Value="{Binding Description}"/>
+                                            </Style>
+                                        </DataGridTextColumn.ElementStyle>
+                                    </DataGridTextColumn>
                                     <DataGridTextColumn Header="IP" Binding="{Binding IpAddress}" Width="100"/>
                                 </DataGrid.Columns>
                             </DataGrid>
