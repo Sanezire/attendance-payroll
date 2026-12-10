@@ -1859,9 +1859,12 @@ namespace Attendance_Payroll
         public static bool BuildAttendanceSummary(
             string empId, int periodId,
             DateTime start, DateTime end,
-            WorkSchedule sched)
+            WorkSchedule sched,
+            DateTime? hireDate = null,
+            List<DateTime> incompleteDays = null)
         {
             var days = GetDailyAttendanceBreakdown(empId, start, end);
+            DateTime today = DateTime.Today;
 
             int totalWorkDays = 0;
             int daysPresent = 0;
@@ -1878,19 +1881,36 @@ namespace Attendance_Payroll
             {
                 // Skip Sundays (standard Philippine 6-day work week)
                 if (d.DayOfWeek == DayOfWeek.Sunday) continue;
+                if (hireDate.HasValue && d < hireDate.Value.Date) continue;
 
                 bool isHoliday = IsHoliday(d, out _);
-                bool isLeave = HasApprovedLeave(empId, d, out _);
+                bool isLeave = HasApprovedLeave(empId, d, out bool leavePaid);
 
                 if (isHoliday) { holidays++; continue; }
-                if (isLeave) { leaveDays++; continue; }
+                if (isLeave)
+                {
+                    if (leavePaid) leaveDays++;
+                    continue;
+                }
+
+                if (d > today) continue;
 
                 totalWorkDays++;
 
                 var row = days.FirstOrDefault(r => r.LogDate.Date == d);
-                if (row == null || row.TimeIn == null || row.TimeOut == null)
+                bool hasIn = row != null && row.TimeIn != null;
+                bool hasOut = row != null && row.TimeOut != null;
+                if (!hasIn && !hasOut)
                 {
                     daysAbsent++;
+                    continue;
+                }
+
+                if (!hasIn || !hasOut)
+                {
+                    daysPresent++;
+                    regularHours += sched.StandardHoursPerDay;
+                    if (incompleteDays != null) incompleteDays.Add(d);
                     continue;
                 }
 
@@ -1966,6 +1986,19 @@ namespace Attendance_Payroll
                     return cmd.ExecuteNonQuery() > 0;
                 }
             }
+        }
+
+        private static int CountPeriodWorkingDays(string empId, DateTime start, DateTime end)
+        {
+            int days = 0;
+            for (var d = start.Date; d <= end.Date; d = d.AddDays(1))
+            {
+                if (d.DayOfWeek == DayOfWeek.Sunday) continue;
+                if (IsHoliday(d, out _)) continue;
+                if (HasApprovedLeave(empId, d, out _)) continue;
+                days++;
+            }
+            return days;
         }
 
         /// <summary>
@@ -2155,16 +2188,19 @@ namespace Attendance_Payroll
                 ?? throw new Exception("No default work schedule is configured.");
 
             // 4. Build (or refresh) attendance_summary from raw logs
-            BuildAttendanceSummary(employeeId, periodId, startDate, endDate, sched);
+            var incompleteDays = new List<DateTime>();
+            BuildAttendanceSummary(employeeId, periodId, startDate, endDate, sched, emp.DateHired, incompleteDays);
 
             // 5. Read back the saved summary
             var att = GetAttendanceSummaryData(employeeId, periodId)
                 ?? throw new Exception("Could not build attendance summary.");
+            att.PeriodWorkingDays = CountPeriodWorkingDays(employeeId, startDate, endDate);
 
             // 6. Compute payroll with the rules in effect at the end of the period
             var rules = PayrollRulesRepository.GetRulesFor(endDate);
             var result = PayrollCalculator.Compute(
                 emp, att, sched, allowance, bonus, cashAdvance, loanDed, otherDed, rules);
+            result.IncompleteLogDays = incompleteDays;
 
             // 7. Persist
             SavePayrollCalculation(CurrentUserId, employeeId, periodId, result);

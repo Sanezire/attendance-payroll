@@ -3346,6 +3346,8 @@ namespace Attendance_Payroll
                 _payStatusBar.Text = string.Format(
                     "\u2714 Payroll processed for {0} | {1} | Net Pay: \u20b1{2:N2}  \u2014 {3:HH:mm:ss}",
                     emp.FullName, period.PayrollComboLabel, result.NetPay, DateTime.Now);
+                if (result.IncompleteLogDays.Count > 0)
+                    _payStatusBar.Text += " | " + result.IncompleteLogNote;
 
                 MessageBox.Show(
                     string.Format(
@@ -3365,7 +3367,8 @@ namespace Attendance_Payroll
                         result.SSSDeduction, result.PhicDeduction, result.HDMFDeduction,
                         result.TaxDeduction,
                         result.LateDeductions + result.AbsenceDeductions,
-                        result.TotalDeductions, result.NetPay),
+                        result.TotalDeductions, result.NetPay)
+                    + (result.IncompleteLogDays.Count > 0 ? "\n\n" + result.IncompleteLogNote : ""),
                     "Payroll Computed",
                     MessageBoxButton.OK, MessageBoxImage.Information);
             }

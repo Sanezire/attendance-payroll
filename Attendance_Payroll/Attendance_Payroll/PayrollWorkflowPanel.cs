@@ -293,8 +293,10 @@ namespace Attendance_Payroll
             }
 
             RefreshPayrollWorkflow();   // also re-enables the buttons for a draft period
+            var needsReview = processed.Where(kv => kv.Value.IncompleteLogDays.Count > 0).ToList();
             _payStatusBar.Text = $"\u2714 Processed {processed.Count} of {todo.Count} employees" +
-                                 (failures.Count > 0 ? $" ({failures.Count} failed)" : "") + ".";
+                                 (failures.Count > 0 ? $" ({failures.Count} failed)" : "") + "." +
+                                 (needsReview.Count > 0 ? $" {needsReview.Count} with missing time-in/out need review." : "");
 
             var sb = new StringBuilder();
             sb.AppendLine($"Processed {processed.Count} of {todo.Count} employee{(todo.Count == 1 ? "" : "s")}.");
@@ -308,6 +310,13 @@ namespace Attendance_Payroll
                 sb.AppendLine().AppendLine($"Could not process {failures.Count}:");
                 foreach (var f in failures.Take(10)) sb.AppendLine("  " + f);
                 if (failures.Count > 10) sb.AppendLine($"  \u2026and {failures.Count - 10} more");
+            }
+            if (needsReview.Count > 0)
+            {
+                sb.AppendLine().AppendLine("Missing time-in or time-out (counted as present with standard hours, please review):");
+                foreach (var rv in needsReview.Take(10))
+                    sb.AppendLine("  " + rv.Key + ": " + string.Join(", ", rv.Value.IncompleteLogDays.Select(d => d.ToString("MMM d"))));
+                if (needsReview.Count > 10) sb.AppendLine($"  \u2026and {needsReview.Count - 10} more");
             }
             sb.AppendLine().Append("Use All payslips to review each employee.");
 

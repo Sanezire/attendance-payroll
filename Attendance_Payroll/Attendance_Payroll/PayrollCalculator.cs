@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace Attendance_Payroll
@@ -189,7 +190,7 @@ namespace Attendance_Payroll
             // periodDays = schedulable working days in this specific period.
             // A full 26-day month gives ratio = 1.0 (no change to contributions).
             // A 13-day semi-monthly period gives ratio ≈ 0.5 (contributions halved).
-            int periodDays = att.DaysPresent + att.DaysAbsent;
+            int periodDays = att.PeriodWorkingDays > 0 ? att.PeriodWorkingDays : att.DaysPresent + att.DaysAbsent;
             decimal periodRatio = (periodDays > 0 && sched.WorkingDaysPerMonth > 0)
                 ? Math.Min(1m, (decimal)periodDays / (decimal)sched.WorkingDaysPerMonth)
                 : 1m;
@@ -252,6 +253,7 @@ namespace Attendance_Payroll
         public decimal OvertimeHours { get; set; }
         public decimal RegularHours { get; set; }
         public decimal LeaveDays { get; set; }
+        public int PeriodWorkingDays { get; set; }
         // These are computed & stored by BuildAttendanceSummary if needed,
         // or zeroed and overridden by a holiday-aware pass.
         public decimal RegularHolidayPay { get; set; }
@@ -288,6 +290,16 @@ namespace Attendance_Payroll
         public decimal EmployeeContribution { get; set; }
         public decimal NetPay { get; set; }
         public int DaysPresent { get; set; }
+        public List<DateTime> IncompleteLogDays { get; set; } = new List<DateTime>();
+        public string IncompleteLogNote
+        {
+            get
+            {
+                if (IncompleteLogDays == null || IncompleteLogDays.Count == 0) return "";
+                return "Missing time-in or time-out (counted as present with standard hours, please review): "
+                     + string.Join(", ", IncompleteLogDays.Select(d => d.ToString("MMM d")));
+            }
+        }
         public int DaysAbsent { get; set; }
         public decimal OvertimeHours { get; set; }
         public decimal HoursWorked { get; set; }
