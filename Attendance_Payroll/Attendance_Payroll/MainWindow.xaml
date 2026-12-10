@@ -1456,9 +1456,13 @@
                         <Border Grid.Column="0" Background="{DynamicResource CardAltBgBrush}" BorderBrush="{DynamicResource BorderBrush}"
                                 BorderThickness="1" CornerRadius="4" Margin="0,0,10,0">
                             <Grid>
-                                <TextBlock Text="🔍  Search employee…" Foreground="{DynamicResource TextFaintBrush}"
-                                           FontSize="12" VerticalAlignment="Center" Margin="10,0"
-                                           x:Name="AttSearchPlaceholder"/>
+                                <StackPanel x:Name="AttSearchPlaceholder" Orientation="Horizontal" VerticalAlignment="Center"
+                                            Margin="12,0" IsHitTestVisible="False">
+                                    <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="13"
+                                               Foreground="{DynamicResource TextFaintBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                    <TextBlock Text="Search employee…" Foreground="{DynamicResource TextFaintBrush}"
+                                               FontSize="12" VerticalAlignment="Center"/>
+                                </StackPanel>
                                 <TextBox x:Name="txtAttSearch" Background="Transparent"
                                          Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12"
                                          BorderThickness="0" Padding="10,0"
