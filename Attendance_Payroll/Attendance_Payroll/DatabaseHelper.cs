@@ -1907,7 +1907,7 @@ namespace Attendance_Payroll
                 if (isHoliday)
                 {
                     bool workedHoliday = hasIn || hasOut;
-                    if (isRestDay && !workedHoliday) continue;
+                    if (!workedHoliday && (isRestDay || d > today)) continue;
                     holidays++;
                     if (holidayType == "Special")
                         specialHolidayPay += PayrollCalculator.SpecialHolidayPay(dailyRate, workedHoliday, rules);
