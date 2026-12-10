@@ -109,13 +109,14 @@ namespace Attendance.Shared
         private static void ApplyAcrylic(Window window)
         {
             var handle = new WindowInteropHelper(window).Handle;
+            if (handle == IntPtr.Zero) return;
             var source = HwndSource.FromHwnd(handle);
             ExtendFrame(handle, source);
             SetBackdrop(handle);
 
             HwndSourceHook hook = (IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled) =>
             {
-                if (msg == WmDwmCompositionChanged)
+                if (msg == WmDwmCompositionChanged && hwnd != IntPtr.Zero)
                 {
                     ExtendFrame(hwnd, HwndSource.FromHwnd(hwnd));
                     SetBackdrop(hwnd);
@@ -127,6 +128,7 @@ namespace Attendance.Shared
             EventHandler themeChanged = (s, e) => window.Dispatcher.BeginInvoke(
                 new Action(() =>
                 {
+                    if (!window.IsLoaded) return;
                     SetBackdrop(handle);
                     window.Background = Brushes.Transparent;
                 }),
