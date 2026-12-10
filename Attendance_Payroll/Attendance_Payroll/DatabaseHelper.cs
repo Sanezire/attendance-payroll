@@ -31,8 +31,10 @@ namespace Attendance_Payroll
         public string FullName => $"{FirstName} {LastName}";
         public string StatusStr => IsActive ? "Active" : "Inactive";
         public string DateHiredStr => DateHired?.ToString("yyyy-MM-dd") ?? "";
+        public string DateHiredDisplay => DateHired?.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? "";
         public string DateOfBirthStr => DateOfBirth?.ToString("yyyy-MM-dd") ?? "";
         public string MonthlyRateStr => MonthlyRate.ToString("N2");
+        public string MonthlyRateDisplay => "\u20B1" + MonthlyRate.ToString("N2", System.Globalization.CultureInfo.InvariantCulture);
 
         public override string ToString()
             => string.IsNullOrWhiteSpace(FullName) ? EmployeeId : FullName;

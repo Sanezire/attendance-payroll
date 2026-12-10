@@ -75,6 +75,50 @@ namespace Attendance_Payroll
             return numbers;
         }
 
+        // Shown over the table when the current search/filter matches nobody.
+        private void UpdateEmployeeEmptyState(int total, string search, string statusFilter)
+        {
+            if (total > 0)
+            {
+                EmpEmptyState.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            bool hasSearch = !string.IsNullOrWhiteSpace(search);
+            bool hasStatus = statusFilter == "Active" || statusFilter == "Inactive";
+
+            if (hasSearch)
+            {
+                EmpEmptyTitle.Text = "No employees match \u201C" + search.Trim() + "\u201D";
+                EmpEmptyHint.Text = "Try a different name, ID, position or phone number.";
+                btnEmpClearFilters.Content = "Clear search";
+                btnEmpClearFilters.Visibility = Visibility.Visible;
+            }
+            else if (hasStatus)
+            {
+                EmpEmptyTitle.Text = "No " + statusFilter.ToLowerInvariant() + " employees";
+                EmpEmptyHint.Text = "Change the status filter to see everyone.";
+                btnEmpClearFilters.Content = "Show all employees";
+                btnEmpClearFilters.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                EmpEmptyTitle.Text = "No employees yet";
+                EmpEmptyHint.Text = "Use Add Employee to create the first one.";
+                btnEmpClearFilters.Visibility = Visibility.Collapsed;
+            }
+
+            EmpEmptyState.Visibility = Visibility.Visible;
+        }
+
+        private void BtnEmpClearFilters_Click(object sender, RoutedEventArgs e)
+        {
+            _empPage = 1;
+            txtSearch.Clear();
+            cmbStatusFilter.SelectedIndex = 0;
+            LoadEmployees("");
+        }
+
         private void GoToEmployeePage(int page)
         {
             if (page < 1 || page > _empPageCount || page == _empPage) return;

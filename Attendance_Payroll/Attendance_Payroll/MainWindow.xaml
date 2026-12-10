@@ -44,6 +44,50 @@
             </Setter>
         </Style>
 
+        <!-- Employees table: faint row dividers, dimmed inactive rows, status badge, trimmed-text tooltips -->
+        <Style x:Key="EmpRowStyle" TargetType="DataGridRow" BasedOn="{StaticResource FadeInRow}">
+            <Setter Property="BorderBrush" Value="{DynamicResource GridLineBrush}"/>
+        </Style>
+        <Style x:Key="EmpCellStyle" TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsActive}" Value="False">
+                    <Setter Property="Opacity" Value="0.55"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="EmpCellText" TargetType="TextBlock">
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="ToolTip" Value="{Binding RelativeSource={RelativeSource Self}, Path=Text}"/>
+        </Style>
+        <Style x:Key="EmpCellTextRight" TargetType="TextBlock">
+            <Setter Property="TextAlignment" Value="Right"/>
+        </Style>
+        <Style x:Key="EmpHeaderRight" TargetType="DataGridColumnHeader" BasedOn="{StaticResource {x:Type DataGridColumnHeader}}">
+            <Setter Property="HorizontalContentAlignment" Value="Right"/>
+        </Style>
+        <Style x:Key="EmpStatusBadge" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource OkBgBrush}"/>
+            <Setter Property="CornerRadius" Value="11"/>
+            <Setter Property="Padding" Value="10,2"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsActive}" Value="False">
+                    <Setter Property="Background" Value="{DynamicResource CardAltBgBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="EmpStatusBadgeText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource OkFgBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsActive}" Value="False">
+                    <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <Style x:Key="EmpActionBtn" TargetType="Button" BasedOn="{StaticResource GlassButton}">
             <Setter Property="Padding" Value="16,0"/>
         </Style>
@@ -733,9 +777,13 @@
                         <Border Grid.Column="0" Background="{DynamicResource CardAltBgBrush}" BorderBrush="{DynamicResource BorderBrush}"
                                 BorderThickness="1" CornerRadius="4" Margin="0,0,12,0">
                             <Grid>
-                                <TextBlock Text="🔍  Search employees…" Foreground="{DynamicResource TextFaintBrush}"
-                                           FontSize="12" VerticalAlignment="Center" Margin="12,0"
-                                           x:Name="SearchPlaceholder"/>
+                                <StackPanel x:Name="SearchPlaceholder" Orientation="Horizontal" VerticalAlignment="Center"
+                                            Margin="12,0" IsHitTestVisible="False">
+                                    <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="13"
+                                               Foreground="{DynamicResource TextFaintBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                    <TextBlock Text="Search employees…" Foreground="{DynamicResource TextFaintBrush}"
+                                               FontSize="12" VerticalAlignment="Center"/>
+                                </StackPanel>
                                 <TextBox x:Name="txtSearch" Background="Transparent"
                                          Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12"
                                          BorderThickness="0" Padding="12,0"
@@ -747,14 +795,17 @@
                             </Grid>
                         </Border>
 
-                        <ComboBox x:Name="cmbStatusFilter" Grid.Column="1"
-                                  Width="120" Height="36" Margin="0,0,12,0"
-                                  Style="{StaticResource FormComboStyle}"
-                                  SelectionChanged="CmbStatusFilter_SelectionChanged">
-                            <ComboBoxItem Content="All" IsSelected="True"/>
-                            <ComboBoxItem Content="Active"/>
-                            <ComboBoxItem Content="Inactive"/>
-                        </ComboBox>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,12,0">
+                            <TextBlock Text="Status" Foreground="{DynamicResource TextSubtleBrush}" FontSize="12"
+                                       VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <ComboBox x:Name="cmbStatusFilter" Width="120" Height="36"
+                                      Style="{StaticResource FormComboStyle}"
+                                      SelectionChanged="CmbStatusFilter_SelectionChanged">
+                                <ComboBoxItem Content="All" IsSelected="True"/>
+                                <ComboBoxItem Content="Active"/>
+                                <ComboBoxItem Content="Inactive"/>
+                            </ComboBox>
+                        </StackPanel>
 
                         <StackPanel Grid.Column="2" Orientation="Horizontal">
                             <Button x:Name="btnAddEmp" Content="＋  Add Employee"
@@ -775,14 +826,14 @@
                         </StackPanel>
                     </Grid>
 
-                    <DataGrid x:Name="dgEmployees" RowStyle="{StaticResource FadeInRow}" Grid.Row="1"
+                    <DataGrid x:Name="dgEmployees" RowStyle="{StaticResource EmpRowStyle}" CellStyle="{StaticResource EmpCellStyle}" Grid.Row="1"
                               AutoGenerateColumns="False"
                               Foreground="{DynamicResource TextSecondaryBrush}"
                               Background="{DynamicResource GlassBrush}"
                               BorderThickness="1" BorderBrush="{DynamicResource GlassEdgeBrush}"
                               RowBackground="{DynamicResource GridRowBgBrush}"
                               AlternatingRowBackground="{DynamicResource GridRowAltBgBrush}"
-                              GridLinesVisibility="Horizontal"
+                              GridLinesVisibility="None"
                               HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
                               ColumnHeaderHeight="38"
                               RowHeight="40"
@@ -794,17 +845,42 @@
                               SelectionChanged="DgEmployees_SelectionChanged"
                               ScrollViewer.VerticalScrollBarVisibility="Auto">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="EMPLOYEE ID"  Binding="{Binding EmployeeId}"    Width="110"/>
-                            <DataGridTextColumn Header="FIRST NAME"   Binding="{Binding FirstName}"     Width="*"/>
-                            <DataGridTextColumn Header="LAST NAME"    Binding="{Binding LastName}"      Width="*"/>
-                            <DataGridTextColumn Header="POSITION"     Binding="{Binding Position}"      Width="*"/>
-                            <DataGridTextColumn Header="GENDER"       Binding="{Binding Gender}"        Width="70"/>
-                            <DataGridTextColumn Header="DATE HIRED"   Binding="{Binding DateHiredStr}"  Width="100"/>
-                            <DataGridTextColumn Header="PHONE"        Binding="{Binding PhoneNumber}"   Width="120"/>
-                            <DataGridTextColumn Header="MONTHLY RATE" Binding="{Binding MonthlyRateStr}" Width="110"/>
-                            <DataGridTextColumn Header="STATUS"       Binding="{Binding StatusStr}"     Width="75"/>
+                            <DataGridTextColumn Header="EMPLOYEE ID"  Binding="{Binding EmployeeId}" Width="115" MinWidth="105"/>
+                            <DataGridTextColumn Header="FIRST NAME"   Binding="{Binding FirstName}" Width="*" MinWidth="105"
+                                                ElementStyle="{StaticResource EmpCellText}"/>
+                            <DataGridTextColumn Header="LAST NAME"    Binding="{Binding LastName}" Width="*" MinWidth="105"
+                                                ElementStyle="{StaticResource EmpCellText}"/>
+                            <DataGridTextColumn Header="POSITION"     Binding="{Binding Position}" Width="1.4*" MinWidth="150"
+                                                ElementStyle="{StaticResource EmpCellText}"/>
+                            <DataGridTextColumn Header="GENDER"       Binding="{Binding Gender}" Width="80" MinWidth="75"/>
+                            <DataGridTextColumn Header="DATE HIRED"   Binding="{Binding DateHiredDisplay}" Width="125" MinWidth="115"/>
+                            <DataGridTextColumn Header="PHONE"        Binding="{Binding PhoneNumber}" Width="135" MinWidth="125"/>
+                            <DataGridTextColumn Header="MONTHLY RATE" Binding="{Binding MonthlyRateDisplay}" Width="140" MinWidth="130"
+                                                HeaderStyle="{StaticResource EmpHeaderRight}"
+                                                ElementStyle="{StaticResource EmpCellTextRight}"/>
+                            <DataGridTemplateColumn Header="STATUS" Width="110" MinWidth="100">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource EmpStatusBadge}">
+                                            <TextBlock Text="{Binding StatusStr}" Style="{StaticResource EmpStatusBadgeText}"/>
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                         </DataGrid.Columns>
                     </DataGrid>
+
+                    <StackPanel x:Name="EmpEmptyState" Grid.Row="1" Visibility="Collapsed"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,40,0,0">
+                        <TextBlock x:Name="EmpEmptyTitle" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" TextAlignment="Center" TextWrapping="Wrap"/>
+                        <TextBlock x:Name="EmpEmptyHint" FontSize="12" HorizontalAlignment="Center" Margin="0,6,0,0"
+                                   Foreground="{DynamicResource TextSubtleBrush}" TextAlignment="Center" TextWrapping="Wrap"/>
+                        <Button x:Name="btnEmpClearFilters" Style="{StaticResource EmpActionBtn}" Margin="0,14,0,0"
+                                HorizontalAlignment="Center" Padding="16,0"
+                                Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextSecondaryBrush}"
+                                Click="BtnEmpClearFilters_Click"/>
+                    </StackPanel>
 
                     <Border Grid.Row="2" Background="{DynamicResource GridHeaderBgBrush}" Padding="12,8" Margin="0,1,0,0">
                         <Grid>

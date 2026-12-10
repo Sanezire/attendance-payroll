@@ -1297,9 +1297,11 @@ namespace Attendance_Payroll
                 }
                 dgEmployees.ItemsSource = employees;
                 UpdateEmployeePager(total, pages, employees.Count);
+                UpdateEmployeeEmptyState(total, search, filter);
             }
             catch (Exception ex)
             {
+                EmpEmptyState.Visibility = Visibility.Collapsed;
                 EmpCountLabel.Text = "Failed to load employees: " + ex.Message;
             }
         }
@@ -1339,22 +1341,23 @@ namespace Attendance_Payroll
             {
                 if (_selectedEmployee.IsActive)
                 {
+                    // Destructive action: red-tinted.
                     btnToggleActive.Content = "Deactivate";
-                    btnToggleActive.Background = MakeBrush(0x2A, 0x2A, 0x2A);
-                    btnToggleActive.Foreground = MakeBrush(0xCC, 0xCC, 0xCC);
+                    btnToggleActive.SetResourceReference(Control.BackgroundProperty, "DangerBgBrush");
+                    btnToggleActive.SetResourceReference(Control.ForegroundProperty, "AccentTextBrush");
                 }
                 else
                 {
                     btnToggleActive.Content = "Activate";
-                    btnToggleActive.Background = MakeBrush(0x1A, 0x55, 0x1A);
-                    btnToggleActive.Foreground = MakeBrush(0x44, 0xCC, 0x44);
+                    btnToggleActive.SetResourceReference(Control.BackgroundProperty, "OkBgBrush");
+                    btnToggleActive.SetResourceReference(Control.ForegroundProperty, "OkFgBrush");
                 }
             }
             else
             {
                 btnToggleActive.Content = "Deactivate";
-                btnToggleActive.Background = MakeBrush(0x2A, 0x2A, 0x2A);
-                btnToggleActive.Foreground = MakeBrush(0xCC, 0xCC, 0xCC);
+                btnToggleActive.SetResourceReference(Control.BackgroundProperty, "InputBgBrush");
+                btnToggleActive.SetResourceReference(Control.ForegroundProperty, "TextSecondaryBrush");
             }
         }
 
