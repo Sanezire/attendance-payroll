@@ -102,7 +102,7 @@ namespace Attendance_Payroll
         public MainWindow()
         {
             InitializeComponent();
-            WindowChromeSupport.Attach(this);
+            WindowChromeSupport.Attach(this, false);
             TrySetIcon();
             NormalizeSidebarIcons();
 

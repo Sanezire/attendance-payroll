@@ -51,7 +51,7 @@ namespace Attendance.Shared
         private const string MaximizeGlyph = "M0.5,0.5 H9.5 V9.5 H0.5 Z";
         private const string RestoreGlyph = "M2.5,0.5 H9.5 V7.5 M0.5,2.5 H7.5 V9.5 H0.5 Z";
 
-        public static void Attach(Window window)
+        public static void Attach(Window window, bool allowAcrylic = true)
         {
             if (window == null) return;
 
@@ -71,7 +71,7 @@ namespace Attendance.Shared
                 SystemCommands.CloseWindowCommand,
                 (s, e) => window.Close()));
 
-            bool acrylic = UseAcrylic && AcrylicSupported;
+            bool acrylic = allowAcrylic && UseAcrylic && AcrylicSupported;
             if (acrylic) PrepareAcrylic(window);
 
             window.StateChanged += (s, e) => UpdateWindowState(window);
