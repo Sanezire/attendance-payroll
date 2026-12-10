@@ -68,6 +68,33 @@
         <Setter Property="Effect" Value="{x:Null}"/>
     </Style>
 
+    <Style x:Key="TableCard" TargetType="ContentControl">
+        <Setter Property="Background" Value="{DynamicResource GlassBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource GlassEdgeBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="IsTabStop" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ContentControl">
+                    <Grid>
+                        <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="14"/>
+                        <Grid Margin="{TemplateBinding BorderThickness}" Opacity="0" IsHitTestVisible="False">
+                            <Border x:Name="ClipMask" Background="White" CornerRadius="13"/>
+                        </Grid>
+                        <Border Margin="{TemplateBinding BorderThickness}" CornerRadius="13">
+                            <Border.OpacityMask>
+                                <VisualBrush Visual="{Binding ElementName=ClipMask}"/>
+                            </Border.OpacityMask>
+                            <ContentPresenter/>
+                        </Border>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Buttons -->
     <ControlTemplate x:Key="GlassButtonTemplate" TargetType="Button">
         <Border x:Name="Root"

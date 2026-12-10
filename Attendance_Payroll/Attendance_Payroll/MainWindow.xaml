@@ -1051,11 +1051,17 @@
                         </Border>
                     </Grid>
 
-                    <DataGrid x:Name="dgEmployees" RowStyle="{StaticResource EmpRowStyle}" CellStyle="{StaticResource EmpCellStyle}" Grid.Row="2"
+                    <ContentControl Style="{StaticResource TableCard}" Grid.Row="2" Grid.RowSpan="2">
+                    <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <DataGrid x:Name="dgEmployees" RowStyle="{StaticResource EmpRowStyle}" CellStyle="{StaticResource EmpCellStyle}" Grid.Row="0"
                               AutoGenerateColumns="False"
                               Foreground="{DynamicResource TextSecondaryBrush}"
-                              Background="{DynamicResource GlassBrush}"
-                              BorderThickness="1" BorderBrush="{DynamicResource GlassEdgeBrush}"
+                              Background="Transparent"
+                              BorderThickness="0"
                               RowBackground="{DynamicResource GridRowBgBrush}"
                               AlternatingRowBackground="{DynamicResource GridRowAltBgBrush}"
                               GridLinesVisibility="None"
@@ -1139,7 +1145,7 @@
                         </DataGrid.Columns>
                     </DataGrid>
 
-                    <StackPanel x:Name="EmpEmptyState" Grid.Row="2" Visibility="Collapsed"
+                    <StackPanel x:Name="EmpEmptyState" Grid.Row="0" Visibility="Collapsed"
                                 HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,40,0,0">
                         <TextBlock x:Name="EmpEmptyTitle" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center"
                                    Foreground="{DynamicResource TextPrimaryBrush}" TextAlignment="Center" TextWrapping="Wrap"/>
@@ -1151,7 +1157,7 @@
                                 Click="BtnEmpClearFilters_Click"/>
                     </StackPanel>
 
-                    <Border Grid.Row="3" Background="{DynamicResource GridHeaderBgBrush}" Padding="12,8" Margin="0,1,0,0">
+                    <Border Grid.Row="1" Background="{DynamicResource GridHeaderBgBrush}" Padding="12,8">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -1179,6 +1185,8 @@
                             </StackPanel>
                         </Grid>
                     </Border>
+                    </Grid>
+                    </ContentControl>
                 </Grid>
 
                 <!-- Employee Add/Edit form -->
@@ -1566,11 +1574,17 @@
                     </WrapPanel>
 
                     <!-- Attendance DataGrid -->
-                    <DataGrid x:Name="dgAttendance" RowStyle="{StaticResource FadeInRow}" Grid.Row="2"
+                    <ContentControl Style="{StaticResource TableCard}" Grid.Row="2" Grid.RowSpan="2">
+                    <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <DataGrid x:Name="dgAttendance" RowStyle="{StaticResource FadeInRow}" Grid.Row="0"
                               AutoGenerateColumns="False"
                               Foreground="{DynamicResource TextSecondaryBrush}"
-                              Background="{DynamicResource GlassBrush}"
-                              BorderThickness="1" BorderBrush="{DynamicResource GlassEdgeBrush}"
+                              Background="Transparent"
+                              BorderThickness="0"
                               RowBackground="{DynamicResource GridRowBgBrush}"
                               AlternatingRowBackground="{DynamicResource GridRowAltBgBrush}"
                               GridLinesVisibility="Horizontal"
@@ -1671,7 +1685,7 @@
                         </DataGrid.Columns>
                     </DataGrid>
 
-                    <StackPanel x:Name="AttEmptyState" Grid.Row="2" Visibility="Collapsed"
+                    <StackPanel x:Name="AttEmptyState" Grid.Row="0" Visibility="Collapsed"
                                 HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,40,0,0">
                         <TextBlock Text="No attendance records for this range" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center"
                                    Foreground="{DynamicResource TextPrimaryBrush}" TextAlignment="Center" TextWrapping="Wrap"/>
@@ -1682,7 +1696,7 @@
                     </StackPanel>
 
                     <!-- Status bar -->
-                    <Border Grid.Row="3" Background="{DynamicResource GridHeaderBgBrush}" Padding="12,8" Margin="0,1,0,0">
+                    <Border Grid.Row="1" Background="{DynamicResource GridHeaderBgBrush}" Padding="12,8">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -1711,6 +1725,8 @@
                             </StackPanel>
                         </Grid>
                     </Border>
+                    </Grid>
+                    </ContentControl>
                 </Grid>
 
                 <!-- ── Right: slide-in form panel ── -->
