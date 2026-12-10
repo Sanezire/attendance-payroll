@@ -802,25 +802,83 @@ namespace Attendance_Payroll
                     {
                         while (r.Read())
                         {
-                            list.Add(new EmployeeInfo
-                            {
-                                EmployeeId = r.GetString("employee_id"),
-                                FirstName = r.GetString("first_name"),
-                                LastName = r.GetString("last_name"),
-                                Position = r.GetString("position"),
-                                Gender = r.IsDBNull(r.GetOrdinal("gender")) ? "" : r.GetString("gender"),
-                                DateOfBirth = r.IsDBNull(r.GetOrdinal("date_of_birth")) ? (DateTime?)null : r.GetDateTime("date_of_birth"),
-                                DateHired = r.IsDBNull(r.GetOrdinal("date_hired")) ? (DateTime?)null : r.GetDateTime("date_hired"),
-                                Email = r.IsDBNull(r.GetOrdinal("email")) ? "" : r.GetString("email"),
-                                PhoneNumber = r.GetString("phone_number"),
-                                MonthlyRate = r.GetDecimal("monthly_rate"),
-                                SssNum = r.GetString("sss_num"),
-                                TinNum = r.GetString("tin_num"),
-                                PhilhealthNum = r.GetString("philhealth_num"),
-                                HdmfNum = r.GetString("hdmf_num"),
-                                IsActive = r.GetBoolean("is_active")
-                            });
+                            list.Add(MapEmployee(r));
                         }
+                    }
+                }
+            }
+            return list;
+        }
+
+        private static EmployeeInfo MapEmployee(MySqlDataReader r)
+        {
+            return new EmployeeInfo
+            {
+                EmployeeId = r.GetString("employee_id"),
+                FirstName = r.GetString("first_name"),
+                LastName = r.GetString("last_name"),
+                Position = r.GetString("position"),
+                Gender = r.IsDBNull(r.GetOrdinal("gender")) ? "" : r.GetString("gender"),
+                DateOfBirth = r.IsDBNull(r.GetOrdinal("date_of_birth")) ? (DateTime?)null : r.GetDateTime("date_of_birth"),
+                DateHired = r.IsDBNull(r.GetOrdinal("date_hired")) ? (DateTime?)null : r.GetDateTime("date_hired"),
+                Email = r.IsDBNull(r.GetOrdinal("email")) ? "" : r.GetString("email"),
+                PhoneNumber = r.GetString("phone_number"),
+                MonthlyRate = r.GetDecimal("monthly_rate"),
+                SssNum = r.GetString("sss_num"),
+                TinNum = r.GetString("tin_num"),
+                PhilhealthNum = r.GetString("philhealth_num"),
+                HdmfNum = r.GetString("hdmf_num"),
+                IsActive = r.GetBoolean("is_active")
+            };
+        }
+
+        public static List<EmployeeInfo> GetEmployeesPage(string search, string statusFilter, int page, int pageSize, out int totalCount)
+        {
+            var list = new List<EmployeeInfo>();
+            totalCount = 0;
+            if (page < 1) page = 1;
+            if (pageSize < 1) pageSize = 10;
+
+            string where = " WHERE 1=1";
+            if (statusFilter == "Active") where += " AND is_active = 1";
+            if (statusFilter == "Inactive") where += " AND is_active = 0";
+            bool hasSearch = !string.IsNullOrWhiteSpace(search);
+            if (hasSearch)
+            {
+                where += @" AND (employee_id  LIKE @s
+                           OR first_name   LIKE @s
+                           OR last_name    LIKE @s
+                           OR position     LIKE @s
+                           OR phone_number LIKE @s)";
+            }
+
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+
+                using (var countCmd = new MySqlCommand("SELECT COUNT(*) FROM employee_infos" + where, conn))
+                {
+                    if (hasSearch) countCmd.Parameters.AddWithValue("@s", $"%{search.Trim()}%");
+                    totalCount = Convert.ToInt32(countCmd.ExecuteScalar());
+                }
+
+                string sql = @"
+                    SELECT employee_id, first_name, last_name, position, gender,
+                           date_of_birth, date_hired, email, phone_number,
+                           monthly_rate, sss_num, tin_num, philhealth_num, hdmf_num, is_active
+                    FROM   employee_infos" + where + @"
+                    ORDER BY employee_id
+                    LIMIT @limit OFFSET @offset";
+
+                using (var cmd = new MySqlCommand(sql, conn))
+                {
+                    if (hasSearch) cmd.Parameters.AddWithValue("@s", $"%{search.Trim()}%");
+                    cmd.Parameters.AddWithValue("@limit", pageSize);
+                    cmd.Parameters.AddWithValue("@offset", (page - 1) * pageSize);
+
+                    using (var r = cmd.ExecuteReader())
+                    {
+                        while (r.Read()) list.Add(MapEmployee(r));
                     }
                 }
             }

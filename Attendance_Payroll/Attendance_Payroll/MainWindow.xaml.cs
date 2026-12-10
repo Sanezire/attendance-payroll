@@ -1287,9 +1287,16 @@ namespace Attendance_Payroll
             string filter = (cmbStatusFilter?.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "All";
             try
             {
-                var employees = DatabaseHelper.GetAllEmployees(search, filter);
+                int total;
+                var employees = DatabaseHelper.GetEmployeesPage(search, filter, _empPage, _empPageSize, out total);
+                int pages = Math.Max(1, (int)Math.Ceiling(total / (double)_empPageSize));
+                if (_empPage > pages)
+                {
+                    _empPage = pages;
+                    employees = DatabaseHelper.GetEmployeesPage(search, filter, _empPage, _empPageSize, out total);
+                }
                 dgEmployees.ItemsSource = employees;
-                EmpCountLabel.Text = $"{employees.Count} employee{(employees.Count == 1 ? "" : "s")}";
+                UpdateEmployeePager(total, pages, employees.Count);
             }
             catch (Exception ex)
             {
@@ -1300,6 +1307,7 @@ namespace Attendance_Payroll
         private void CmbStatusFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (dgEmployees == null) return;
+            _empPage = 1;
             LoadEmployees(txtSearch?.Text ?? "");
         }
 
@@ -1307,6 +1315,7 @@ namespace Attendance_Payroll
         {
             SearchPlaceholder.Visibility = string.IsNullOrEmpty(txtSearch.Text)
                 ? Visibility.Visible : Visibility.Collapsed;
+            _empPage = 1;
             LoadEmployees(txtSearch.Text);
         }
 

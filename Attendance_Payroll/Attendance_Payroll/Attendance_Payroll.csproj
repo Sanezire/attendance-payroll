@@ -119,6 +119,7 @@
     </Page>
     <Compile Include="DashboardCharts.cs" />
     <Compile Include="DashboardInsights.cs" />
+    <Compile Include="EmployeePaging.cs" />
     <Compile Include="Logger.cs" />
     <Compile Include="PasswordHasher.cs" />
     <Compile Include="RememberedLogin.cs" />

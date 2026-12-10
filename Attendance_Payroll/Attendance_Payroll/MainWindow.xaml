@@ -807,8 +807,32 @@
                     </DataGrid>
 
                     <Border Grid.Row="2" Background="{DynamicResource GridHeaderBgBrush}" Padding="12,8" Margin="0,1,0,0">
-                        <TextBlock x:Name="EmpCountLabel" Foreground="{DynamicResource TextSubtleBrush}"
-                                   FontSize="11" Text="0 employees"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="EmpCountLabel" Foreground="{DynamicResource TextSubtleBrush}"
+                                       FontSize="11" Text="0 employees" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,18,0" VerticalAlignment="Center">
+                                <TextBlock Text="Rows per page" Foreground="{DynamicResource TextSubtleBrush}" FontSize="11"
+                                           VerticalAlignment="Center"/>
+                                <ComboBox x:Name="cmbEmpPageSize" Width="70" Height="28" FontSize="11" Margin="8,0,0,0"
+                                          SelectionChanged="CmbEmpPageSize_SelectionChanged">
+                                    <ComboBoxItem Content="10" IsSelected="True"/>
+                                    <ComboBoxItem Content="25"/>
+                                    <ComboBoxItem Content="50"/>
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" x:Name="EmpPager" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="btnEmpPrev" Content="&#x2039;" Style="{StaticResource QuietButton}"
+                                        Width="30" Height="28" Padding="0" FontSize="16" Click="EmpPagePrev_Click"/>
+                                <StackPanel x:Name="EmpPageButtons" Orientation="Horizontal"/>
+                                <Button x:Name="btnEmpNext" Content="&#x203A;" Style="{StaticResource QuietButton}"
+                                        Width="30" Height="28" Padding="0" FontSize="16" Click="EmpPageNext_Click"/>
+                            </StackPanel>
+                        </Grid>
                     </Border>
                 </Grid>
 
