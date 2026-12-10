@@ -1495,7 +1495,6 @@
                             <ComboBoxItem Content="All Methods" IsSelected="True"/>
                             <ComboBoxItem Content="Biometric"/>
                             <ComboBoxItem Content="Manual"/>
-                            <ComboBoxItem Content="Card"/>
                         </ComboBox>
 
                         <Button Grid.Column="3" Content="↺  Refresh"
