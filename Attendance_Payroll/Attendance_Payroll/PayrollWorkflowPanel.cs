@@ -20,6 +20,7 @@ namespace Attendance_Payroll
         private Button _payLockBtn;
         private Button _paySlipBtn;
         private Button _payAllSlipsBtn;
+        private Button _payNewPeriodBtn;
 
         private FrameworkElement BuildPayrollWorkflowBar()
         {
@@ -64,6 +65,10 @@ namespace Attendance_Payroll
             bar.Children.Add(_payApproveBtn);
             bar.Children.Add(_payReopenBtn);
             bar.Children.Add(_payLockBtn);
+
+            _payNewPeriodBtn = WorkflowButton("+ New period", null, PayNewPeriodBtn_Click);
+            _payNewPeriodBtn.Margin = new Thickness(12, 0, 8, 0);
+            bar.Children.Add(_payNewPeriodBtn);
 
             _payPeriodCombo.SelectionChanged += (s, e) => RefreshPayrollWorkflow();
             return bar;
@@ -140,6 +145,22 @@ namespace Attendance_Payroll
                                                              : "Only administrators can lock payroll.";
             _payApproveBtn.ToolTip = PayrollWorkflow.CanApprove() ? null
                                      : "Only Admin and Payroll users can approve payroll.";
+
+            _payNewPeriodBtn.IsEnabled = PayPeriods.CanCreate();
+            _payNewPeriodBtn.ToolTip = PayPeriods.CanCreate() ? "Create a new pay period."
+                                                              : "Only Admin and Payroll users can create pay periods.";
+        }
+
+        private void PayNewPeriodBtn_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new PayPeriodWindow(this);
+            if (dlg.ShowDialog() != true || !dlg.CreatedPeriodId.HasValue) return;
+
+            // Reload the list and select the period that was just created.
+            _payPeriodCombo.ItemsSource = DatabaseHelper.GetPayrollPeriods();
+            _payPeriodCombo.SelectedValue = dlg.CreatedPeriodId.Value;
+            _payStatusBar.Text = "\u2714 Pay period created. Select an employee and click \u2699 Process Payroll.";
+            RefreshPayrollWorkflow();
         }
 
         private void PaySlipBtn_Click(object sender, RoutedEventArgs e)
