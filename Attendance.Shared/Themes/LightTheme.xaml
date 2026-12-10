@@ -60,6 +60,7 @@
     <SolidColorBrush x:Key="WarnBgBrush" Color="#FFF4CE"/>
     <SolidColorBrush x:Key="WarnFgBrush" Color="#6B4A00"/>
     <SolidColorBrush x:Key="DangerBgBrush" Color="#FBE3E1"/>
+    <SolidColorBrush x:Key="AcrylicTintBrush" Color="#8CF4F2F7"/>
     <SolidColorBrush x:Key="Shape1Brush" Color="#66C62828"/>
     <SolidColorBrush x:Key="Shape2Brush" Color="#80EF5350"/>
     <SolidColorBrush x:Key="Shape3Brush" Color="#80D32F2F"/>

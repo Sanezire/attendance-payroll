@@ -1,4 +1,6 @@
 using System;
+using System.ComponentModel;
+using System.Windows.Controls;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
@@ -12,6 +14,39 @@ namespace Attendance.Shared
     {
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct OsVersionInfo
+        {
+            public int Size;
+            public int Major;
+            public int Minor;
+            public int Build;
+            public int Platform;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
+            public string Csd;
+        }
+
+        [DllImport("ntdll.dll")]
+        private static extern int RtlGetVersion(ref OsVersionInfo info);
+
+        public static bool UseAcrylic = true;
+
+        private static readonly bool AcrylicSupported = DetectAcrylic();
+
+        private static bool DetectAcrylic()
+        {
+            try
+            {
+                var info = new OsVersionInfo();
+                info.Size = Marshal.SizeOf(typeof(OsVersionInfo));
+                return RtlGetVersion(ref info) == 0 && info.Major >= 10 && info.Build >= 22621;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
 
         private const string MaximizeGlyph = "M0.5,0.5 H9.5 V9.5 H0.5 Z";
         private const string RestoreGlyph = "M2.5,0.5 H9.5 V7.5 M0.5,2.5 H7.5 V9.5 H0.5 Z";
@@ -36,12 +71,57 @@ namespace Attendance.Shared
                 SystemCommands.CloseWindowCommand,
                 (s, e) => window.Close()));
 
+            bool acrylic = UseAcrylic && AcrylicSupported;
+            if (acrylic) PrepareAcrylic(window);
+
             window.StateChanged += (s, e) => UpdateWindowState(window);
             window.SourceInitialized += (s, e) =>
             {
                 UpdateWindowState(window);
                 RoundCorners(window);
+                if (acrylic) ApplyAcrylic(window);
             };
+        }
+
+        private static void PrepareAcrylic(Window window)
+        {
+            var chrome = WindowChrome.GetWindowChrome(window);
+            if (chrome != null) chrome.GlassFrameThickness = new Thickness(-1);
+
+            window.Background = Brushes.Transparent;
+            var descriptor = DependencyPropertyDescriptor.FromProperty(Control.BackgroundProperty, typeof(Window));
+            descriptor.AddValueChanged(window, (s, e) =>
+            {
+                if (!ReferenceEquals(window.Background, Brushes.Transparent))
+                    window.Background = Brushes.Transparent;
+            });
+
+            var root = window.FindName("RootLayout") as Panel;
+            if (root != null) root.SetResourceReference(Panel.BackgroundProperty, "AcrylicTintBrush");
+        }
+
+        private static void ApplyAcrylic(Window window)
+        {
+            var handle = new WindowInteropHelper(window).Handle;
+            SetBackdrop(handle);
+
+            EventHandler themeChanged = (s, e) => window.Dispatcher.BeginInvoke(new Action(() => SetBackdrop(handle)));
+            ThemeManager.ThemeChanged += themeChanged;
+            window.Closed += (s, e) => ThemeManager.ThemeChanged -= themeChanged;
+        }
+
+        private static void SetBackdrop(IntPtr handle)
+        {
+            try
+            {
+                int dark = ThemeManager.IsDark ? 1 : 0;
+                DwmSetWindowAttribute(handle, 20, ref dark, sizeof(int));
+                int acrylic = 3;
+                DwmSetWindowAttribute(handle, 38, ref acrylic, sizeof(int));
+            }
+            catch (Exception)
+            {
+            }
         }
 
         private static void RoundCorners(Window window)

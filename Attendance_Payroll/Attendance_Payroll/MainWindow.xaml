@@ -923,7 +923,7 @@
             </ScrollViewer>
 
             <!-- ─── EMPLOYEE PANEL ─── -->
-            <Grid x:Name="EmployeePanel" Grid.Row="1" Visibility="Collapsed" Background="{DynamicResource ContentBgBrush}">
+            <Grid x:Name="EmployeePanel" Grid.Row="1" Visibility="Collapsed" Background="Transparent">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition x:Name="FormColumn" Width="0"/>
@@ -1366,7 +1366,7 @@
             </Grid>
 
             <!-- ─── ATTENDANCE PANEL ─── -->
-            <Grid x:Name="AttendancePanel" Grid.Row="1" Visibility="Collapsed" Background="{DynamicResource ContentBgBrush}">
+            <Grid x:Name="AttendancePanel" Grid.Row="1" Visibility="Collapsed" Background="Transparent">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition x:Name="AttFormColumn" Width="0"/>
@@ -2355,17 +2355,17 @@
 
             <!-- ─── PAYROLL PANEL — content built programmatically in code-behind ─── -->
             <Grid x:Name="PayrollPanel" Grid.Row="1" Visibility="Collapsed"
-                  Background="{DynamicResource ContentBgBrush}"/>
+                  Background="Transparent"/>
 
             <ScrollViewer x:Name="ReportsPanel" Grid.Row="1" Visibility="Collapsed"
                           VerticalScrollBarVisibility="Auto"
-                          Background="{DynamicResource ContentBgBrush}">
+                          Background="Transparent">
                 <Grid x:Name="ReportsHost" Margin="28,24,28,28"/>
             </ScrollViewer>
 
             <!-- ─── SETTINGS PANEL ─── -->
             <Grid x:Name="SettingsPanel" Grid.Row="1" Visibility="Collapsed"
-                  Background="{DynamicResource ContentBgBrush}"
+                  Background="Transparent"
                   IsVisibleChanged="SettingsPanel_IsVisibleChanged">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
@@ -2751,7 +2751,7 @@
 
             <!-- ─── PLACEHOLDER for other pages ─── -->
             <Border x:Name="PlaceholderPanel" Grid.Row="1"
-                    Background="{DynamicResource ContentBgBrush}" Visibility="Collapsed">
+                    Background="Transparent" Visibility="Collapsed">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                     <TextBlock x:Name="PlaceholderIcon" Text="🚧"
                                FontSize="48" HorizontalAlignment="Center"/>
