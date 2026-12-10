@@ -1999,11 +1999,17 @@ namespace Attendance_Payroll
         //  FIX #1 & #3 â€” FINGERPRINT REGISTRATION  (5-scan flow)
         // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
+        // The registration dropdown lists only active employees who don't have a fingerprint yet.
+        // (GetEmployeesForAttendance is shared with Manual Attendance, so the filter is applied here.)
+        private static List<AttendanceEmployeeItem> GetEmployeesAwaitingFingerprint()
+            => DatabaseHelper.GetEmployeesForAttendance().Where(i => !i.HasTemplate).ToList();
+
         private void BtnFingerprintRegistration_Click(object sender, RoutedEventArgs e)
         {
+            List<AttendanceEmployeeItem> items;
             try
             {
-                var items = DatabaseHelper.GetEmployeesForAttendance();
+                items = GetEmployeesAwaitingFingerprint();
                 cmbFingerprintEmployee.ItemsSource = items;
                 cmbFingerprintEmployee.SelectedIndex = -1;
             }
@@ -2015,6 +2021,8 @@ namespace Attendance_Payroll
             }
 
             ResetFingerprintRegistrationUI();
+            if (items.Count == 0)
+                FpFooterNote.Text = "Every active employee already has a fingerprint registered.";
             AttFormTitle.Text = "Fingerprint Registration";
             AttFormIcon.Text = "\uE928";
             OpenAttFormFingerprint();
@@ -2335,11 +2343,11 @@ namespace Attendance_Payroll
                     FpFooterNote.Text =
                         $"✅  {item.FullName} fingerprint enrolled ({RequiredScans} scans).";
 
-                    // Refresh the combo list so the "Enrolled" badge updates
-                    var refreshed = DatabaseHelper.GetEmployeesForAttendance();
-                    cmbFingerprintEmployee.ItemsSource = refreshed;
-                    var updated = refreshed.FirstOrDefault(i => i.EmployeeId == item.EmployeeId);
-                    if (updated != null) cmbFingerprintEmployee.SelectedItem = updated;
+                    // The employee is now enrolled, so they drop out of the list; clear the form for the next person
+                    cmbFingerprintEmployee.ItemsSource = GetEmployeesAwaitingFingerprint();
+                    cmbFingerprintEmployee.SelectedIndex = -1;
+                    FpFooterNote.Text =
+                        $"✅  {item.FullName} fingerprint enrolled ({RequiredScans} scans).";
                 }
                 else
                 {
