@@ -247,11 +247,6 @@ namespace Attendance_Payroll
             if (sender is Button btn) NavigateTo(btn.Tag?.ToString());
         }
 
-        private void QuickNav_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is Button btn) NavigateTo(btn.Tag?.ToString());
-        }
-
         private void NavigateTo(string page)
         {
             if (string.IsNullOrEmpty(page)) return;
