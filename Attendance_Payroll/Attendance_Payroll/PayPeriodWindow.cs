@@ -59,19 +59,18 @@ namespace Attendance_Payroll
 
             NameScope.SetNameScope(this, new NameScope());
             var layout = new Grid { ClipToBounds = true };
-            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             RegisterName("RootLayout", layout);
 
             var backdrop = new ContentControl();
             backdrop.SetResourceReference(FrameworkElement.StyleProperty, "BackdropShapes");
-            Grid.SetRowSpan(backdrop, 2);
             layout.Children.Add(backdrop);
-            layout.Children.Add(BuildTitleBar());
+
+            var column = new StackPanel();
+            layout.Children.Add(column);
+            column.Children.Add(BuildTitleBar());
 
             var root = new StackPanel { Margin = new Thickness(28, 22, 28, 24) };
-            Grid.SetRow(root, 1);
-            layout.Children.Add(root);
+            column.Children.Add(root);
 
             var heading = new TextBlock { Text = "New pay period", FontSize = 20, FontWeight = FontWeights.SemiBold };
             heading.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
