@@ -130,6 +130,8 @@
     <Compile Include="Logger.cs" />
     <Compile Include="PasswordHasher.cs" />
     <Compile Include="RememberedLogin.cs" />
+    <Compile Include="PayPeriods.cs" />
+    <Compile Include="PayPeriodWindow.cs" />
     <Compile Include="PayrollCalculator.cs" />
     <Compile Include="PayrollExportService.cs" />
     <Compile Include="PayrollRules.cs" />
