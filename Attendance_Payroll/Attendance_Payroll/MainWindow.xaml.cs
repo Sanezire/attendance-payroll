@@ -3093,6 +3093,7 @@ namespace Attendance_Payroll
             // Column definitions: (header, binding path, format, width)
             var cols = new (string Header, string Path, string Fmt, double W)[]
             {
+                ("Employee",          "EmployeeName",        "{0}",          180),
                 ("Monthly Rate",      "MonthlyRate",         "\u20b1{0:N2}", 130),
                 ("Daily Rate",        "DailyRate",           "\u20b1{0:N2}", 110),
                 ("Days Present",      "DaysPresent",         "{0}",          100),
