@@ -1,3 +1,4 @@
+using Attendance.Shared;
 using System;
 using System.Windows;
 using System.Windows.Controls;
@@ -16,6 +17,7 @@ namespace Attendance_Payroll
         public ActivityLogEditWindow(ActivityLogEntry entry)
         {
             InitializeComponent();
+            WindowChromeSupport.Attach(this);
             TrySetIcon();
 
             if (entry == null)
@@ -32,12 +34,6 @@ namespace Attendance_Payroll
                 ? "127.0.0.1"
                 : entry.IpAddress;
 
-            Loaded += ActivityLogEditWindow_Loaded;
-        }
-
-        private void ActivityLogEditWindow_Loaded(object sender, RoutedEventArgs e)
-        {
-            StyleEditableComboText(ActivityTypeBox);
         }
 
         private void TrySetIcon()
@@ -68,41 +64,6 @@ namespace Attendance_Payroll
 
             foreach (var type in types)
                 ActivityTypeBox.Items.Add(type);
-        }
-
-        private static void StyleEditableComboText(ComboBox comboBox)
-        {
-            comboBox.ApplyTemplate();
-            var textBox = comboBox.Template.FindName("PART_EditableTextBox", comboBox) as TextBox
-                ?? FindVisualChild<TextBox>(comboBox);
-
-            if (textBox == null) return;
-
-            textBox.Foreground = Brushes.Black;
-            textBox.Background = Brushes.White;
-            textBox.BorderThickness = new Thickness(0);
-            textBox.Padding = new Thickness(8, 0, 8, 0);
-            textBox.VerticalContentAlignment = VerticalAlignment.Center;
-            textBox.CaretBrush = Brushes.Black;
-            textBox.SelectionBrush = new SolidColorBrush(Color.FromRgb(0x9D, 0xCB, 0xEE));
-        }
-
-        private static T FindVisualChild<T>(DependencyObject parent) where T : DependencyObject
-        {
-            if (parent == null) return null;
-
-            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-            {
-                var child = VisualTreeHelper.GetChild(parent, i);
-                if (child is T match)
-                    return match;
-
-                var result = FindVisualChild<T>(child);
-                if (result != null)
-                    return result;
-            }
-
-            return null;
         }
 
         private void Save_Click(object sender, RoutedEventArgs e)
