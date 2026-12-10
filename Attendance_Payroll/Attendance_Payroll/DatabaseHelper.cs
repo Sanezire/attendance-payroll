@@ -1813,45 +1813,40 @@ namespace Attendance_Payroll
         public static List<DailyAttendanceRow> GetDailyAttendanceBreakdown(
             string empId, DateTime startDate, DateTime endDate)
         {
-            var list = new List<DailyAttendanceRow>();
+            var punches = new List<Punch>();
             using (var conn = GetConnection())
             {
                 conn.Open();
+                // Load the raw punches (a day early, a day late) instead of grouping by calendar date,
+                // so a shift that crosses midnight stays one shift. Rows outside the period are dropped below.
                 const string sql = @"
-                    SELECT
-                      DATE(log_time)                                          AS log_date,
-                      MIN(CASE WHEN log_type = 'IN'          THEN log_time END) AS time_in,
-                      MIN(CASE WHEN log_type = 'BREAK_START' THEN log_time END) AS break_start,
-                      MAX(CASE WHEN log_type = 'BREAK_END'   THEN log_time END) AS break_end,
-                      MAX(CASE WHEN log_type = 'OUT'         THEN log_time END) AS time_out
+                    SELECT log_time, log_type
                     FROM   attendance_logs
                     WHERE  employee_id = @eid
-                      AND  DATE(log_time) BETWEEN @start AND @end
-                      AND  is_verified   = 1
-                    GROUP  BY DATE(log_time)
-                    ORDER  BY log_date";
+                      AND  is_verified = 1
+                      AND  log_time >= @from AND log_time < @to
+                    ORDER  BY log_time, log_id";
 
                 using (var cmd = new MySqlCommand(sql, conn))
                 {
                     cmd.Parameters.AddWithValue("@eid", empId.Trim());
-                    cmd.Parameters.AddWithValue("@start", startDate.ToString("yyyy-MM-dd"));
-                    cmd.Parameters.AddWithValue("@end", endDate.ToString("yyyy-MM-dd"));
+                    cmd.Parameters.AddWithValue("@from", startDate.Date.AddDays(-1));
+                    cmd.Parameters.AddWithValue("@to", endDate.Date.AddDays(2));
                     using (var r = cmd.ExecuteReader())
                     {
                         while (r.Read())
                         {
-                            list.Add(new DailyAttendanceRow
-                            {
-                                LogDate = r.GetDateTime("log_date"),
-                                TimeIn = r.IsDBNull(r.GetOrdinal("time_in")) ? (DateTime?)null : r.GetDateTime("time_in"),
-                                BreakStart = r.IsDBNull(r.GetOrdinal("break_start")) ? (DateTime?)null : r.GetDateTime("break_start"),
-                                BreakEnd = r.IsDBNull(r.GetOrdinal("break_end")) ? (DateTime?)null : r.GetDateTime("break_end"),
-                                TimeOut = r.IsDBNull(r.GetOrdinal("time_out")) ? (DateTime?)null : r.GetDateTime("time_out")
-                            });
+                            if (r.IsDBNull(0)) continue;
+                            if (Punch.TryParseKind(r.GetString(1), out PunchKind kind))
+                                punches.Add(new Punch(r.GetDateTime(0), kind));
                         }
                     }
                 }
             }
+
+            var list = ShiftPairing.Pair(punches)
+                .Where(shift => shift.LogDate >= startDate.Date && shift.LogDate <= endDate.Date)
+                .ToList();
 
             // Enrich each row with holiday / leave flags
             foreach (var row in list)
@@ -2064,10 +2059,11 @@ namespace Attendance_Payroll
                     overtimeHours += (decimal)otMins / 60m;
                 }
 
-                // Late: arrival after shift_start + grace period
+                // Late: arrival after shift_start + grace period.
+                // Not judged for a night shift: it starts after the (only) day schedule ends.
                 var expectedIn = d + sched.ShiftStart
                                + TimeSpan.FromMinutes(sched.GracePeriodMinutes);
-                if (row.TimeIn.Value > expectedIn)
+                if (!ShiftPairing.IsNightShift(row, sched.ShiftEnd) && row.TimeIn.Value > expectedIn)
                     lateMinutes += (int)(row.TimeIn.Value - expectedIn).TotalMinutes
                                  - ScheduledBreakMinutes(d, expectedIn, row.TimeIn.Value, sched);
 

@@ -133,6 +133,7 @@
     <Compile Include="PayPeriods.cs" />
     <Compile Include="PayPeriodWindow.cs" />
     <Compile Include="PayrollCalculator.cs" />
+    <Compile Include="ShiftPairing.cs" />
     <Compile Include="PayrollExportService.cs" />
     <Compile Include="PayrollRules.cs" />
     <Compile Include="PayrollRulesRepository.cs" />
