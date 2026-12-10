@@ -2633,11 +2633,16 @@
                                 <ColumnDefinition x:Name="ActLogFormColumn" Width="0"/>
                             </Grid.ColumnDefinitions>
 
-                            <DataGrid x:Name="dgActivityLog" RowStyle="{StaticResource FadeInRow}" Grid.Column="0"
+                            <Border Grid.Column="0" CornerRadius="14" BorderThickness="1"
+                                    BorderBrush="{DynamicResource GlassEdgeBrush}"
+                                    Background="{DynamicResource GlassBrush}">
+                            <Grid>
+                            <Border x:Name="ActLogClipMask" CornerRadius="13" Background="White" IsHitTestVisible="False"/>
+                            <DataGrid x:Name="dgActivityLog" RowStyle="{StaticResource FadeInRow}"
                                       AutoGenerateColumns="False"
                                       Foreground="{DynamicResource TextSecondaryBrush}"
-                                      Background="{DynamicResource GlassBrush}"
-                                      BorderThickness="1" BorderBrush="{DynamicResource GlassEdgeBrush}"
+                                      Background="Transparent"
+                                      BorderThickness="0"
                                       RowBackground="{DynamicResource GridRowBgBrush}"
                                       AlternatingRowBackground="{DynamicResource GridRowAltBgBrush}"
                                       GridLinesVisibility="Horizontal"
@@ -2649,8 +2654,11 @@
                                       MinHeight="320" MaxHeight="420"
                                       SelectionChanged="DgActivityLog_SelectionChanged"
                                       ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                <DataGrid.OpacityMask>
+                                    <VisualBrush Visual="{Binding ElementName=ActLogClipMask}"/>
+                                </DataGrid.OpacityMask>
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="ID" Binding="{Binding ActivityId}" Width="50"/>
+                                    <DataGridTextColumn Header="ID" Binding="{Binding ActivityId}" Width="64"/>
                                     <DataGridTextColumn Header="TIME" Binding="{Binding TimeStr}" Width="165"/>
                                     <DataGridTextColumn Header="TYPE" Binding="{Binding ActivityType}" Width="160"/>
                                     <DataGridTextColumn Header="USER" Binding="{Binding Username}" Width="100"/>
@@ -2658,6 +2666,8 @@
                                     <DataGridTextColumn Header="IP" Binding="{Binding IpAddress}" Width="100"/>
                                 </DataGrid.Columns>
                             </DataGrid>
+                            </Grid>
+                            </Border>
 
                             <Border Grid.Column="1" x:Name="ActivityLogFormPanel"
                                     Style="{StaticResource CardIn}"
