@@ -124,6 +124,7 @@
     <Compile Include="AttendanceSessionUi.cs" />
     <Compile Include="AttendanceTools.cs" />
     <Compile Include="DashboardCharts.cs" />
+    <Compile Include="SettingsTabs.cs" />
     <Compile Include="DashboardInsights.cs" />
     <Compile Include="EmployeePaging.cs" />
     <Compile Include="EmployeeTools.cs" />

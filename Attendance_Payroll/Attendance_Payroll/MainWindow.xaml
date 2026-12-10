@@ -355,6 +355,7 @@
             </Style.Triggers>
         </Style>
 
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
     </Window.Resources>
 
     <WindowChrome.WindowChrome>
@@ -2363,341 +2364,379 @@
             </ScrollViewer>
 
             <!-- ─── SETTINGS PANEL ─── -->
-            <ScrollViewer x:Name="SettingsPanel" Grid.Row="1" Visibility="Collapsed"
-                          VerticalScrollBarVisibility="Auto"
-                          Background="{DynamicResource ContentBgBrush}">
-                <StackPanel Margin="28,24,28,28">
+            <Grid x:Name="SettingsPanel" Grid.Row="1" Visibility="Collapsed"
+                  Background="{DynamicResource ContentBgBrush}"
+                  IsVisibleChanged="SettingsPanel_IsVisibleChanged">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Margin="28,24,28,12">
                     <TextBlock Text="System Settings"
                                Foreground="{DynamicResource TextPrimaryBrush}"
                                FontSize="22" FontWeight="Bold"/>
                     <TextBlock Text="Manage appearance, view activity history, and system preferences."
                                Foreground="{DynamicResource TextDimBrush}"
-                               FontSize="13" Margin="0,6,0,24"/>
-
-                    <!-- Appearance -->
-                    <Border Style="{StaticResource StatCardStyle}" Margin="0,0,0,20">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0">
-                                <TextBlock Text="Appearance"
-                                           Foreground="{DynamicResource TextPrimaryBrush}"
-                                           FontSize="15" FontWeight="SemiBold"/>
-                                <TextBlock x:Name="ThemeModeDescription"
-                                           Text="Use dark mode for reduced eye strain in low-light environments."
-                                           Foreground="{DynamicResource TextDimBrush}"
-                                           FontSize="12" Margin="0,6,0,0"
-                                           TextWrapping="Wrap" MaxWidth="520"/>
-                                <TextBlock x:Name="ThemeModeLabel" Text="Dark mode"
-                                           Foreground="{DynamicResource AccentBrush}"
-                                           FontSize="11" FontWeight="SemiBold" Margin="0,8,0,0"/>
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Orientation="Horizontal"
-                                        VerticalAlignment="Center" Margin="16,0,0,0">
-                                <TextBlock Text="🌙" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                <ToggleButton x:Name="ThemeToggle" Style="{StaticResource ThemeToggleStyle}"
-                                              Checked="ThemeToggle_Changed" Unchecked="ThemeToggle_Changed"/>
-                                <TextBlock Text="☀" FontSize="16" VerticalAlignment="Center" Margin="10,0,0,0"/>
-                            </StackPanel>
-                        </Grid>
-                    </Border>
-
-                    <!-- Payroll rules (form built in PayrollRulesPanel.cs) -->
-                    <Border Style="{StaticResource StatCardStyle}" Margin="0,0,0,20">
-                        <StackPanel x:Name="PayrollRulesHost"/>
-                    </Border>
-
-                    <!-- Holidays (form built in HolidaysPanel.cs) -->
-                    <Border Style="{StaticResource StatCardStyle}" Margin="0,0,0,20">
-                        <StackPanel x:Name="HolidaysHost"/>
-                    </Border>
-
-                    <!-- Privacy policy -->
-                    <Border Style="{StaticResource StatCardStyle}" Margin="0,0,0,20">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="Auto"/>
-                            </Grid.ColumnDefinitions>
-                            <StackPanel Grid.Column="0">
-                                <TextBlock Text="Privacy Policy"
-                                           Foreground="{DynamicResource TextPrimaryBrush}"
-                                           FontSize="15" FontWeight="SemiBold"/>
-                                <TextBlock Text="Review how employee, attendance, payroll, and fingerprint data are collected, used, stored, and protected."
-                                           Foreground="{DynamicResource TextDimBrush}"
-                                           FontSize="12" Margin="0,6,0,0"
-                                           TextWrapping="Wrap" MaxWidth="620"/>
-                            </StackPanel>
-                            <Button Grid.Column="1"
-                                    Content="View Policy"
-                                    Style="{StaticResource EmpActionBtn}"
-                                    Background="{DynamicResource AccentBrush}"
-                                    Foreground="White"
-                                    Height="38"
-                                    MinWidth="120"
-                                    Margin="18,0,0,0"
-                                    VerticalAlignment="Center"
-                                    Click="BtnPrivacyPolicy_Click"/>
-                        </Grid>
-                    </Border>
-
-                    <!-- System info -->
-                    <Border Style="{StaticResource StatCardStyle}" Margin="0,0,0,20">
-                        <StackPanel>
-                            <TextBlock Text="System Information"
-                                       Foreground="{DynamicResource TextPrimaryBrush}"
-                                       FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12"/>
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="140"/>
-                                    <ColumnDefinition Width="*"/>
-                                </Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Application"
-                                           Foreground="{DynamicResource TextDimBrush}" FontSize="12" Margin="0,0,0,8"/>
-                                <TextBlock x:Name="SettingsAppName" Grid.Row="0" Grid.Column="1"
-                                           Text="TTP Attendance &amp; Payroll" Foreground="{DynamicResource TextSecondaryBrush}"
-                                           FontSize="12" Margin="0,0,0,8"/>
-                                <TextBlock Grid.Row="1" Grid.Column="0" Text="Version"
-                                           Foreground="{DynamicResource TextDimBrush}" FontSize="12" Margin="0,0,0,8"/>
-                                <TextBlock x:Name="SettingsAppVersion" Grid.Row="1" Grid.Column="1"
-                                           Text="—" Foreground="{DynamicResource TextSecondaryBrush}"
-                                           FontSize="12" Margin="0,0,0,8"/>
-                                <TextBlock Grid.Row="2" Grid.Column="0" Text="Signed in as"
-                                           Foreground="{DynamicResource TextDimBrush}" FontSize="12" Margin="0,0,0,8"/>
-                                <TextBlock x:Name="SettingsSignedInUser" Grid.Row="2" Grid.Column="1"
-                                           Text="—" Foreground="{DynamicResource TextSecondaryBrush}"
-                                           FontSize="12" Margin="0,0,0,8"/>
-                                <TextBlock Grid.Row="3" Grid.Column="0" Text="Database"
-                                           Foreground="{DynamicResource TextDimBrush}" FontSize="12"/>
-                                <TextBlock x:Name="SettingsDbStatus" Grid.Row="3" Grid.Column="1"
-                                           Text="Connected" Foreground="{DynamicResource OkFgBrush}" FontSize="12"/>
-                            </Grid>
+                               FontSize="13" Margin="0,6,0,16"/>
+                    <Border Background="{DynamicResource HoverBrush}" CornerRadius="11" Padding="3"
+                            HorizontalAlignment="Left">
+                        <StackPanel Orientation="Horizontal">
+                            <RadioButton x:Name="tabSettingsGeneral" GroupName="SettingsTabs" Content="General" Tag="General" IsChecked="True"
+                                         Style="{StaticResource RangeToggleStyle}" Checked="SettingsTab_Checked"/>
+                            <RadioButton x:Name="tabSettingsPayroll" GroupName="SettingsTabs" Content="Payroll" Tag="Payroll"
+                                         Style="{StaticResource RangeToggleStyle}" Checked="SettingsTab_Checked"/>
+                            <RadioButton x:Name="tabSettingsHolidays" GroupName="SettingsTabs" Content="Holidays" Tag="Holidays"
+                                         Style="{StaticResource RangeToggleStyle}" Checked="SettingsTab_Checked"/>
+                            <RadioButton x:Name="tabSettingsActivity" GroupName="SettingsTabs" Content="Activity Log" Tag="Activity"
+                                         Style="{StaticResource RangeToggleStyle}" Checked="SettingsTab_Checked"/>
                         </StackPanel>
                     </Border>
-
-                    <!-- Activity log -->
-                    <TextBlock Text="Activity Log"
-                               Foreground="{DynamicResource TextPrimaryBrush}"
-                               FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12"/>
-                    <TextBlock Text="View, edit, and delete admin actions and system events."
-                               Foreground="{DynamicResource TextDimBrush}"
-                               FontSize="12" Margin="0,0,0,14"/>
-
-                    <Grid Margin="0,0,0,10">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="130"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="130"/>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="170"/>
-                            <ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-
-                        <TextBlock Grid.Column="0" Text="FROM" Foreground="{DynamicResource TextDimBrush}"
-                                   FontSize="10" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <DatePicker x:Name="actDateFrom" Grid.Column="1" Height="36" FontSize="12"
-                                    SelectedDateFormat="Short"
-                                    SelectedDateChanged="ActFilter_Changed"/>
-                        <TextBlock Grid.Column="2" Text="TO" Foreground="{DynamicResource TextDimBrush}"
-                                   FontSize="10" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0,8,0"/>
-                        <DatePicker x:Name="actDateTo" Grid.Column="3" Height="36" FontSize="12"
-                                    SelectedDateFormat="Short"
-                                    SelectedDateChanged="ActFilter_Changed"/>
-                        <Border Grid.Column="4" Background="{DynamicResource CardAltBgBrush}"
-                                BorderBrush="{DynamicResource BorderBrush}"
-                                BorderThickness="1" CornerRadius="4" Margin="10,0">
-                            <Grid>
-                                <TextBlock Text="🔍  Search activity…" Foreground="{DynamicResource TextFaintBrush}"
-                                           FontSize="12" VerticalAlignment="Center" Margin="10,0"
-                                           x:Name="ActSearchPlaceholder"/>
-                                <TextBox x:Name="txtActSearch" Background="Transparent"
-                                         Foreground="{DynamicResource TextPrimaryBrush}"
-                                         FontSize="12" BorderThickness="0" Padding="10,0"
-                                         Height="36" VerticalContentAlignment="Center"
-                                         TextChanged="TxtActSearch_TextChanged"/>
-                            </Grid>
-                        </Border>
-                        <ComboBox x:Name="cmbActType" Grid.Column="5" Height="36" Margin="0,0,10,0"
-                                  Style="{StaticResource FormComboStyle}"
-                                  SelectionChanged="ActFilter_Changed">
-                            <ComboBoxItem Content="All Types" IsSelected="True"/>
-                            <ComboBoxItem Content="Login"/>
-                            <ComboBoxItem Content="Logout"/>
-                            <ComboBoxItem Content="Employee Added"/>
-                            <ComboBoxItem Content="Employee Updated"/>
-                            <ComboBoxItem Content="Attendance Added"/>
-                            <ComboBoxItem Content="Attendance Updated"/>
-                            <ComboBoxItem Content="Attendance Deleted"/>
-                            <ComboBoxItem Content="Fingerprint Registered"/>
-                            <ComboBoxItem Content="Fingerprint Removed"/>
-                            <ComboBoxItem Content="Attendance Session Started"/>
-                            <ComboBoxItem Content="Attendance Session Ended"/>
-                            <ComboBoxItem Content="Payroll View"/>
-                            <ComboBoxItem Content="Payroll Processed"/>
-                            <ComboBoxItem Content="Payroll Rules Updated"/>
-                            <ComboBoxItem Content="Payroll Approved"/>
-                            <ComboBoxItem Content="Payroll Reopened"/>
-                            <ComboBoxItem Content="Payroll Locked"/>
-                            <ComboBoxItem Content="Payslips Printed"/>
-                            <ComboBoxItem Content="Holiday Added"/>
-                            <ComboBoxItem Content="Holiday Updated"/>
-                            <ComboBoxItem Content="Holiday Deleted"/>
-                            <ComboBoxItem Content="Theme Changed"/>
-                            <ComboBoxItem Content="Settings View"/>
-                            <ComboBoxItem Content="Activity Log Created"/>
-                            <ComboBoxItem Content="Activity Log Updated"/>
-                            <ComboBoxItem Content="Activity Log Deleted"/>
-                        </ComboBox>
-                        <Button Grid.Column="6" Content="↺  Refresh"
-                                Style="{StaticResource EmpActionBtn}"
-                                Background="{DynamicResource InputBgBrush}"
-                                Foreground="{DynamicResource TextMutedBrush}"
-                                Click="BtnRefreshActivity_Click"/>
-                    </Grid>
-
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                        <Button x:Name="btnEditActivity" Content="✎  Edit"
-                                Style="{StaticResource EmpActionBtn}"
-                                Height="40" Width="132" MinWidth="132" Padding="16,0" FontSize="13"
-                                Background="{DynamicResource InputBgBrush}"
-                                Foreground="{DynamicResource TextSecondaryBrush}"
-                                IsEnabled="False" Margin="0,0,8,0"
-                                Click="BtnEditActivity_Click"/>
-                        <Button x:Name="btnDeleteActivity" Content="✕  Delete"
-                                Style="{StaticResource EmpActionBtn}"
-                                Height="40" Width="132" MinWidth="132" Padding="16,0" FontSize="13"
-                                Background="{DynamicResource DangerBgBrush}" Foreground="{DynamicResource AccentTextBrush}"
-                                IsEnabled="False" Margin="0,0,8,0"
-                                Click="BtnDeleteActivity_Click"/>
-                        <Button x:Name="btnClearAllActivity" Content="Clear All Logs"
-                                Style="{StaticResource EmpActionBtn}"
-                                Height="40" Width="132" MinWidth="132" Padding="16,0" FontSize="13"
-                                Background="{DynamicResource DangerBgBrush}" Foreground="{DynamicResource AccentTextBrush}"
-                                Click="BtnClearAllActivity_Click"/>
-                    </StackPanel>
-
-                    <TextBlock x:Name="ActivityLogCountLabel"
-                               Foreground="{DynamicResource TextDimBrush}"
-                               FontSize="11" Margin="0,0,0,8"/>
-
-                    <Grid MinHeight="320">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition x:Name="ActLogFormColumn" Width="0"/>
-                        </Grid.ColumnDefinitions>
-
-                        <DataGrid x:Name="dgActivityLog" RowStyle="{StaticResource FadeInRow}" Grid.Column="0"
-                                  AutoGenerateColumns="False"
-                                  Foreground="{DynamicResource TextSecondaryBrush}"
-                                  Background="{DynamicResource GlassBrush}"
-                                  BorderThickness="1" BorderBrush="{DynamicResource GlassEdgeBrush}"
-                                  RowBackground="{DynamicResource GridRowBgBrush}"
-                                  AlternatingRowBackground="{DynamicResource GridRowAltBgBrush}"
-                                  GridLinesVisibility="Horizontal"
-                                  HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
-                                  ColumnHeaderHeight="38" RowHeight="40"
-                                  SelectionMode="Single" CanUserAddRows="False"
-                                  CanUserDeleteRows="False" IsReadOnly="True"
-                                  HeadersVisibility="Column"
-                                  MinHeight="320" MaxHeight="420"
-                                  SelectionChanged="DgActivityLog_SelectionChanged"
-                                  ScrollViewer.VerticalScrollBarVisibility="Auto">
-                            <DataGrid.Columns>
-                                <DataGridTextColumn Header="ID" Binding="{Binding ActivityId}" Width="50"/>
-                                <DataGridTextColumn Header="TIME" Binding="{Binding TimeStr}" Width="165"/>
-                                <DataGridTextColumn Header="TYPE" Binding="{Binding ActivityType}" Width="160"/>
-                                <DataGridTextColumn Header="USER" Binding="{Binding Username}" Width="100"/>
-                                <DataGridTextColumn Header="DESCRIPTION" Binding="{Binding Description}" Width="*"/>
-                                <DataGridTextColumn Header="IP" Binding="{Binding IpAddress}" Width="100"/>
-                            </DataGrid.Columns>
-                        </DataGrid>
-
-                        <Border Grid.Column="1" x:Name="ActivityLogFormPanel"
-                                Style="{StaticResource CardIn}"
-                                Margin="12,0,0,0">
-                            <Grid>
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto"/>
-                                    <RowDefinition Height="*"/>
-                                    <RowDefinition Height="Auto"/>
-                                </Grid.RowDefinitions>
-
-                                <Border Grid.Row="0" Background="{DynamicResource GridHeaderBgBrush}"
-                                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
-                                        Padding="16,12">
-                                    <TextBlock x:Name="ActLogFormTitle" Text="Edit Activity Entry"
-                                               Foreground="{DynamicResource TextPrimaryBrush}"
-                                               FontSize="14" FontWeight="SemiBold"/>
-                                </Border>
-
-                                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                                    <StackPanel Margin="16,12,16,12">
-                                        <Border x:Name="ActLogFormErrorBanner" Background="{DynamicResource DangerBgBrush}"
-                                                BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,0,0,2"
-                                                Padding="10,8" CornerRadius="3"
-                                                Margin="0,0,0,10" Visibility="Collapsed">
-                                            <TextBlock x:Name="ActLogFormErrorText" Foreground="{DynamicResource AccentTextBrush}"
-                                                       FontSize="11" TextWrapping="Wrap"/>
-                                        </Border>
-
-                                        <TextBlock Text="ACTIVITY TYPE" Foreground="{DynamicResource TextMutedBrush}"
-                                                   FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
-                                        <ComboBox x:Name="actFldType" Style="{StaticResource FormComboStyle}"
-                                                  IsEditable="True" Height="38"/>
-
-                                        <TextBlock Text="DESCRIPTION" Foreground="{DynamicResource TextMutedBrush}"
-                                                   FontSize="10" FontWeight="SemiBold" Margin="0,12,0,4"/>
-                                        <TextBox x:Name="actFldDescription" Style="{StaticResource FormInputStyle}"
-                                                 Height="80" TextWrapping="Wrap" AcceptsReturn="True"
-                                                 VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
-
-                                        <TextBlock Text="DATE" Foreground="{DynamicResource TextMutedBrush}"
-                                                   FontSize="10" FontWeight="SemiBold" Margin="0,12,0,4"/>
-                                        <DatePicker x:Name="actFldDate" Height="38" FontSize="12"
-                                                    SelectedDateFormat="Short"
-                                                    Background="{DynamicResource CardAltBgBrush}"
-                                                    Foreground="{DynamicResource TextPrimaryBrush}"/>
-
-                                        <TextBlock Text="TIME (e.g. 2:30 PM)" Foreground="{DynamicResource TextMutedBrush}"
-                                                   FontSize="10" FontWeight="SemiBold" Margin="0,12,0,4"/>
-                                        <TextBox x:Name="actFldTime" Style="{StaticResource FormInputStyle}"/>
-
-                                        <TextBlock Text="IP ADDRESS" Foreground="{DynamicResource TextMutedBrush}"
-                                                   FontSize="10" FontWeight="SemiBold" Margin="0,12,0,4"/>
-                                        <TextBox x:Name="actFldIp" Style="{StaticResource FormInputStyle}"
-                                                 MaxLength="45"/>
-                                    </StackPanel>
-                                </ScrollViewer>
-
-                                <Border Grid.Row="2" Background="{DynamicResource GridHeaderBgBrush}"
-                                        BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
-                                        Padding="16,12">
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                        <Button Content="Cancel" Style="{StaticResource EmpActionBtn}"
-                                                Background="{DynamicResource InputBgBrush}"
-                                                Foreground="{DynamicResource TextMutedBrush}"
-                                                Margin="0,0,8,0"
-                                                Click="BtnCancelActivity_Click"/>
-                                        <Button x:Name="btnSaveActivity" Content="Save Changes"
-                                                Style="{StaticResource EmpActionBtn}"
-                                                Background="{DynamicResource AccentBrush}" Foreground="White"
-                                                Click="BtnSaveActivity_Click"/>
-                                    </StackPanel>
-                                </Border>
-                            </Grid>
-                        </Border>
-                    </Grid>
                 </StackPanel>
-            </ScrollViewer>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                              Visibility="{Binding IsChecked, ElementName=tabSettingsGeneral, Converter={StaticResource BoolToVis}}">
+                    <StackPanel Margin="28,8,28,28">
+                        <!-- Appearance -->
+                        <Border Style="{StaticResource StatCardStyle}" Margin="0,0,0,20">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Appearance"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"
+                                               FontSize="15" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="ThemeModeDescription"
+                                               Text="Use dark mode for reduced eye strain in low-light environments."
+                                               Foreground="{DynamicResource TextDimBrush}"
+                                               FontSize="12" Margin="0,6,0,0"
+                                               TextWrapping="Wrap" MaxWidth="520"/>
+                                    <TextBlock x:Name="ThemeModeLabel" Text="Dark mode"
+                                               Foreground="{DynamicResource AccentBrush}"
+                                               FontSize="11" FontWeight="SemiBold" Margin="0,8,0,0"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                            VerticalAlignment="Center" Margin="16,0,0,0">
+                                    <TextBlock Text="🌙" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                    <ToggleButton x:Name="ThemeToggle" Style="{StaticResource ThemeToggleStyle}"
+                                                  Checked="ThemeToggle_Changed" Unchecked="ThemeToggle_Changed"/>
+                                    <TextBlock Text="☀" FontSize="16" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- System info -->
+                        <Border Style="{StaticResource StatCardStyle}" Margin="0,0,0,20">
+                            <StackPanel>
+                                <TextBlock Text="System Information"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                           FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="140"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Application"
+                                               Foreground="{DynamicResource TextDimBrush}" FontSize="12" Margin="0,0,0,8"/>
+                                    <TextBlock x:Name="SettingsAppName" Grid.Row="0" Grid.Column="1"
+                                               Text="TTP Attendance &amp; Payroll" Foreground="{DynamicResource TextSecondaryBrush}"
+                                               FontSize="12" Margin="0,0,0,8"/>
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Version"
+                                               Foreground="{DynamicResource TextDimBrush}" FontSize="12" Margin="0,0,0,8"/>
+                                    <TextBlock x:Name="SettingsAppVersion" Grid.Row="1" Grid.Column="1"
+                                               Text="—" Foreground="{DynamicResource TextSecondaryBrush}"
+                                               FontSize="12" Margin="0,0,0,8"/>
+                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Signed in as"
+                                               Foreground="{DynamicResource TextDimBrush}" FontSize="12" Margin="0,0,0,8"/>
+                                    <TextBlock x:Name="SettingsSignedInUser" Grid.Row="2" Grid.Column="1"
+                                               Text="—" Foreground="{DynamicResource TextSecondaryBrush}"
+                                               FontSize="12" Margin="0,0,0,8"/>
+                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Database"
+                                               Foreground="{DynamicResource TextDimBrush}" FontSize="12"/>
+                                    <TextBlock x:Name="SettingsDbStatus" Grid.Row="3" Grid.Column="1"
+                                               Text="Connected" Foreground="{DynamicResource OkFgBrush}" FontSize="12"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Privacy policy -->
+                        <Border Style="{StaticResource StatCardStyle}" Margin="0,0,0,20">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Privacy Policy"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"
+                                               FontSize="15" FontWeight="SemiBold"/>
+                                    <TextBlock Text="Review how employee, attendance, payroll, and fingerprint data are collected, used, stored, and protected."
+                                               Foreground="{DynamicResource TextDimBrush}"
+                                               FontSize="12" Margin="0,6,0,0"
+                                               TextWrapping="Wrap" MaxWidth="620"/>
+                                </StackPanel>
+                                <Button Grid.Column="1"
+                                        Content="View Policy"
+                                        Style="{StaticResource EmpActionBtn}"
+                                        Background="{DynamicResource AccentBrush}"
+                                        Foreground="White"
+                                        Height="38"
+                                        MinWidth="120"
+                                        Margin="18,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Click="BtnPrivacyPolicy_Click"/>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                              Visibility="{Binding IsChecked, ElementName=tabSettingsPayroll, Converter={StaticResource BoolToVis}}">
+                    <StackPanel Margin="28,8,28,28">
+                        <!-- Payroll rules (form built in PayrollRulesPanel.cs) -->
+                        <Border Style="{StaticResource StatCardStyle}" Margin="0,0,0,20">
+                            <StackPanel x:Name="PayrollRulesHost"/>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                              Visibility="{Binding IsChecked, ElementName=tabSettingsHolidays, Converter={StaticResource BoolToVis}}">
+                    <StackPanel Margin="28,8,28,28">
+                        <!-- Holidays (form built in HolidaysPanel.cs) -->
+                        <Border Style="{StaticResource StatCardStyle}" Margin="0,0,0,20">
+                            <StackPanel x:Name="HolidaysHost"/>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                              Visibility="{Binding IsChecked, ElementName=tabSettingsActivity, Converter={StaticResource BoolToVis}}">
+                    <StackPanel Margin="28,8,28,28">
+                        <!-- Activity log -->
+                        <TextBlock Text="Activity Log"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                   FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12"/>
+                        <TextBlock Text="View, edit, and delete admin actions and system events."
+                                   Foreground="{DynamicResource TextDimBrush}"
+                                   FontSize="12" Margin="0,0,0,14"/>
+
+                        <Grid Margin="0,0,0,10">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="130"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="130"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="170"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <TextBlock Grid.Column="0" Text="FROM" Foreground="{DynamicResource TextDimBrush}"
+                                       FontSize="10" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <DatePicker x:Name="actDateFrom" Grid.Column="1" Height="36" FontSize="12"
+                                        SelectedDateFormat="Short"
+                                        SelectedDateChanged="ActFilter_Changed"/>
+                            <TextBlock Grid.Column="2" Text="TO" Foreground="{DynamicResource TextDimBrush}"
+                                       FontSize="10" FontWeight="Bold" VerticalAlignment="Center" Margin="10,0,8,0"/>
+                            <DatePicker x:Name="actDateTo" Grid.Column="3" Height="36" FontSize="12"
+                                        SelectedDateFormat="Short"
+                                        SelectedDateChanged="ActFilter_Changed"/>
+                            <Border Grid.Column="4" Background="{DynamicResource CardAltBgBrush}"
+                                    BorderBrush="{DynamicResource BorderBrush}"
+                                    BorderThickness="1" CornerRadius="4" Margin="10,0">
+                                <Grid>
+                                    <TextBlock Text="🔍  Search activity…" Foreground="{DynamicResource TextFaintBrush}"
+                                               FontSize="12" VerticalAlignment="Center" Margin="10,0"
+                                               x:Name="ActSearchPlaceholder"/>
+                                    <TextBox x:Name="txtActSearch" Background="Transparent"
+                                             Foreground="{DynamicResource TextPrimaryBrush}"
+                                             FontSize="12" BorderThickness="0" Padding="10,0"
+                                             Height="36" VerticalContentAlignment="Center"
+                                             TextChanged="TxtActSearch_TextChanged"/>
+                                </Grid>
+                            </Border>
+                            <ComboBox x:Name="cmbActType" Grid.Column="5" Height="36" Margin="0,0,10,0"
+                                      Style="{StaticResource FormComboStyle}"
+                                      SelectionChanged="ActFilter_Changed">
+                                <ComboBoxItem Content="All Types" IsSelected="True"/>
+                                <ComboBoxItem Content="Login"/>
+                                <ComboBoxItem Content="Logout"/>
+                                <ComboBoxItem Content="Employee Added"/>
+                                <ComboBoxItem Content="Employee Updated"/>
+                                <ComboBoxItem Content="Attendance Added"/>
+                                <ComboBoxItem Content="Attendance Updated"/>
+                                <ComboBoxItem Content="Attendance Deleted"/>
+                                <ComboBoxItem Content="Fingerprint Registered"/>
+                                <ComboBoxItem Content="Fingerprint Removed"/>
+                                <ComboBoxItem Content="Attendance Session Started"/>
+                                <ComboBoxItem Content="Attendance Session Ended"/>
+                                <ComboBoxItem Content="Payroll View"/>
+                                <ComboBoxItem Content="Payroll Processed"/>
+                                <ComboBoxItem Content="Payroll Rules Updated"/>
+                                <ComboBoxItem Content="Payroll Approved"/>
+                                <ComboBoxItem Content="Payroll Reopened"/>
+                                <ComboBoxItem Content="Payroll Locked"/>
+                                <ComboBoxItem Content="Payslips Printed"/>
+                                <ComboBoxItem Content="Holiday Added"/>
+                                <ComboBoxItem Content="Holiday Updated"/>
+                                <ComboBoxItem Content="Holiday Deleted"/>
+                                <ComboBoxItem Content="Theme Changed"/>
+                                <ComboBoxItem Content="Settings View"/>
+                                <ComboBoxItem Content="Activity Log Created"/>
+                                <ComboBoxItem Content="Activity Log Updated"/>
+                                <ComboBoxItem Content="Activity Log Deleted"/>
+                            </ComboBox>
+                            <Button Grid.Column="6" Content="↺  Refresh"
+                                    Style="{StaticResource EmpActionBtn}"
+                                    Background="{DynamicResource InputBgBrush}"
+                                    Foreground="{DynamicResource TextMutedBrush}"
+                                    Click="BtnRefreshActivity_Click"/>
+                        </Grid>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <Button x:Name="btnEditActivity" Content="✎  Edit"
+                                    Style="{StaticResource EmpActionBtn}"
+                                    Height="40" Width="132" MinWidth="132" Padding="16,0" FontSize="13"
+                                    Background="{DynamicResource InputBgBrush}"
+                                    Foreground="{DynamicResource TextSecondaryBrush}"
+                                    IsEnabled="False" Margin="0,0,8,0"
+                                    Click="BtnEditActivity_Click"/>
+                            <Button x:Name="btnDeleteActivity" Content="✕  Delete"
+                                    Style="{StaticResource EmpActionBtn}"
+                                    Height="40" Width="132" MinWidth="132" Padding="16,0" FontSize="13"
+                                    Background="{DynamicResource DangerBgBrush}" Foreground="{DynamicResource AccentTextBrush}"
+                                    IsEnabled="False" Margin="0,0,8,0"
+                                    Click="BtnDeleteActivity_Click"/>
+                            <Button x:Name="btnClearAllActivity" Content="Clear All Logs"
+                                    Style="{StaticResource EmpActionBtn}"
+                                    Height="40" Width="132" MinWidth="132" Padding="16,0" FontSize="13"
+                                    Background="{DynamicResource DangerBgBrush}" Foreground="{DynamicResource AccentTextBrush}"
+                                    Click="BtnClearAllActivity_Click"/>
+                        </StackPanel>
+
+                        <TextBlock x:Name="ActivityLogCountLabel"
+                                   Foreground="{DynamicResource TextDimBrush}"
+                                   FontSize="11" Margin="0,0,0,8"/>
+
+                        <Grid MinHeight="320">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition x:Name="ActLogFormColumn" Width="0"/>
+                            </Grid.ColumnDefinitions>
+
+                            <DataGrid x:Name="dgActivityLog" RowStyle="{StaticResource FadeInRow}" Grid.Column="0"
+                                      AutoGenerateColumns="False"
+                                      Foreground="{DynamicResource TextSecondaryBrush}"
+                                      Background="{DynamicResource GlassBrush}"
+                                      BorderThickness="1" BorderBrush="{DynamicResource GlassEdgeBrush}"
+                                      RowBackground="{DynamicResource GridRowBgBrush}"
+                                      AlternatingRowBackground="{DynamicResource GridRowAltBgBrush}"
+                                      GridLinesVisibility="Horizontal"
+                                      HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
+                                      ColumnHeaderHeight="38" RowHeight="40"
+                                      SelectionMode="Single" CanUserAddRows="False"
+                                      CanUserDeleteRows="False" IsReadOnly="True"
+                                      HeadersVisibility="Column"
+                                      MinHeight="320" MaxHeight="420"
+                                      SelectionChanged="DgActivityLog_SelectionChanged"
+                                      ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="ID" Binding="{Binding ActivityId}" Width="50"/>
+                                    <DataGridTextColumn Header="TIME" Binding="{Binding TimeStr}" Width="165"/>
+                                    <DataGridTextColumn Header="TYPE" Binding="{Binding ActivityType}" Width="160"/>
+                                    <DataGridTextColumn Header="USER" Binding="{Binding Username}" Width="100"/>
+                                    <DataGridTextColumn Header="DESCRIPTION" Binding="{Binding Description}" Width="*"/>
+                                    <DataGridTextColumn Header="IP" Binding="{Binding IpAddress}" Width="100"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+
+                            <Border Grid.Column="1" x:Name="ActivityLogFormPanel"
+                                    Style="{StaticResource CardIn}"
+                                    Margin="12,0,0,0">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+
+                                    <Border Grid.Row="0" Background="{DynamicResource GridHeaderBgBrush}"
+                                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
+                                            Padding="16,12">
+                                        <TextBlock x:Name="ActLogFormTitle" Text="Edit Activity Entry"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                                   FontSize="14" FontWeight="SemiBold"/>
+                                    </Border>
+
+                                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                                        <StackPanel Margin="16,12,16,12">
+                                            <Border x:Name="ActLogFormErrorBanner" Background="{DynamicResource DangerBgBrush}"
+                                                    BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,0,0,2"
+                                                    Padding="10,8" CornerRadius="3"
+                                                    Margin="0,0,0,10" Visibility="Collapsed">
+                                                <TextBlock x:Name="ActLogFormErrorText" Foreground="{DynamicResource AccentTextBrush}"
+                                                           FontSize="11" TextWrapping="Wrap"/>
+                                            </Border>
+
+                                            <TextBlock Text="ACTIVITY TYPE" Foreground="{DynamicResource TextMutedBrush}"
+                                                       FontSize="10" FontWeight="SemiBold" Margin="0,0,0,4"/>
+                                            <ComboBox x:Name="actFldType" Style="{StaticResource FormComboStyle}"
+                                                      IsEditable="True" Height="38"/>
+
+                                            <TextBlock Text="DESCRIPTION" Foreground="{DynamicResource TextMutedBrush}"
+                                                       FontSize="10" FontWeight="SemiBold" Margin="0,12,0,4"/>
+                                            <TextBox x:Name="actFldDescription" Style="{StaticResource FormInputStyle}"
+                                                     Height="80" TextWrapping="Wrap" AcceptsReturn="True"
+                                                     VerticalScrollBarVisibility="Auto" VerticalContentAlignment="Top"/>
+
+                                            <TextBlock Text="DATE" Foreground="{DynamicResource TextMutedBrush}"
+                                                       FontSize="10" FontWeight="SemiBold" Margin="0,12,0,4"/>
+                                            <DatePicker x:Name="actFldDate" Height="38" FontSize="12"
+                                                        SelectedDateFormat="Short"
+                                                        Background="{DynamicResource CardAltBgBrush}"
+                                                        Foreground="{DynamicResource TextPrimaryBrush}"/>
+
+                                            <TextBlock Text="TIME (e.g. 2:30 PM)" Foreground="{DynamicResource TextMutedBrush}"
+                                                       FontSize="10" FontWeight="SemiBold" Margin="0,12,0,4"/>
+                                            <TextBox x:Name="actFldTime" Style="{StaticResource FormInputStyle}"/>
+
+                                            <TextBlock Text="IP ADDRESS" Foreground="{DynamicResource TextMutedBrush}"
+                                                       FontSize="10" FontWeight="SemiBold" Margin="0,12,0,4"/>
+                                            <TextBox x:Name="actFldIp" Style="{StaticResource FormInputStyle}"
+                                                     MaxLength="45"/>
+                                        </StackPanel>
+                                    </ScrollViewer>
+
+                                    <Border Grid.Row="2" Background="{DynamicResource GridHeaderBgBrush}"
+                                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+                                            Padding="16,12">
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                            <Button Content="Cancel" Style="{StaticResource EmpActionBtn}"
+                                                    Background="{DynamicResource InputBgBrush}"
+                                                    Foreground="{DynamicResource TextMutedBrush}"
+                                                    Margin="0,0,8,0"
+                                                    Click="BtnCancelActivity_Click"/>
+                                            <Button x:Name="btnSaveActivity" Content="Save Changes"
+                                                    Style="{StaticResource EmpActionBtn}"
+                                                    Background="{DynamicResource AccentBrush}" Foreground="White"
+                                                    Click="BtnSaveActivity_Click"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
 
             <!-- ─── PLACEHOLDER for other pages ─── -->
             <Border x:Name="PlaceholderPanel" Grid.Row="1"
