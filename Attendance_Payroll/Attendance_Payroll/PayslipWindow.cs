@@ -1,0 +1,314 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Media;
+
+namespace Attendance_Payroll
+{
+    // ─────────────────────────────────────────────────────────────────
+    //  PayslipWindow — previews payslips (one per page) and prints them.
+    //  "Microsoft Print to PDF" in the print dialog saves them as a PDF.
+    //  Draft periods print with a DRAFT banner so they can't pass as final.
+    // ─────────────────────────────────────────────────────────────────
+    public class PayslipWindow : Window
+    {
+        private readonly List<PayslipData> _slips;
+        private readonly string _title;
+
+        public PayslipWindow(List<PayslipData> slips, string title)
+        {
+            _slips = slips;
+            _title = title;
+
+            Title = title;
+            Width = 900;
+            Height = 900;
+            WindowStartupLocation = WindowStartupLocation.CenterOwner;
+            SetResourceReference(BackgroundProperty, "ContentBgBrush");
+
+            var root = new DockPanel();
+
+            var bar = new DockPanel { Margin = new Thickness(16, 12, 16, 12), LastChildFill = false };
+            var heading = new TextBlock
+            {
+                Text = title + $"  ·  {slips.Count} payslip{(slips.Count == 1 ? "" : "s")}",
+                FontSize = 15,
+                FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            heading.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+            DockPanel.SetDock(heading, Dock.Left);
+            bar.Children.Add(heading);
+
+            var print = new Button
+            {
+                Content = "Print / Save as PDF",
+                Height = 36,
+                Padding = new Thickness(16, 0, 16, 0),
+                Foreground = Brushes.White
+            };
+            if (TryFindResource("EmpActionBtn") is Style btnStyle) print.Style = btnStyle;
+            print.SetResourceReference(Control.BackgroundProperty, "AccentBrush");
+            print.Foreground = Brushes.White;
+            print.Click += Print_Click;
+            DockPanel.SetDock(print, Dock.Right);
+            bar.Children.Add(print);
+
+            DockPanel.SetDock(bar, Dock.Top);
+            root.Children.Add(bar);
+
+            var reader = new FlowDocumentReader
+            {
+                ViewingMode = FlowDocumentReaderViewingMode.Scroll,
+                Document = PayslipDocument.Build(slips, 760)
+            };
+            root.Children.Add(reader);
+
+            Content = root;
+        }
+
+        private void Print_Click(object sender, RoutedEventArgs e)
+        {
+            var dialog = new PrintDialog();
+            if (dialog.ShowDialog() != true) return;
+
+            try
+            {
+                // Fresh document sized to the printer's page.
+                double width = dialog.PrintableAreaWidth;
+                double height = dialog.PrintableAreaHeight;
+                var doc = PayslipDocument.Build(_slips, width - 96);
+                doc.PageWidth = width;
+                doc.PageHeight = height;
+                doc.PagePadding = new Thickness(48);
+                doc.ColumnWidth = double.PositiveInfinity;
+
+                dialog.PrintDocument(((IDocumentPaginatorSource)doc).DocumentPaginator, _title);
+                DatabaseHelper.LogActivity("Payslips Printed", $"{_title} | {_slips.Count} payslip(s).");
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn("Could not print payslips", ex);
+                MessageBox.Show(this, "Could not print the payslips: " + ex.Message, "Payslips",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
+    }
+
+    public static class PayslipDocument
+    {
+        private static readonly Brush Ink = new SolidColorBrush(Color.FromRgb(0x1F, 0x23, 0x28));
+        private static readonly Brush Muted = new SolidColorBrush(Color.FromRgb(0x5F, 0x66, 0x70));
+        private static readonly Brush Rule = new SolidColorBrush(Color.FromRgb(0xD5, 0xD9, 0xDE));
+        private static readonly Brush DraftRed = new SolidColorBrush(Color.FromRgb(0xC6, 0x28, 0x28));
+
+        public static FlowDocument Build(IList<PayslipData> slips, double contentWidth)
+        {
+            var doc = new FlowDocument
+            {
+                Background = Brushes.White,
+                Foreground = Ink,
+                FontFamily = new FontFamily("Segoe UI"),
+                FontSize = 12,
+                PagePadding = new Thickness(40),
+                ColumnWidth = double.PositiveInfinity,
+                PageWidth = contentWidth + 80
+            };
+
+            for (int i = 0; i < slips.Count; i++)
+            {
+                var section = BuildSlip(slips[i]);
+                section.BreakPageBefore = i > 0;
+                doc.Blocks.Add(section);
+            }
+            return doc;
+        }
+
+        private static Section BuildSlip(PayslipData s)
+        {
+            var sec = new Section();
+
+            if (s.Stage == PayrollWorkflow.Draft)
+            {
+                sec.Blocks.Add(new Paragraph(new Run("DRAFT — NOT APPROVED. Figures may still change."))
+                {
+                    Foreground = Brushes.White,
+                    Background = DraftRed,
+                    FontWeight = FontWeights.Bold,
+                    Padding = new Thickness(8, 4, 8, 4),
+                    Margin = new Thickness(0, 0, 0, 10)
+                });
+            }
+
+            sec.Blocks.Add(new Paragraph(new Run("TTP Attendance & Payroll"))
+            { Foreground = Muted, FontSize = 11, Margin = new Thickness(0) });
+            sec.Blocks.Add(new Paragraph(new Run("PAYSLIP"))
+            { FontSize = 22, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 2) });
+            sec.Blocks.Add(new Paragraph(new Run(
+                $"{s.PeriodName}  ·  {s.StartDate:MMM d} – {s.EndDate:MMM d, yyyy}  ·  Pay date {s.PayDate:MMM d, yyyy}"))
+            { Foreground = Muted, Margin = new Thickness(0, 0, 0, 12) });
+
+            // Employee details
+            var info = NewTable(4, new[] { 1.0, 1.6, 1.0, 1.4 });
+            AddInfoRow(info, "Employee", s.EmployeeName, "Employee ID", s.EmployeeId);
+            AddInfoRow(info, "Position", s.Position, "TIN", s.TinNo);
+            AddInfoRow(info, "SSS No.", s.SssNo, "PhilHealth No.", s.PhilHealthNo);
+            AddInfoRow(info, "Pag-IBIG No.", s.HdmfNo, "Daily rate", Peso(s.DailyRate));
+            sec.Blocks.Add(info);
+
+            // Earnings | Deductions side by side
+            var earnings = new List<KeyValuePair<string, decimal>>
+            {
+                Pair("Basic pay", s.BasicSalary, always: true),
+                Pair($"Overtime ({s.OvertimeHours:0.##} h)", s.OvertimePay),
+                Pair("Regular holiday pay", s.RegularHolidayPay),
+                Pair("Special holiday pay", s.SpecialHolidayPay),
+                Pair("Night differential", s.NightDifferential),
+                Pair("Allowance", s.Allowance),
+                Pair("Bonus", s.Bonus)
+            }.Where(p => p.Key != null).ToList();
+
+            var deductions = new List<KeyValuePair<string, decimal>>
+            {
+                Pair("SSS", s.SSSDeduction, always: true),
+                Pair("PhilHealth", s.PhicDeduction, always: true),
+                Pair("Pag-IBIG", s.HDMFDeduction, always: true),
+                Pair("Withholding tax", s.TaxDeduction, always: true),
+                Pair("Late", s.LateDeductions),
+                Pair("Undertime", s.UndertimeDeductions),
+                Pair("Absences", s.AbsenceDeductions),
+                Pair("Cash advance", s.CashAdvance),
+                Pair("Loan", s.LoanDeductions),
+                Pair("Other", s.OtherDeductions)
+            }.Where(p => p.Key != null).ToList();
+
+            var money = NewTable(5, new[] { 1.6, 1.0, 0.15, 1.6, 1.0 });
+            money.Margin = new Thickness(0, 14, 0, 0);
+            var group = new TableRowGroup();
+            money.RowGroups.Add(group);
+
+            var head = new TableRow();
+            head.Cells.Add(Cell("EARNINGS", bold: true, muted: true));
+            head.Cells.Add(Cell(""));
+            head.Cells.Add(Cell(""));
+            head.Cells.Add(Cell("DEDUCTIONS", bold: true, muted: true));
+            head.Cells.Add(Cell(""));
+            group.Rows.Add(head);
+
+            int rows = Math.Max(earnings.Count, deductions.Count);
+            for (int i = 0; i < rows; i++)
+            {
+                var row = new TableRow();
+                AddMoneyPair(row, i < earnings.Count ? earnings[i] : (KeyValuePair<string, decimal>?)null);
+                row.Cells.Add(Cell(""));
+                AddMoneyPair(row, i < deductions.Count ? deductions[i] : (KeyValuePair<string, decimal>?)null);
+                group.Rows.Add(row);
+            }
+
+            var totals = new TableRow();
+            totals.Cells.Add(Cell("Gross pay", bold: true, topRule: true));
+            totals.Cells.Add(Cell(Peso(s.GrossPay), bold: true, right: true, topRule: true));
+            totals.Cells.Add(Cell(""));
+            totals.Cells.Add(Cell("Total deductions", bold: true, topRule: true));
+            totals.Cells.Add(Cell(Peso(s.TotalDeductions), bold: true, right: true, topRule: true));
+            group.Rows.Add(totals);
+            sec.Blocks.Add(money);
+
+            // Net pay
+            var net = new Paragraph
+            {
+                Margin = new Thickness(0, 16, 0, 0),
+                Padding = new Thickness(12, 10, 12, 10),
+                Background = new SolidColorBrush(Color.FromRgb(0xF1, 0xF4, 0xF7)),
+                TextAlignment = TextAlignment.Right
+            };
+            net.Inlines.Add(new Run("NET PAY   ") { Foreground = Muted, FontWeight = FontWeights.SemiBold });
+            net.Inlines.Add(new Run(Peso(s.NetPay)) { FontSize = 20, FontWeight = FontWeights.Bold });
+            sec.Blocks.Add(net);
+
+            sec.Blocks.Add(new Paragraph(new Run(
+                $"Attendance: {s.DaysPresent} day(s) present, {s.DaysAbsent} absent, " +
+                $"{s.HoursWorked:0.##} regular hours, {s.OvertimeHours:0.##} overtime hours."))
+            { Foreground = Muted, FontSize = 11, Margin = new Thickness(0, 12, 0, 0) });
+
+            // Signatures
+            var sign = NewTable(3, new[] { 1.0, 0.3, 1.0 });
+            sign.Margin = new Thickness(0, 40, 0, 0);
+            var sg = new TableRowGroup();
+            sign.RowGroups.Add(sg);
+            var line = new TableRow();
+            line.Cells.Add(Cell(string.IsNullOrWhiteSpace(s.ProcessedBy) ? " " : s.ProcessedBy, topRule: false));
+            line.Cells.Add(Cell(""));
+            line.Cells.Add(Cell(" "));
+            sg.Rows.Add(line);
+            var labels = new TableRow();
+            labels.Cells.Add(Cell("Prepared by", muted: true, topRule: true));
+            labels.Cells.Add(Cell(""));
+            labels.Cells.Add(Cell("Received by (signature over printed name)", muted: true, topRule: true));
+            sg.Rows.Add(labels);
+            sec.Blocks.Add(sign);
+
+            sec.Blocks.Add(new Paragraph(new Run(
+                $"Status: {s.Stage}  ·  Generated {DateTime.Now:MMM d, yyyy h:mm tt}"))
+            { Foreground = Muted, FontSize = 10, Margin = new Thickness(0, 18, 0, 0) });
+
+            return sec;
+        }
+
+        // ── helpers ──────────────────────────────────────────────────
+
+        private static KeyValuePair<string, decimal> Pair(string label, decimal value, bool always = false)
+            => always || value != 0m
+                ? new KeyValuePair<string, decimal>(label, value)
+                : new KeyValuePair<string, decimal>(null, 0m);
+
+        private static void AddMoneyPair(TableRow row, KeyValuePair<string, decimal>? item)
+        {
+            row.Cells.Add(Cell(item.HasValue ? item.Value.Key : ""));
+            row.Cells.Add(Cell(item.HasValue ? Peso(item.Value.Value) : "", right: true));
+        }
+
+        private static void AddInfoRow(Table t, string l1, string v1, string l2, string v2)
+        {
+            if (t.RowGroups.Count == 0) t.RowGroups.Add(new TableRowGroup());
+            var row = new TableRow();
+            row.Cells.Add(Cell(l1, muted: true));
+            row.Cells.Add(Cell(string.IsNullOrWhiteSpace(v1) ? "—" : v1, bold: true));
+            row.Cells.Add(Cell(l2, muted: true));
+            row.Cells.Add(Cell(string.IsNullOrWhiteSpace(v2) ? "—" : v2, bold: true));
+            t.RowGroups[0].Rows.Add(row);
+        }
+
+        private static Table NewTable(int columns, double[] weights)
+        {
+            var t = new Table { CellSpacing = 0, Margin = new Thickness(0) };
+            for (int i = 0; i < columns; i++)
+                t.Columns.Add(new TableColumn { Width = new GridLength(weights[i], GridUnitType.Star) });
+            return t;
+        }
+
+        private static TableCell Cell(string text, bool bold = false, bool muted = false,
+                                      bool right = false, bool topRule = false)
+        {
+            var p = new Paragraph(new Run(text ?? ""))
+            {
+                Margin = new Thickness(0),
+                TextAlignment = right ? TextAlignment.Right : TextAlignment.Left
+            };
+            if (bold) p.FontWeight = FontWeights.SemiBold;
+            if (muted) p.Foreground = Muted;
+            var cell = new TableCell(p) { Padding = new Thickness(0, 3, 6, 3) };
+            if (topRule)
+            {
+                cell.BorderBrush = Rule;
+                cell.BorderThickness = new Thickness(0, 1, 0, 0);
+            }
+            return cell;
+        }
+
+        private static string Peso(decimal v) => "₱" + v.ToString("N2");
+    }
+}

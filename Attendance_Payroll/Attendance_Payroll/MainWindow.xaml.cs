@@ -887,6 +887,7 @@ namespace Attendance_Payroll
                 "Fingerprint Registered", "Fingerprint Removed",
                 "Attendance Session Started", "Attendance Session Ended",
                 "Payroll View", "Payroll Processed", "Payroll Rules Updated",
+                "Payroll Approved", "Payroll Reopened", "Payroll Locked", "Payslips Printed",
                 "Theme Changed", "Settings View",
                 "Activity Log Created", "Activity Log Updated", "Activity Log Deleted"
             };
@@ -2936,6 +2937,7 @@ namespace Attendance_Payroll
                 _payStatusBar.Text =
                     "Select an employee and a pay period, then click \u2699 Process Payroll.";
 
+                RefreshPayrollWorkflow();
                 DatabaseHelper.LogActivity("Payroll View", "Opened payroll panel.");
             }
             catch (Exception ex)
@@ -3045,7 +3047,10 @@ namespace Attendance_Payroll
             toolWrap.Children.Add(_payProcessBtn);
             toolWrap.Children.Add(_payExportBtn);
 
-            toolbar.Child = toolWrap;
+            var toolStack = new StackPanel();
+            toolStack.Children.Add(toolWrap);
+            toolStack.Children.Add(BuildPayrollWorkflowBar());   // Draft / Approve / Lock + payslips
+            toolbar.Child = toolStack;
             root.Children.Add(toolbar);
 
             // â”€â”€ ROW 1: Summary cards â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -3335,6 +3340,7 @@ namespace Attendance_Payroll
                 _payLblDays.Text = result.DaysPresent.ToString();
 
                 _payResultGrid.ItemsSource = new[] { result };
+                RefreshPayrollWorkflow();
 
                 _payStatusBar.Text = string.Format(
                     "\u2714 Payroll processed for {0} | {1} | Net Pay: \u20b1{2:N2}  \u2014 {3:HH:mm:ss}",

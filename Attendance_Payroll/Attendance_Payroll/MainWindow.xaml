@@ -2524,6 +2524,10 @@
                             <ComboBoxItem Content="Payroll View"/>
                             <ComboBoxItem Content="Payroll Processed"/>
                             <ComboBoxItem Content="Payroll Rules Updated"/>
+                            <ComboBoxItem Content="Payroll Approved"/>
+                            <ComboBoxItem Content="Payroll Reopened"/>
+                            <ComboBoxItem Content="Payroll Locked"/>
+                            <ComboBoxItem Content="Payslips Printed"/>
                             <ComboBoxItem Content="Theme Changed"/>
                             <ComboBoxItem Content="Settings View"/>
                             <ComboBoxItem Content="Activity Log Created"/>

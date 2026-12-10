@@ -2147,6 +2147,9 @@ namespace Attendance_Payroll
             if (startDate == DateTime.MinValue)
                 throw new Exception($"Payroll period {periodId} not found.");
 
+            // 2b. Approved or locked periods are read-only
+            PayrollWorkflow.EnsureEditable(periodId);
+
             // 3. Load work schedule
             var sched = GetDefaultSchedule()
                 ?? throw new Exception("No default work schedule is configured.");

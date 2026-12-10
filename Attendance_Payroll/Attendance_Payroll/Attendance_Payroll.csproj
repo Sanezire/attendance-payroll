@@ -104,6 +104,8 @@
     <Reference Include="WindowsBase" />
     <Reference Include="PresentationCore" />
     <Reference Include="PresentationFramework" />
+    <Reference Include="ReachFramework" />
+    <Reference Include="System.Printing" />
     <Reference Include="ZstdSharp, Version=0.8.6.0, Culture=neutral, PublicKeyToken=8d151af33a4ad5cf, processorArchitecture=MSIL">
       <HintPath>..\packages\ZstdSharp.Port.0.8.6\lib\net462\ZstdSharp.dll</HintPath>
     </Reference>
@@ -133,6 +135,9 @@
     <Compile Include="PayrollRules.cs" />
     <Compile Include="PayrollRulesRepository.cs" />
     <Compile Include="PayrollRulesPanel.cs" />
+    <Compile Include="PayrollWorkflow.cs" />
+    <Compile Include="PayrollWorkflowPanel.cs" />
+    <Compile Include="PayslipWindow.cs" />
     <Compile Include="PrivacyPolicyWindow.xaml.cs">
       <DependentUpon>PrivacyPolicyWindow.xaml</DependentUpon>
     </Compile>
