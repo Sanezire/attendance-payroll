@@ -1927,9 +1927,14 @@ namespace Attendance_Payroll
             DateTime? hireDate = null,
             List<DateTime> incompleteDays = null,
             decimal monthlyRate = 0m,
-            PayrollRules rules = null)
+            PayrollRules rules = null,
+            AttendanceSummaryData extras = null)
         {
             var days = GetDailyAttendanceBreakdown(empId, start, end);
+            decimal unpaidLeaveDays = 0m;
+            int futureWorkDays = 0;
+            int coveredRegularHolidays = 0;
+            int coveredSpecialHolidays = 0;
             DateTime today = DateTime.Today;
             rules = rules ?? PayrollRules.Defaults();
             decimal dailyRate = sched.WorkingDaysPerMonth > 0
@@ -1973,6 +1978,12 @@ namespace Attendance_Payroll
                     bool workedHoliday = hasIn || hasOut;
                     if (!workedHoliday && (isRestDay || d > today)) continue;
                     holidays++;
+                    if (!isRestDay)
+                    {
+                        // Holidays on working days are inside a monthly salary (Task 10)
+                        if (holidayType != "Special") coveredRegularHolidays++;
+                        else if (workedHoliday) coveredSpecialHolidays++;
+                    }
                     if (holidayType == "Special")
                         specialHolidayPay += PayrollCalculator.SpecialHolidayPay(dailyRate, workedHoliday, rules, isRestDay);
                     else
@@ -2021,10 +2032,11 @@ namespace Attendance_Payroll
                 if (isLeave)
                 {
                     if (leavePaid) leaveDays++;
+                    else unpaidLeaveDays++;
                     continue;
                 }
 
-                if (d > today) continue;
+                if (d > today) { futureWorkDays++; continue; }
 
                 totalWorkDays++;
 
@@ -2072,6 +2084,14 @@ namespace Attendance_Payroll
             }
 
             decimal nightDifferential = PayrollCalculator.NightDifferential(hourlyRate, nightMinutes / 60m, rules);
+
+            if (extras != null)
+            {
+                extras.UnpaidLeaveDays = unpaidLeaveDays;
+                extras.FutureWorkDays = futureWorkDays;
+                extras.SalaryCoveredRegularHolidays = coveredRegularHolidays;
+                extras.SalaryCoveredSpecialHolidays = coveredSpecialHolidays;
+            }
 
             using (var conn = GetConnection())
             {
@@ -2388,12 +2408,24 @@ namespace Attendance_Payroll
 
             // 4. Build (or refresh) attendance_summary from raw logs
             var incompleteDays = new List<DateTime>();
-            BuildAttendanceSummary(employeeId, periodId, startDate, endDate, sched, emp.DateHired, incompleteDays, emp.MonthlyRate, rules);
+            var extras = new AttendanceSummaryData();
+            BuildAttendanceSummary(employeeId, periodId, startDate, endDate, sched, emp.DateHired,
+                                   incompleteDays, emp.MonthlyRate, rules, extras);
 
             // 5. Read back the saved summary
             var att = GetAttendanceSummaryData(employeeId, periodId)
                 ?? throw new Exception("Could not build attendance summary.");
             att.ContributionRatio = PayrollCalculator.ContributionRatio(startDate, endDate);
+
+            // Task 10: monthly / semi-monthly periods pay the salary share; weekly and
+            // custom periods pay per day. Days before the hire date are unpaid too.
+            att.SalaryShare = PayrollCalculator.SalaryShare(startDate, endDate);
+            att.UnpaidLeaveDays = extras.UnpaidLeaveDays;
+            att.FutureWorkDays = extras.FutureWorkDays;
+            att.SalaryCoveredRegularHolidays = extras.SalaryCoveredRegularHolidays;
+            att.SalaryCoveredSpecialHolidays = extras.SalaryCoveredSpecialHolidays;
+            if (att.SalaryShare.HasValue && emp.DateHired.HasValue && emp.DateHired.Value.Date > startDate.Date)
+                att.SalaryShare = null;   // joined mid-period: pay the days actually worked
 
             // 6. Compute payroll with the rules in effect at the end of the period
             decimal bonusEarlier = bonus > 0m

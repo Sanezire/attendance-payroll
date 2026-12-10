@@ -78,6 +78,32 @@ namespace Attendance_Payroll
             return Math.Min(1m, Math.Round((decimal)((end - start).Days + 1) / 30m, 4));
         }
 
+        // ══ Salary share of a pay period (Task 10) ═══════════════════
+        // How much of the monthly salary a period pays at full attendance:
+        //   whole calendar month (1st–last)              → 1    (monthly)
+        //   one-month cut-off, e.g. Jan 26 – Feb 25       → 1    (monthly)
+        //   1st–15th or 16th–last day of a month          → 0.5  (semi-monthly)
+        //   anything else (weekly, odd custom ranges)     → null (paid per day)
+        // Salaried periods pay the share minus unpaid days; per-day periods pay
+        // days worked × the default daily rate.
+        public static decimal? SalaryShare(DateTime start, DateTime end)
+        {
+            start = start.Date;
+            end = end.Date;
+            if (end < start) return null;
+
+            if (start.Year == end.Year && start.Month == end.Month)
+            {
+                int daysInMonth = DateTime.DaysInMonth(start.Year, start.Month);
+                if (start.Day == 1 && end.Day == daysInMonth) return 1m;
+                if (start.Day == 1 && end.Day == 15) return 0.5m;
+                if (start.Day == 16 && end.Day == daysInMonth) return 0.5m;
+            }
+
+            if (start.AddMonths(1).AddDays(-1) == end) return 1m;
+            return null;
+        }
+
         // Regular holiday: worked vs. unworked (paid) multipliers
         public static decimal RegularHolidayPay(
             decimal dailyRate, bool worked, PayrollRules rules = null, bool onRestDay = false)
@@ -194,12 +220,13 @@ namespace Attendance_Payroll
         // they belong to the exempt wage.
         public static decimal TaxableIncome(
             EmployeeInfo emp, decimal grossPay, decimal allowance, decimal bonus, decimal exemptBonus,
-            decimal lateDed, decimal undertimeDed, decimal sss, decimal phic, decimal hdmf)
+            decimal lateDed, decimal undertimeDed, decimal sss, decimal phic, decimal hdmf,
+            decimal absenceDed = 0m)
         {
             if (emp != null && emp.IsMinimumWageEarner)
                 return Math.Max(0m, Math.Max(0m, allowance) + Math.Max(0m, bonus) - exemptBonus);
 
-            return Math.Max(0m, grossPay - exemptBonus - lateDed - undertimeDed - sss - phic - hdmf);
+            return Math.Max(0m, grossPay - exemptBonus - absenceDed - lateDed - undertimeDed - sss - phic - hdmf);
         }
 
         // BIR Withholding Tax — annual table from the rules, annualised method
@@ -252,17 +279,46 @@ namespace Attendance_Payroll
             decimal hourly = HourlyRate(daily, sched.StandardHoursPerDay);
             decimal perMin = PerMinuteRate(hourly);
 
-            // Pay only for days present. Absent days are inherently unpaid —
-            // no separate absence deduction is needed or correct.
-            decimal basicSalary = daily * att.DaysPresent;
+            // Daily rate = monthly rate ÷ working days per month (schedule, default 26).
+            // It does not change with the month, and it is the rate used for every
+            // per-day amount: absences, late/undertime, overtime and holiday premiums.
+            decimal basicSalary;
+            decimal leavePay;
+            decimal absenceDed = 0m;
+            decimal regularHolidayPay = att.RegularHolidayPay;
+            decimal specialHolidayPay = att.SpecialHolidayPay;
+
+            if (att.SalaryShare.HasValue)
+            {
+                // Salaried period (monthly / semi-monthly): full attendance pays the
+                // whole share of the salary, whatever the number of working days.
+                basicSalary = Math.Round(emp.MonthlyRate * att.SalaryShare.Value, 2);
+                leavePay = 0m;   // paid leave is already inside the salary
+
+                // Unpaid days come off at the daily rate, never more than the salary share.
+                decimal unpaidDays = att.DaysAbsent + att.UnpaidLeaveDays + att.FutureWorkDays;
+                absenceDed = Math.Min(basicSalary, Math.Round(daily * unpaidDays, 2));
+
+                // Holidays on working days are already inside the salary, so only the
+                // premium on top is added (worked regular 200% → +100%, special 130% → +30%,
+                // unworked regular 100% → +0%).
+                regularHolidayPay = Math.Max(0m, regularHolidayPay - daily * att.SalaryCoveredRegularHolidays);
+                specialHolidayPay = Math.Max(0m, specialHolidayPay - daily * att.SalaryCoveredSpecialHolidays);
+            }
+            else
+            {
+                // Per-day period (weekly / custom): pay days present and paid leave.
+                basicSalary = daily * att.DaysPresent;
+                leavePay = daily * att.LeaveDays;
+            }
+
             decimal overtimePay = OvertimePay(hourly, att.OvertimeHours, "Regular", rules);
-            decimal leavePay = daily * att.LeaveDays;  // approved paid-leave days
 
             decimal grossPay = basicSalary
                              + overtimePay
                              + leavePay
-                             + att.RegularHolidayPay
-                             + att.SpecialHolidayPay
+                             + regularHolidayPay
+                             + specialHolidayPay
                              + att.RestDayPay
                              + att.RestDayOvertimePay
                              + att.RegularHolidayOvertimePay
@@ -274,7 +330,8 @@ namespace Attendance_Payroll
             // Minute-level attendance penalties (still valid)
             decimal lateDed = LateDeduction(att.LateMinutes, perMin);
             decimal undertimeDed = UndertimeDeduction(att.EarlyDeptMinutes, perMin);
-            decimal absenceDed = 0m;  // BUG 1 FIX: removed; basic salary already handles this
+            // absenceDed: set above for salaried periods; 0 for per-day periods,
+            // where absent days are simply not paid.
 
             decimal periodRatio = att.ContributionRatio > 0m ? Math.Min(1m, att.ContributionRatio) : 1m;
 
@@ -285,12 +342,12 @@ namespace Attendance_Payroll
             decimal exemptionLeft = Math.Max(0m, TaxExemptBonusLimit - Math.Max(0m, bonusPaidEarlierInYear));
             decimal exemptBonus = Math.Min(Math.Max(0m, bonus), exemptionLeft);
             decimal taxableIncome = TaxableIncome(emp, grossPay, allowance, bonus, exemptBonus,
-                                                  lateDed, undertimeDed, sss, phic, hdmf);
+                                                  lateDed, undertimeDed, sss, phic, hdmf, absenceDed);
             decimal tax = periodRatio > 0m
                 ? Math.Round(WithholdingTax(taxableIncome / periodRatio, rules) * periodRatio, 2)
                 : 0m;
 
-            decimal totalDed = lateDed + undertimeDed
+            decimal totalDed = absenceDed + lateDed + undertimeDed
                              + cashAdvance + loanDed + otherDed
                              + sss + phic + hdmf + tax;
 
@@ -300,8 +357,8 @@ namespace Attendance_Payroll
                 DailyRate = daily,
                 BasicSalary = basicSalary,
                 OvertimePay = overtimePay,
-                RegularHolidayPay = att.RegularHolidayPay,
-                SpecialHolidayPay = att.SpecialHolidayPay,
+                RegularHolidayPay = regularHolidayPay,
+                SpecialHolidayPay = specialHolidayPay,
                 RestDayPay = att.RestDayPay,
                 RestDayOvertimePay = att.RestDayOvertimePay,
                 RegularHolidayOvertimePay = att.RegularHolidayOvertimePay,
@@ -347,6 +404,12 @@ namespace Attendance_Payroll
         public decimal RegularHours { get; set; }
         public decimal LeaveDays { get; set; }
         public decimal ContributionRatio { get; set; }
+        // Task 10 — set by ProcessPayrollForEmployee, not stored in attendance_summary.
+        public decimal? SalaryShare { get; set; }                 // null = paid per day
+        public decimal UnpaidLeaveDays { get; set; }
+        public int FutureWorkDays { get; set; }                   // working days not reached yet
+        public int SalaryCoveredRegularHolidays { get; set; }     // regular holidays on working days
+        public int SalaryCoveredSpecialHolidays { get; set; }     // worked special days on working days
         // These are computed & stored by BuildAttendanceSummary if needed,
         // or zeroed and overridden by a holiday-aware pass.
         public decimal RegularHolidayPay { get; set; }
