@@ -1,7 +1,14 @@
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
+using System.Windows.Shell;
+using Attendance.Shared;
 
 namespace Attendance_Payroll
 {
@@ -17,6 +24,7 @@ namespace Attendance_Payroll
         private readonly DatePicker _end;
         private readonly DatePicker _pay;
         private readonly TextBlock _error;
+        private readonly TextBlock _span;
 
         // Used to tell "the user typed this" apart from "we filled this in",
         // so changing the dates doesn't overwrite a name or pay date they chose.
@@ -28,24 +36,44 @@ namespace Attendance_Payroll
 
         public PayPeriodWindow(Window owner)
         {
-            Owner = owner;   // also where the app's shared styles are looked up (see FindStyle)
+            Owner = owner;
             Title = "New Pay Period";
-            Width = 480;
+            Width = 520;
             SizeToContent = SizeToContent.Height;
             ResizeMode = ResizeMode.NoResize;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             ShowInTaskbar = false;
-            SetResourceReference(BackgroundProperty, "ContentBgBrush");
+            SetResourceReference(BackgroundProperty, "AppBgBrush");
+            SetResourceReference(ForegroundProperty, "TextPrimaryBrush");
+            SetResourceReference(FontFamilyProperty, "AppFont");
+            Icon = new BitmapImage(new Uri("pack://application:,,,/TTP.png"));
 
-            var root = new StackPanel { Margin = new Thickness(24, 20, 24, 20) };
-
-            var heading = new TextBlock
+            WindowChrome.SetWindowChrome(this, new WindowChrome
             {
-                Text = "New pay period",
-                FontSize = 18,
-                FontWeight = FontWeights.Bold,
-                Margin = new Thickness(0, 0, 0, 2)
-            };
+                CaptionHeight = 40,
+                ResizeBorderThickness = new Thickness(6),
+                GlassFrameThickness = new Thickness(0),
+                UseAeroCaptionButtons = false,
+                CornerRadius = new CornerRadius(0)
+            });
+
+            NameScope.SetNameScope(this, new NameScope());
+            var layout = new Grid { ClipToBounds = true };
+            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            RegisterName("RootLayout", layout);
+
+            var backdrop = new ContentControl();
+            backdrop.SetResourceReference(FrameworkElement.StyleProperty, "BackdropShapes");
+            Grid.SetRowSpan(backdrop, 2);
+            layout.Children.Add(backdrop);
+            layout.Children.Add(BuildTitleBar());
+
+            var root = new StackPanel { Margin = new Thickness(28, 22, 28, 24) };
+            Grid.SetRow(root, 1);
+            layout.Children.Add(root);
+
+            var heading = new TextBlock { Text = "New pay period", FontSize = 20, FontWeight = FontWeights.SemiBold };
             heading.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
             root.Children.Add(heading);
 
@@ -53,27 +81,46 @@ namespace Attendance_Payroll
             {
                 Text = "Created as a draft. You can then process payroll for it.",
                 FontSize = 12,
-                Margin = new Thickness(0, 0, 0, 6)
+                Margin = new Thickness(0, 3, 0, 18)
             };
-            sub.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
+            sub.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
             root.Children.Add(sub);
 
-            // Presets
-            root.Children.Add(FieldLabel("Quick fill (uses the month of the start date, or this month)"));
-            var presets = new WrapPanel();
-            presets.Children.Add(PresetButton("1st \u2013 15th", PayPeriodPreset.FirstHalf));
-            presets.Children.Add(PresetButton("16th \u2013 end of month", PayPeriodPreset.SecondHalf));
-            presets.Children.Add(PresetButton("Whole month", PayPeriodPreset.WholeMonth));
+            var presetLabel = FieldLabel("Quick fill");
+            presetLabel.Margin = new Thickness(0, 0, 0, 6);
+            root.Children.Add(presetLabel);
+            var presets = new UniformGrid { Rows = 1, Columns = 3 };
+            presets.Children.Add(PresetButton("1st \u2013 15th", PayPeriodPreset.FirstHalf, new Thickness(0, 0, 4, 0)));
+            presets.Children.Add(PresetButton("16th \u2013 end", PayPeriodPreset.SecondHalf, new Thickness(4, 0, 4, 0)));
+            presets.Children.Add(PresetButton("Whole month", PayPeriodPreset.WholeMonth, new Thickness(4, 0, 0, 0)));
             root.Children.Add(presets);
+            var presetHint = new TextBlock
+            {
+                Text = "Uses the month of the start date, or this month.",
+                FontSize = 11,
+                Margin = new Thickness(0, 6, 0, 16)
+            };
+            presetHint.SetResourceReference(TextBlock.ForegroundProperty, "TextSubtleBrush");
+            root.Children.Add(presetHint);
 
-            // Dates
-            _start = new DatePicker { Height = 36, VerticalContentAlignment = VerticalAlignment.Center };
-            _end = new DatePicker { Height = 36, VerticalContentAlignment = VerticalAlignment.Center };
-            _pay = new DatePicker { Height = 36, VerticalContentAlignment = VerticalAlignment.Center };
+            var card = new Border
+            {
+                CornerRadius = new CornerRadius(12),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(18, 4, 18, 18)
+            };
+            card.SetResourceReference(Border.BackgroundProperty, "GlassBrush");
+            card.SetResourceReference(Border.BorderBrushProperty, "GlassEdgeBrush");
+            var cardBody = new StackPanel();
+            card.Child = cardBody;
+
+            _start = new DatePicker { Height = 38, VerticalContentAlignment = VerticalAlignment.Center };
+            _end = new DatePicker { Height = 38, VerticalContentAlignment = VerticalAlignment.Center };
+            _pay = new DatePicker { Height = 38, VerticalContentAlignment = VerticalAlignment.Center };
 
             var dates = new Grid();
             dates.ColumnDefinitions.Add(new ColumnDefinition());
-            dates.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
+            dates.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(14) });
             dates.ColumnDefinitions.Add(new ColumnDefinition());
             var startBox = Field("Start date", _start);
             var endBox = Field("End date", _end);
@@ -81,51 +128,102 @@ namespace Attendance_Payroll
             Grid.SetColumn(endBox, 2);
             dates.Children.Add(startBox);
             dates.Children.Add(endBox);
-            root.Children.Add(dates);
+            cardBody.Children.Add(dates);
 
-            root.Children.Add(Field("Pay date (shown on the payslip)", _pay));
+            _span = new TextBlock { FontSize = 11, Margin = new Thickness(0, 6, 0, 0), Visibility = Visibility.Collapsed };
+            _span.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextBrush");
+            cardBody.Children.Add(_span);
 
-            // Name
-            _name = new TextBox { Height = 36, VerticalContentAlignment = VerticalAlignment.Center, MaxLength = PayPeriods.MaxNameLength };
-            var inputStyle = FindStyle("FormInputStyle");
-            if (inputStyle != null) _name.Style = inputStyle;
-            root.Children.Add(Field("Name", _name));
+            cardBody.Children.Add(Field("Pay date (shown on the payslip)", _pay));
+
+            _name = new TextBox { Height = 38, VerticalContentAlignment = VerticalAlignment.Center, MaxLength = PayPeriods.MaxNameLength };
+            cardBody.Children.Add(Field("Name", _name));
+            root.Children.Add(card);
 
             _start.SelectedDateChanged += (s, e) => OnPeriodDatesChanged();
             _end.SelectedDateChanged += (s, e) => OnPeriodDatesChanged();
 
-            // Error line
             _error = new TextBlock
             {
                 Foreground = new SolidColorBrush(Color.FromRgb(0xE0, 0x52, 0x52)),
                 TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 12, 0, 0),
+                Margin = new Thickness(0, 14, 0, 0),
                 Visibility = Visibility.Collapsed
             };
             root.Children.Add(_error);
 
-            // Buttons
             var buttons = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
                 HorizontalAlignment = HorizontalAlignment.Right,
-                Margin = new Thickness(0, 18, 0, 0)
+                Margin = new Thickness(0, 20, 0, 0)
             };
-            var cancel = DialogButton("Cancel", null);
+            var cancel = DialogButton("Cancel", "GlassButton");
             cancel.IsCancel = true;
-            cancel.Margin = new Thickness(0, 0, 8, 0);
+            cancel.Margin = new Thickness(0, 0, 10, 0);
 
-            var create = DialogButton("Create period", Color.FromRgb(0x1D, 0xB9, 0x54));
+            var create = DialogButton("Create period", "AccentButton");
             create.IsDefault = true;
-            create.Margin = new Thickness(0);
             create.Click += Create_Click;
 
             buttons.Children.Add(cancel);
             buttons.Children.Add(create);
             root.Children.Add(buttons);
 
-            Content = root;
-            Loaded += (s, e) => _start.Focus();
+            Content = layout;
+            WindowChromeSupport.Attach(this);
+            Loaded += (s, e) =>
+            {
+                ThemeManager.ApplyToWindow(this);
+                _start.Focus();
+            };
+        }
+
+        private Grid BuildTitleBar()
+        {
+            var bar = new Grid { Height = 40 };
+            var line = new Border { BorderThickness = new Thickness(0, 0, 0, 1) };
+            line.SetResourceReference(Border.BorderBrushProperty, "LineBrush");
+            bar.Children.Add(line);
+
+            var left = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(12, 0, 0, 0),
+                IsHitTestVisible = false
+            };
+            var logoHost = new Border { Width = 28, Height = 20, CornerRadius = new CornerRadius(5), Background = Brushes.White };
+            var logo = new Image
+            {
+                Source = new BitmapImage(new Uri("pack://application:,,,/TTP.png")),
+                Stretch = Stretch.Uniform,
+                Margin = new Thickness(2)
+            };
+            RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
+            logoHost.Child = logo;
+            var text = new TextBlock
+            {
+                Text = Title,
+                FontSize = 12,
+                Margin = new Thickness(10, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            text.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
+            left.Children.Add(logoHost);
+            left.Children.Add(text);
+            bar.Children.Add(left);
+
+            var close = new Button { Command = SystemCommands.CloseWindowCommand, HorizontalAlignment = HorizontalAlignment.Right };
+            close.SetResourceReference(FrameworkElement.StyleProperty, "CaptionCloseButton");
+            var glyph = new Path { Data = Geometry.Parse("M0,0 L10,10 M10,0 L0,10"), StrokeThickness = 1, SnapsToDevicePixels = true };
+            glyph.SetBinding(Shape.StrokeProperty, new Binding("Foreground")
+            {
+                RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor, typeof(Button), 1)
+            });
+            close.Content = glyph;
+            bar.Children.Add(close);
+            return bar;
         }
 
         private void OnPeriodDatesChanged()
@@ -139,6 +237,18 @@ namespace Attendance_Payroll
                 if (string.IsNullOrWhiteSpace(_name.Text) || _name.Text == _lastSuggestedName)
                     _name.Text = suggestion;
                 _lastSuggestedName = suggestion;
+            }
+
+            if (_start.SelectedDate.HasValue && _end.SelectedDate.HasValue
+                && _end.SelectedDate.Value >= _start.SelectedDate.Value)
+            {
+                int days = (_end.SelectedDate.Value - _start.SelectedDate.Value).Days + 1;
+                _span.Text = days + (days == 1 ? " day" : " days");
+                _span.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                _span.Visibility = Visibility.Collapsed;
             }
 
             // Default the pay date to the end date until the user picks their own.
@@ -201,16 +311,10 @@ namespace Attendance_Payroll
 
         private void HideError() => _error.Visibility = Visibility.Collapsed;
 
-        // EmpActionBtn / FormInputStyle are defined in MainWindow's own resources, which a
-        // separate window doesn't inherit, so look them up through the owner.
-        private Style FindStyle(string key)
-            => (Owner?.TryFindResource(key) ?? TryFindResource(key)) as Style;
-
-        // ── small UI helpers ──
         private TextBlock FieldLabel(string text)
         {
-            var t = new TextBlock { Text = text, FontSize = 12, Margin = new Thickness(0, 12, 0, 4) };
-            t.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
+            var t = new TextBlock { Text = text, FontSize = 12, Margin = new Thickness(0, 14, 0, 6) };
+            t.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
             return t;
         }
 
@@ -222,27 +326,19 @@ namespace Attendance_Payroll
             return p;
         }
 
-        private Button PresetButton(string text, PayPeriodPreset preset)
+        private Button PresetButton(string text, PayPeriodPreset preset, Thickness margin)
         {
-            var b = DialogButton(text, null);
-            b.Height = 30;
-            b.Margin = new Thickness(0, 0, 8, 0);
+            var b = DialogButton(text, "GlassButton");
+            b.Height = 34;
+            b.Margin = margin;
             b.Click += (s, e) => ApplyPreset(preset);
             return b;
         }
 
-        private Button DialogButton(string text, Color? color)
+        private Button DialogButton(string text, string styleKey)
         {
-            var b = new Button { Content = text, Height = 36, Padding = new Thickness(16, 0, 16, 0) };
-            var style = FindStyle("EmpActionBtn");
-            if (style != null) b.Style = style;
-            b.Height = 36;
-            b.Padding = new Thickness(16, 0, 16, 0);
-            if (color.HasValue)
-            {
-                b.Background = new SolidColorBrush(color.Value);
-                b.Foreground = Brushes.White;
-            }
+            var b = new Button { Content = text, Height = 38, Padding = new Thickness(18, 0, 18, 0) };
+            b.SetResourceReference(FrameworkElement.StyleProperty, styleKey);
             return b;
         }
     }
