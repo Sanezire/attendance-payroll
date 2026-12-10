@@ -46,7 +46,7 @@ namespace Attendance_Payroll
         // â”€â”€ Fix #5: per-employee scan cooldown (prevents Clock In/Out loop) â”€â”€
         private readonly Dictionary<string, DateTime> _lastScanTime
             = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
-        private const int ScanCooldownSeconds = 8;
+        private const int ScanCooldownSeconds = 5;
 
         // â”€â”€ Fix #1: multi-scan registration state (5 required scans) â”€â”€
         private const int RequiredScans = 5;
@@ -2436,13 +2436,7 @@ namespace Attendance_Payroll
 
             _liveLog.Clear();
             _lastScanTime.Clear();
-            LastMatchCard.Visibility = Visibility.Collapsed;
-            CooldownBanner.Visibility = Visibility.Collapsed;
-
-            // Reset fingerprint preview from any previous session
-            FpScanImageBorder.Visibility = Visibility.Collapsed;
-            ScannerIcon.Visibility = Visibility.Visible;
-            ScanFingerprintImage.Source = null;
+            ResetScanPreview();
 
             // Overlay opens â€” scanner does NOT start yet
             StartAttOverlay.Visibility = Visibility.Visible;
@@ -2603,10 +2597,7 @@ namespace Attendance_Payroll
             ScannerStatusText.Text = "Scanner stopped. Click Start Scanner to resume.";
             ScannerSubText.Text = "";
 
-            // Clear the live fingerprint preview on stop
-            FpScanImageBorder.Visibility = Visibility.Collapsed;
-            ScannerIcon.Visibility = Visibility.Visible;
-            ScanFingerprintImage.Source = null;
+            ResetScanPreview();
             btnStartScanner.IsEnabled = true;
         }
 
@@ -2629,6 +2620,7 @@ namespace Attendance_Payroll
                 _overlayOpen = false;
                 _sessionRunning = false;
                 SetSessionStatus(running: false);
+                ResetScanPreview();
                 LoadAttendanceLogs();
             });
         }
@@ -2655,25 +2647,10 @@ namespace Attendance_Payroll
         // Update session status badge in overlay header
         private void SetSessionStatus(bool running)
         {
-            if (running)
-            {
-                SessionStatusLabel.Text = "LIVE";
-                SessionStatusLabel.Foreground = ThemeManager.GetBrush("SessionLiveLabelBrush");
-                SessionStatusBadge.Background = ThemeManager.GetBrush("SessionLiveBadgeBgBrush");
-                btnStartScanner.IsEnabled = false;
-                btnStopScanner.IsEnabled = true;
-            }
-            else
-            {
-                SessionStatusLabel.Text = "READY";
-                SessionStatusLabel.Foreground = ThemeManager.GetBrush("SessionReadyLabelBrush");
-                SessionStatusBadge.Background = ThemeManager.GetBrush("SessionReadyBadgeBgBrush");
-                btnStartScanner.IsEnabled = true;
-                btnStopScanner.IsEnabled = false;
-            }
+            IsSessionLive = running;
+            btnStartScanner.IsEnabled = !running;
+            btnStopScanner.IsEnabled = running;
         }
-
-        // â”€â”€ Device event handlers (marshal to UI thread) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
         private void OnScannerStatusChanged(object sender, string status)
             => Dispatcher.Invoke(() => ScannerStatusText.Text = status);
@@ -2775,41 +2752,19 @@ namespace Attendance_Payroll
                         LogTime = now
                     });
 
-                    // â”€â”€ Derive display strings for the last-match card â”€â”€â”€â”€â”€â”€â”€â”€
-                    string logLabel, logEmoji;
-                    System.Windows.Media.Brush badgeBg, typeFg;
+                    string logLabel;
                     switch (logType)
                     {
-                        case "IN":
-                            logLabel = "CLOCK IN"; logEmoji = "";
-                            badgeBg = MakeBrush(0x1A, 0x4A, 0x1A);
-                            typeFg = MakeBrush(0x44, 0xCC, 0x44);
-                            break;
-                        case "BREAK_START":
-                            logLabel = "BREAK START"; logEmoji = "";
-                            badgeBg = MakeBrush(0x3A, 0x34, 0x10);
-                            typeFg = MakeBrush(0xFF, 0xDD, 0x44);
-                            break;
-                        case "BREAK_END":
-                            logLabel = "BREAK END"; logEmoji = "";
-                            badgeBg = MakeBrush(0x10, 0x34, 0x3A);
-                            typeFg = MakeBrush(0x44, 0xCC, 0xFF);
-                            break;
-                        case "OUT":
-                        default:
-                            logLabel = "CLOCK OUT"; logEmoji = "";
-                            badgeBg = MakeBrush(0x3A, 0x2A, 0x1A);
-                            typeFg = MakeBrush(0xFF, 0xAA, 0x44);
-                            break;
+                        case "IN": logLabel = "CLOCK IN"; break;
+                        case "BREAK_START": logLabel = "BREAK START"; break;
+                        case "BREAK_END": logLabel = "BREAK END"; break;
+                        default: logLabel = "CLOCK OUT"; break;
                     }
 
-                    LastMatchCard.Visibility = Visibility.Visible;
-                    LastMatchName.Text = string.IsNullOrEmpty(empName) ? empId : empName;
-                    LastMatchDetail.Text =
-                        $"{empId}  |  {now:HH:mm:ss}  |  Confidence: {args.MatchConfidence:F0}%";
-                    LastMatchType.Text = logLabel;
-                    LastMatchBadge.Background = badgeBg;
-                    LastMatchType.Foreground = typeFg;
+                    string capturedLabel = $"Captured {now:HH:mm:ss} | {(string.IsNullOrEmpty(empName) ? empId : empName)} | Confidence: {args.MatchConfidence:F0}%";
+                    ResetScanPreview();
+                    FpImageLabel.Text = capturedLabel;
+                    StartScanPreviewTimer();
 
                     ScannerSubText.Text =
                         $"Recorded: {empName} - {logLabel} at {now:HH:mm:ss}";
@@ -2832,8 +2787,6 @@ namespace Attendance_Payroll
                         if (fpBmp != null)
                         {
                             ScanFingerprintImage.Source = fpBmp;
-                            FpImageLabel.Text =
-                                $"Captured  {now:HH:mm:ss}  |  Conf: {args.MatchConfidence:F0}%";
                             FpScanImageBorder.Visibility = Visibility.Visible;
                             ScannerIcon.Visibility = Visibility.Collapsed;
                         }
