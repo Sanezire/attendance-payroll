@@ -22,6 +22,7 @@ namespace Attendance_Payroll
               ot_rest_day_multiplier              decimal(6,4) NOT NULL DEFAULT 1.3000,
               ot_regular_holiday_multiplier       decimal(6,4) NOT NULL DEFAULT 2.6000,
               ot_special_holiday_multiplier       decimal(6,4) NOT NULL DEFAULT 1.6900,
+              rest_day_worked_multiplier          decimal(6,4) NOT NULL DEFAULT 1.3000,
               regular_holiday_worked_multiplier   decimal(6,4) NOT NULL DEFAULT 2.0000,
               regular_holiday_unworked_multiplier decimal(6,4) NOT NULL DEFAULT 1.0000,
               special_holiday_worked_multiplier   decimal(6,4) NOT NULL DEFAULT 1.3000,
@@ -195,6 +196,7 @@ namespace Attendance_Payroll
                           (effective_date,
                            ot_regular_multiplier, ot_rest_day_multiplier,
                            ot_regular_holiday_multiplier, ot_special_holiday_multiplier,
+                           rest_day_worked_multiplier,
                            regular_holiday_worked_multiplier, regular_holiday_unworked_multiplier,
                            special_holiday_worked_multiplier, night_diff_rate,
                            sss_employee_rate, sss_msc_floor, sss_msc_ceiling, sss_msc_step,
@@ -202,13 +204,14 @@ namespace Attendance_Payroll
                            hdmf_low_rate, hdmf_low_threshold, hdmf_rate, hdmf_max_fund_salary,
                            notes, created_by)
                         VALUES
-                          (@ed, @otr, @otrd, @otrh, @otsh, @rhw, @rhu, @shw, @nd,
+                          (@ed, @otr, @otrd, @otrh, @otsh, @rdw, @rhw, @rhu, @shw, @nd,
                            @sssr, @sssf, @sssc, @ssss, @phr, @phmin, @phmax,
                            @hlr, @hlt, @hr, @hmax, @notes, @by)
                         ON DUPLICATE KEY UPDATE
                            rule_id = LAST_INSERT_ID(rule_id),
                            ot_regular_multiplier = @otr, ot_rest_day_multiplier = @otrd,
                            ot_regular_holiday_multiplier = @otrh, ot_special_holiday_multiplier = @otsh,
+                           rest_day_worked_multiplier = @rdw,
                            regular_holiday_worked_multiplier = @rhw,
                            regular_holiday_unworked_multiplier = @rhu,
                            special_holiday_worked_multiplier = @shw, night_diff_rate = @nd,
@@ -229,6 +232,7 @@ namespace Attendance_Payroll
                         p.AddWithValue("@otrd", rules.OtRestDayMultiplier);
                         p.AddWithValue("@otrh", rules.OtRegularHolidayMultiplier);
                         p.AddWithValue("@otsh", rules.OtSpecialHolidayMultiplier);
+                        p.AddWithValue("@rdw", rules.RestDayWorkedMultiplier);
                         p.AddWithValue("@rhw", rules.RegularHolidayWorkedMultiplier);
                         p.AddWithValue("@rhu", rules.RegularHolidayUnworkedMultiplier);
                         p.AddWithValue("@shw", rules.SpecialHolidayWorkedMultiplier);
@@ -312,6 +316,7 @@ namespace Attendance_Payroll
                 OtRestDayMultiplier = r.GetDecimal("ot_rest_day_multiplier"),
                 OtRegularHolidayMultiplier = r.GetDecimal("ot_regular_holiday_multiplier"),
                 OtSpecialHolidayMultiplier = r.GetDecimal("ot_special_holiday_multiplier"),
+                RestDayWorkedMultiplier = r.GetDecimal("rest_day_worked_multiplier"),
                 RegularHolidayWorkedMultiplier = r.GetDecimal("regular_holiday_worked_multiplier"),
                 RegularHolidayUnworkedMultiplier = r.GetDecimal("regular_holiday_unworked_multiplier"),
                 SpecialHolidayWorkedMultiplier = r.GetDecimal("special_holiday_worked_multiplier"),

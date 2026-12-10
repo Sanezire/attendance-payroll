@@ -328,6 +328,10 @@ namespace Attendance_Payroll
                 Pair($"Overtime ({s.OvertimeHours:0.##} h)", s.OvertimePay),
                 Pair("Regular holiday pay", s.RegularHolidayPay),
                 Pair("Special holiday pay", s.SpecialHolidayPay),
+                Pair("Rest day pay", s.RestDayPay),
+                Pair("Rest day overtime", s.RestDayOvertimePay),
+                Pair("Regular holiday overtime", s.RegularHolidayOvertimePay),
+                Pair("Special holiday overtime", s.SpecialHolidayOvertimePay),
                 Pair("Night differential", s.NightDifferential),
                 Pair("Allowance", s.Allowance),
                 Pair("Bonus", s.Bonus)

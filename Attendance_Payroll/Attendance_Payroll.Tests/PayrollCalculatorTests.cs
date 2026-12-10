@@ -92,10 +92,11 @@ namespace Attendance_Payroll.Tests
 
         private static WorkSchedule Schedule() => new WorkSchedule { WorkingDaysPerMonth = 26, StandardHoursPerDay = 8 };
 
-        private static AttendanceSummaryData Attendance(int daysPresent) => new AttendanceSummaryData
+        private static AttendanceSummaryData Attendance(int daysPresent, decimal contributionRatio = 1m) => new AttendanceSummaryData
         {
             DaysPresent = daysPresent,
-            DaysAbsent = 0
+            DaysAbsent = 0,
+            ContributionRatio = contributionRatio
         };
 
         [Fact]
@@ -115,7 +116,7 @@ namespace Attendance_Payroll.Tests
         public void Compute_SemiMonthly_IsHalfOfMonthly()
         {
             PayrollResult monthly = PayrollCalculator.Compute(Employee(), Attendance(26), Schedule());
-            PayrollResult semi = PayrollCalculator.Compute(Employee(), Attendance(13), Schedule());
+            PayrollResult semi = PayrollCalculator.Compute(Employee(), Attendance(13, 0.5m), Schedule());
 
             Assert.Equal(monthly.BasicSalary / 2m, semi.BasicSalary, 2);
             Assert.Equal(monthly.SSSDeduction / 2m, semi.SSSDeduction, 2);
@@ -129,7 +130,7 @@ namespace Attendance_Payroll.Tests
         [Fact]
         public void Compute_SemiMonthly_ExpectedFigures()
         {
-            PayrollResult r = PayrollCalculator.Compute(Employee(), Attendance(13), Schedule());
+            PayrollResult r = PayrollCalculator.Compute(Employee(), Attendance(13, 0.5m), Schedule());
 
             Assert.Equal(15_000.00m, r.GrossPay, 2);
             Assert.Equal(750.00m, r.SSSDeduction, 2);
@@ -190,6 +191,106 @@ namespace Attendance_Payroll.Tests
             Assert.Equal(2000m, PayrollCalculator.RegularHolidayPay(1000m, true), 2);
             Assert.Equal(0m, PayrollCalculator.SpecialHolidayPay(1000m, false), 2);
             Assert.Equal(1300m, PayrollCalculator.SpecialHolidayPay(1000m, true), 2);
+        }
+
+        [Theory]
+        [InlineData("2026-03-01", "2026-03-31", 1.0)]
+        [InlineData("2026-03-01", "2026-03-15", 0.5)]
+        [InlineData("2026-03-16", "2026-03-31", 0.5)]
+        [InlineData("2026-02-16", "2026-02-28", 0.5)]
+        [InlineData("2026-03-01", "2026-03-10", 0.3226)]
+        [InlineData("2026-03-16", "2026-04-15", 1.0)]
+        public void ContributionRatio_FollowsTheCutOff(string start, string end, double expected)
+        {
+            decimal ratio = PayrollCalculator.ContributionRatio(DateTime.Parse(start), DateTime.Parse(end));
+            Assert.Equal((decimal)expected, ratio, 4);
+        }
+
+        [Fact]
+        public void Compute_Contributions_FollowTheCutOffNotDaysPresent()
+        {
+            var att = new AttendanceSummaryData { DaysPresent = 3, DaysAbsent = 2, ContributionRatio = 0.5m };
+            PayrollResult r = PayrollCalculator.Compute(Employee(), att, Schedule());
+
+            Assert.Equal(750.00m, r.SSSDeduction, 2);
+            Assert.Equal(375.00m, r.PhicDeduction, 2);
+            Assert.Equal(100.00m, r.HDMFDeduction, 2);
+        }
+
+        [Fact]
+        public void Compute_WholeMonthCutOff_TakesFullContributions()
+        {
+            var att = new AttendanceSummaryData { DaysPresent = 3, DaysAbsent = 23, ContributionRatio = 1m };
+            PayrollResult r = PayrollCalculator.Compute(Employee(), att, Schedule());
+
+            Assert.Equal(1_500.00m, r.SSSDeduction, 2);
+            Assert.Equal(750.00m, r.PhicDeduction, 2);
+            Assert.Equal(200.00m, r.HDMFDeduction, 2);
+        }
+
+        [Fact]
+        public void Compute_LateAndUndertimeReduceTaxableIncome()
+        {
+            AttendanceSummaryData att = Attendance(26);
+            att.LateMinutes = 600;
+            att.EarlyDeptMinutes = 120;
+            PayrollResult r = PayrollCalculator.Compute(Employee(), att, Schedule());
+
+            decimal taxable = r.GrossPay - r.LateDeductions - r.UndertimeDeductions
+                            - r.SSSDeduction - r.PhicDeduction - r.HDMFDeduction;
+            Assert.Equal(PayrollCalculator.WithholdingTax(taxable), r.TaxDeduction, 2);
+            Assert.True(r.TaxDeduction < 1_007.50m);
+        }
+
+        [Fact]
+        public void Compute_BonusUpToTheLimit_IsTaxExempt()
+        {
+            PayrollResult baseline = PayrollCalculator.Compute(Employee(), Attendance(26), Schedule());
+            PayrollResult withBonus = PayrollCalculator.Compute(Employee(), Attendance(26), Schedule(), bonus: 20_000m);
+
+            Assert.Equal(baseline.TaxDeduction, withBonus.TaxDeduction, 2);
+            Assert.Equal(baseline.NetPay + 20_000m, withBonus.NetPay, 2);
+        }
+
+        [Fact]
+        public void Compute_BonusAboveTheLimit_TaxesOnlyTheExcess()
+        {
+            PayrollResult r = PayrollCalculator.Compute(Employee(), Attendance(26), Schedule(), bonus: 100_000m);
+
+            Assert.Equal(2_718.33m, r.TaxDeduction, 2);
+        }
+
+        [Fact]
+        public void Compute_DayTypePay_IsAddedToGrossAndCarriedIntoTheResult()
+        {
+            AttendanceSummaryData att = Attendance(26);
+            att.RestDayPay = 1_000m;
+            att.RestDayOvertimePay = 200m;
+            att.RegularHolidayOvertimePay = 300m;
+            att.SpecialHolidayOvertimePay = 400m;
+            PayrollResult r = PayrollCalculator.Compute(Employee(), att, Schedule());
+
+            Assert.Equal(31_900.00m, r.GrossPay, 2);
+            Assert.Equal(1_000m, r.RestDayPay);
+            Assert.Equal(200m, r.RestDayOvertimePay);
+            Assert.Equal(300m, r.RegularHolidayOvertimePay);
+            Assert.Equal(400m, r.SpecialHolidayOvertimePay);
+        }
+
+        [Fact]
+        public void RestDayPay_UsesTheRestDayMultiplier()
+        {
+            Assert.Equal(1_040m, PayrollCalculator.RestDayPay(100m, 8m), 2);
+        }
+
+        [Theory]
+        [InlineData("Regular", 250)]
+        [InlineData("RestDay", 260)]
+        [InlineData("RegularHoliday", 520)]
+        [InlineData("SpecialHoliday", 338)]
+        public void OvertimePay_UsesTheDayTypeMultiplier(string dayType, double expected)
+        {
+            Assert.Equal((decimal)expected, PayrollCalculator.OvertimePay(100m, 2m, dayType), 2);
         }
     }
 }

@@ -139,6 +139,7 @@ namespace Attendance_Payroll
                 Mult("Rest-day OT ×", r => r.OtRestDayMultiplier, (r, v) => r.OtRestDayMultiplier = v),
                 Mult("Regular holiday OT ×", r => r.OtRegularHolidayMultiplier, (r, v) => r.OtRegularHolidayMultiplier = v),
                 Mult("Special holiday OT ×", r => r.OtSpecialHolidayMultiplier, (r, v) => r.OtSpecialHolidayMultiplier = v),
+                Mult("Rest day, worked ×", r => r.RestDayWorkedMultiplier, (r, v) => r.RestDayWorkedMultiplier = v),
                 Mult("Regular holiday, worked ×", r => r.RegularHolidayWorkedMultiplier, (r, v) => r.RegularHolidayWorkedMultiplier = v),
                 Mult("Regular holiday, unworked ×", r => r.RegularHolidayUnworkedMultiplier, (r, v) => r.RegularHolidayUnworkedMultiplier = v),
                 Mult("Special holiday, worked ×", r => r.SpecialHolidayWorkedMultiplier, (r, v) => r.SpecialHolidayWorkedMultiplier = v),

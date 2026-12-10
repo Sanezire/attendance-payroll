@@ -23,6 +23,7 @@ namespace Attendance_Payroll
         public decimal OtRestDayMultiplier { get; set; } = 1.30m;
         public decimal OtRegularHolidayMultiplier { get; set; } = 2.60m;
         public decimal OtSpecialHolidayMultiplier { get; set; } = 1.69m;
+        public decimal RestDayWorkedMultiplier { get; set; } = 1.30m;
 
         // Holiday pay multipliers (applied to the daily rate)
         public decimal RegularHolidayWorkedMultiplier { get; set; } = 2.00m;
@@ -81,6 +82,7 @@ namespace Attendance_Payroll
             NonNegative(errors, OtRestDayMultiplier, "Rest-day OT multiplier");
             NonNegative(errors, OtRegularHolidayMultiplier, "Regular-holiday OT multiplier");
             NonNegative(errors, OtSpecialHolidayMultiplier, "Special-holiday OT multiplier");
+            NonNegative(errors, RestDayWorkedMultiplier, "Rest-day worked multiplier");
             NonNegative(errors, RegularHolidayWorkedMultiplier, "Regular holiday (worked) multiplier");
             NonNegative(errors, RegularHolidayUnworkedMultiplier, "Regular holiday (unworked) multiplier");
             NonNegative(errors, SpecialHolidayWorkedMultiplier, "Special holiday (worked) multiplier");

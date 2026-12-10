@@ -213,6 +213,10 @@ namespace Attendance_Payroll
                                 OvertimePay = Dec(r, "overtime_pay"),
                                 RegularHolidayPay = Dec(r, "regular_holiday_pay"),
                                 SpecialHolidayPay = Dec(r, "special_holiday_pay"),
+                                RestDayPay = Dec(r, "rest_day_pay"),
+                                RestDayOvertimePay = Dec(r, "rest_day_ot_pay"),
+                                RegularHolidayOvertimePay = Dec(r, "regular_holiday_ot_pay"),
+                                SpecialHolidayOvertimePay = Dec(r, "special_holiday_ot_pay"),
                                 NightDifferential = Dec(r, "night_differential"),
                                 Allowance = Dec(r, "allowance"),
                                 Bonus = Dec(r, "bonus"),
@@ -312,6 +316,10 @@ namespace Attendance_Payroll
         public decimal OvertimePay { get; set; }
         public decimal RegularHolidayPay { get; set; }
         public decimal SpecialHolidayPay { get; set; }
+        public decimal RestDayPay { get; set; }
+        public decimal RestDayOvertimePay { get; set; }
+        public decimal RegularHolidayOvertimePay { get; set; }
+        public decimal SpecialHolidayOvertimePay { get; set; }
         public decimal NightDifferential { get; set; }
         public decimal Allowance { get; set; }
         public decimal Bonus { get; set; }

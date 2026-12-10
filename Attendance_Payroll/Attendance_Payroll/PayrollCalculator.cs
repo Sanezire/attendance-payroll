@@ -11,6 +11,8 @@ namespace Attendance_Payroll
     // ─────────────────────────────────────────────────────────────────
     public static class PayrollCalculator
     {
+        public const decimal TaxExemptBonusLimit = 90_000m;
+
         // ══ Rate Helpers ══════════════════════════════════════════════
 
         public static decimal DailyRate(decimal monthlyRate, int workingDaysPerMonth = 26)
@@ -47,6 +49,30 @@ namespace Attendance_Payroll
             else if (dayType == "SpecialHoliday") multiplier = rules.OtSpecialHolidayMultiplier;
             else multiplier = rules.OtRegularMultiplier;  // regular weekday OT
             return hourlyRate * multiplier * otHours;
+        }
+
+        public static decimal RestDayPay(decimal hourlyRate, decimal hoursWorked, PayrollRules rules = null)
+        {
+            rules = rules ?? PayrollRules.Defaults();
+            return hourlyRate * rules.RestDayWorkedMultiplier * hoursWorked;
+        }
+
+        public static decimal ContributionRatio(DateTime start, DateTime end)
+        {
+            start = start.Date;
+            end = end.Date;
+            if (end < start) return 1m;
+
+            if (start.Year == end.Year && start.Month == end.Month)
+            {
+                int daysInMonth = DateTime.DaysInMonth(start.Year, start.Month);
+                if (start.Day == 1 && end.Day == daysInMonth) return 1m;
+                if (start.Day == 1 && end.Day == 15) return 0.5m;
+                if (start.Day == 16 && end.Day == daysInMonth) return 0.5m;
+                return Math.Round((decimal)((end - start).Days + 1) / daysInMonth, 4);
+            }
+
+            return Math.Min(1m, Math.Round((decimal)((end - start).Days + 1) / 30m, 4));
         }
 
         // Regular holiday: worked vs. unworked (paid) multipliers
@@ -178,8 +204,8 @@ namespace Attendance_Payroll
         // BUG 2 — full monthly gov contributions on a short period:
         //   SSS/PhilHealth/Pag-IBIG are monthly figures. A semi-monthly or
         //   short period would be wiped out by the full monthly deduction.
-        //   Fix: contributions are scaled by (periodDays / workingDaysPerMonth).
-        //   A full 26-day month gives ratio = 1.0 (unchanged).
+        //   Fix: contributions are scaled by the cut-off ratio (1 for a whole
+        //   month, 0.5 for a semi-monthly period).
         //
         public static PayrollResult Compute(
             EmployeeInfo emp,
@@ -208,6 +234,10 @@ namespace Attendance_Payroll
                              + leavePay
                              + att.RegularHolidayPay
                              + att.SpecialHolidayPay
+                             + att.RestDayPay
+                             + att.RestDayOvertimePay
+                             + att.RegularHolidayOvertimePay
+                             + att.SpecialHolidayOvertimePay
                              + att.NightDifferential
                              + allowance
                              + bonus;
@@ -217,20 +247,14 @@ namespace Attendance_Payroll
             decimal undertimeDed = UndertimeDeduction(att.EarlyDeptMinutes, perMin);
             decimal absenceDed = 0m;  // BUG 1 FIX: removed; basic salary already handles this
 
-            // Prorate government contributions to the actual period length.
-            // periodDays = schedulable working days in this specific period.
-            // A full 26-day month gives ratio = 1.0 (no change to contributions).
-            // A 13-day semi-monthly period gives ratio ≈ 0.5 (contributions halved).
-            int periodDays = att.PeriodWorkingDays > 0 ? att.PeriodWorkingDays : att.DaysPresent + att.DaysAbsent;
-            decimal periodRatio = (periodDays > 0 && sched.WorkingDaysPerMonth > 0)
-                ? Math.Min(1m, (decimal)periodDays / (decimal)sched.WorkingDaysPerMonth)
-                : 1m;
+            decimal periodRatio = att.ContributionRatio > 0m ? Math.Min(1m, att.ContributionRatio) : 1m;
 
             decimal sss = Math.Round(SSSEmployeeShare(emp.MonthlyRate, rules) * periodRatio, 2);
             decimal phic = Math.Round(PhilHealthEmployeeShare(emp.MonthlyRate, rules) * periodRatio, 2);
             decimal hdmf = Math.Round(HDMFEmployeeShare(emp.MonthlyRate, rules) * periodRatio, 2);
 
-            decimal taxableIncome = grossPay - sss - phic - hdmf;
+            decimal exemptBonus = Math.Min(Math.Max(0m, bonus), TaxExemptBonusLimit);
+            decimal taxableIncome = Math.Max(0m, grossPay - exemptBonus - lateDed - undertimeDed - sss - phic - hdmf);
             decimal tax = periodRatio > 0m
                 ? Math.Round(WithholdingTax(taxableIncome / periodRatio, rules) * periodRatio, 2)
                 : 0m;
@@ -247,6 +271,10 @@ namespace Attendance_Payroll
                 OvertimePay = overtimePay,
                 RegularHolidayPay = att.RegularHolidayPay,
                 SpecialHolidayPay = att.SpecialHolidayPay,
+                RestDayPay = att.RestDayPay,
+                RestDayOvertimePay = att.RestDayOvertimePay,
+                RegularHolidayOvertimePay = att.RegularHolidayOvertimePay,
+                SpecialHolidayOvertimePay = att.SpecialHolidayOvertimePay,
                 NightDifferential = att.NightDifferential,
                 Allowance = allowance,
                 Bonus = bonus,
@@ -284,11 +312,15 @@ namespace Attendance_Payroll
         public decimal OvertimeHours { get; set; }
         public decimal RegularHours { get; set; }
         public decimal LeaveDays { get; set; }
-        public int PeriodWorkingDays { get; set; }
+        public decimal ContributionRatio { get; set; }
         // These are computed & stored by BuildAttendanceSummary if needed,
         // or zeroed and overridden by a holiday-aware pass.
         public decimal RegularHolidayPay { get; set; }
         public decimal SpecialHolidayPay { get; set; }
+        public decimal RestDayPay { get; set; }
+        public decimal RestDayOvertimePay { get; set; }
+        public decimal RegularHolidayOvertimePay { get; set; }
+        public decimal SpecialHolidayOvertimePay { get; set; }
         public decimal NightDifferential { get; set; }
     }
 
@@ -303,6 +335,10 @@ namespace Attendance_Payroll
         public decimal OvertimePay { get; set; }
         public decimal RegularHolidayPay { get; set; }
         public decimal SpecialHolidayPay { get; set; }
+        public decimal RestDayPay { get; set; }
+        public decimal RestDayOvertimePay { get; set; }
+        public decimal RegularHolidayOvertimePay { get; set; }
+        public decimal SpecialHolidayOvertimePay { get; set; }
         public decimal NightDifferential { get; set; }
         public decimal Allowance { get; set; }
         public decimal Bonus { get; set; }
