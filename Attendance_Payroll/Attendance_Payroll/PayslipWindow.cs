@@ -24,47 +24,92 @@ namespace Attendance_Payroll
             _title = title;
 
             Title = title;
-            Width = 900;
+            Width = 960;
             Height = 900;
+            MinWidth = 720;
+            MinHeight = 520;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
             SetResourceReference(BackgroundProperty, "ContentBgBrush");
 
             var root = new DockPanel();
 
-            var bar = new DockPanel { Margin = new Thickness(16, 12, 16, 12), LastChildFill = false };
-            var heading = new TextBlock
+            var barHost = new Border
             {
-                Text = title + $"  ·  {slips.Count} payslip{(slips.Count == 1 ? "" : "s")}",
+                Padding = new Thickness(20, 14, 20, 14),
+                BorderThickness = new Thickness(0, 0, 0, 1)
+            };
+            barHost.SetResourceReference(Border.BackgroundProperty, "GridHeaderBgBrush");
+            barHost.SetResourceReference(Border.BorderBrushProperty, "LineBrush");
+
+            var bar = new Grid();
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            var heading = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            var headingMain = new TextBlock
+            {
+                Text = title,
                 FontSize = 15,
                 FontWeight = FontWeights.SemiBold,
-                VerticalAlignment = VerticalAlignment.Center
+                TextTrimming = TextTrimming.CharacterEllipsis
             };
-            heading.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
-            DockPanel.SetDock(heading, Dock.Left);
+            headingMain.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+            var headingSub = new TextBlock
+            {
+                Text = slips.Count + (slips.Count == 1 ? " payslip" : " payslips"),
+                FontSize = 11,
+                Margin = new Thickness(0, 2, 0, 0)
+            };
+            headingSub.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
+            heading.Children.Add(headingMain);
+            heading.Children.Add(headingSub);
+            Grid.SetColumn(heading, 0);
             bar.Children.Add(heading);
+
+            var reader = new FlowDocumentScrollViewer
+            {
+                IsToolBarVisible = false,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Padding = new Thickness(0, 24, 0, 24)
+            };
+            reader.SetResourceReference(Control.BackgroundProperty, "ContentBgBrush");
+
+            var document = PayslipDocument.Build(slips, 760, true);
+            document.PageWidth = double.NaN;
+            document.MaxPageWidth = 840;
+            reader.Document = document;
+
+            if (slips.Count > 1)
+            {
+                var jump = new ComboBox { Width = 240, Height = 36, Margin = new Thickness(0, 0, 12, 0), VerticalContentAlignment = VerticalAlignment.Center };
+                foreach (var slip in slips)
+                    jump.Items.Add(string.IsNullOrWhiteSpace(slip.EmployeeName) ? slip.EmployeeId : slip.EmployeeName);
+                jump.SelectionChanged += (sender, args) =>
+                {
+                    var sections = document.Blocks.OfType<Section>().ToList();
+                    if (jump.SelectedIndex >= 0 && jump.SelectedIndex < sections.Count)
+                        sections[jump.SelectedIndex].BringIntoView();
+                };
+                Grid.SetColumn(jump, 1);
+                bar.Children.Add(jump);
+            }
 
             var print = new Button
             {
                 Content = "Print / Save as PDF",
                 Height = 36,
-                Padding = new Thickness(16, 0, 16, 0),
-                Foreground = Brushes.White
+                Padding = new Thickness(18, 0, 18, 0)
             };
-            if (TryFindResource("EmpActionBtn") is Style btnStyle) print.Style = btnStyle;
-            print.SetResourceReference(Control.BackgroundProperty, "AccentBrush");
-            print.Foreground = Brushes.White;
+            print.SetResourceReference(FrameworkElement.StyleProperty, "AccentButton");
             print.Click += Print_Click;
-            DockPanel.SetDock(print, Dock.Right);
+            Grid.SetColumn(print, 2);
             bar.Children.Add(print);
 
-            DockPanel.SetDock(bar, Dock.Top);
-            root.Children.Add(bar);
-
-            var reader = new FlowDocumentReader
-            {
-                ViewingMode = FlowDocumentReaderViewingMode.Scroll,
-                Document = PayslipDocument.Build(slips, 760)
-            };
+            barHost.Child = bar;
+            DockPanel.SetDock(barHost, Dock.Top);
+            root.Children.Add(barHost);
             root.Children.Add(reader);
 
             Content = root;
@@ -105,7 +150,7 @@ namespace Attendance_Payroll
         private static readonly Brush Rule = new SolidColorBrush(Color.FromRgb(0xD5, 0xD9, 0xDE));
         private static readonly Brush DraftRed = new SolidColorBrush(Color.FromRgb(0xC6, 0x28, 0x28));
 
-        public static FlowDocument Build(IList<PayslipData> slips, double contentWidth)
+        public static FlowDocument Build(IList<PayslipData> slips, double contentWidth, bool preview = false)
         {
             var doc = new FlowDocument
             {
@@ -120,8 +165,19 @@ namespace Attendance_Payroll
 
             for (int i = 0; i < slips.Count; i++)
             {
+                if (preview && i > 0)
+                {
+                    doc.Blocks.Add(new Paragraph(new Run(" "))
+                    {
+                        FontSize = 2,
+                        Margin = new Thickness(0, 36, 0, 36),
+                        BorderBrush = Rule,
+                        BorderThickness = new Thickness(0, 3, 0, 0)
+                    });
+                }
+
                 var section = BuildSlip(slips[i]);
-                section.BreakPageBefore = i > 0;
+                section.BreakPageBefore = !preview && i > 0;
                 doc.Blocks.Add(section);
             }
             return doc;
@@ -146,14 +202,19 @@ namespace Attendance_Payroll
             sec.Blocks.Add(new Paragraph(new Run("TTP Attendance & Payroll"))
             { Foreground = Muted, FontSize = 11, Margin = new Thickness(0) });
             sec.Blocks.Add(new Paragraph(new Run("PAYSLIP"))
-            { FontSize = 22, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 2) });
+            { FontSize = 24, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 2) });
             string payDate = s.PayDate.HasValue ? s.PayDate.Value.ToString("MMM d, yyyy") : "not set";
             sec.Blocks.Add(new Paragraph(new Run(
                 $"{s.PeriodName}  ·  {s.StartDate:MMM d} – {s.EndDate:MMM d, yyyy}  ·  Pay date {payDate}"))
-            { Foreground = Muted, Margin = new Thickness(0, 0, 0, 12) });
+            {
+                Foreground = Muted,
+                Margin = new Thickness(0, 0, 0, 14),
+                Padding = new Thickness(0, 0, 0, 12),
+                BorderBrush = Rule,
+                BorderThickness = new Thickness(0, 0, 0, 1)
+            });
 
-            // Employee details
-            var info = NewTable(4, new[] { 1.0, 1.6, 1.0, 1.4 });
+            var info = NewTable(5, new[] { 0.9, 1.3, 0.15, 0.9, 1.3 });
             AddInfoRow(info, "Employee", s.EmployeeName, "Employee ID", s.EmployeeId);
             AddInfoRow(info, "Position", s.Position, "TIN", s.TinNo);
             AddInfoRow(info, "SSS No.", s.SssNo, "PhilHealth No.", s.PhilHealthNo);
@@ -186,8 +247,8 @@ namespace Attendance_Payroll
                 Pair("Other", s.OtherDeductions)
             }.Where(p => p.Key != null).ToList();
 
-            var money = NewTable(5, new[] { 1.6, 1.0, 0.15, 1.6, 1.0 });
-            money.Margin = new Thickness(0, 14, 0, 0);
+            var money = NewTable(5, new[] { 1.45, 0.75, 0.15, 1.45, 0.75 });
+            money.Margin = new Thickness(0, 18, 0, 0);
             var group = new TableRowGroup();
             money.RowGroups.Add(group);
 
@@ -227,8 +288,19 @@ namespace Attendance_Payroll
                 TextAlignment = TextAlignment.Right
             };
             net.Inlines.Add(new Run("NET PAY   ") { Foreground = Muted, FontWeight = FontWeights.SemiBold });
-            net.Inlines.Add(new Run(Peso(s.NetPay)) { FontSize = 20, FontWeight = FontWeights.Bold });
+            net.Inlines.Add(new Run(Peso(s.NetPay))
+            {
+                FontSize = 22,
+                FontWeight = FontWeights.Bold,
+                Foreground = s.NetPay < 0m ? DraftRed : Ink
+            });
             sec.Blocks.Add(net);
+
+            if (s.NetPay < 0m)
+            {
+                sec.Blocks.Add(new Paragraph(new Run("Deductions are higher than earnings, so net pay is negative. Review this payslip before approving."))
+                { Foreground = DraftRed, FontSize = 11, Margin = new Thickness(0, 6, 0, 0), TextAlignment = TextAlignment.Right });
+            }
 
             sec.Blocks.Add(new Paragraph(new Run(
                 $"Attendance: {s.DaysPresent} day(s) present, {s.DaysAbsent} absent, " +
@@ -278,6 +350,7 @@ namespace Attendance_Payroll
             var row = new TableRow();
             row.Cells.Add(Cell(l1, muted: true));
             row.Cells.Add(Cell(string.IsNullOrWhiteSpace(v1) ? "—" : v1, bold: true));
+            row.Cells.Add(Cell(""));
             row.Cells.Add(Cell(l2, muted: true));
             row.Cells.Add(Cell(string.IsNullOrWhiteSpace(v2) ? "—" : v2, bold: true));
             t.RowGroups[0].Rows.Add(row);
@@ -310,6 +383,6 @@ namespace Attendance_Payroll
             return cell;
         }
 
-        private static string Peso(decimal v) => "₱" + v.ToString("N2");
+        private static string Peso(decimal v) => v < 0m ? "-₱" + (-v).ToString("N2") : "₱" + v.ToString("N2");
     }
 }
