@@ -24,8 +24,8 @@ namespace Attendance_Payroll
             _title = title;
 
             Title = title;
-            Width = 960;
-            Height = 900;
+            Width = 860;
+            Height = 760;
             MinWidth = 720;
             MinHeight = 520;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -78,7 +78,7 @@ namespace Attendance_Payroll
 
             var document = PayslipDocument.Build(slips, 760, true);
             document.PageWidth = double.NaN;
-            document.MaxPageWidth = 840;
+            document.MaxPageWidth = 800;
             reader.Document = document;
 
             if (slips.Count > 1)
