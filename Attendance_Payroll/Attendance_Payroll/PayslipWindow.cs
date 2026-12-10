@@ -3,8 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Documents;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
+using System.Windows.Shell;
+using Attendance.Shared;
 
 namespace Attendance_Payroll
 {
@@ -29,9 +35,81 @@ namespace Attendance_Payroll
             MinWidth = 720;
             MinHeight = 520;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            SetResourceReference(BackgroundProperty, "ContentBgBrush");
+            SetResourceReference(BackgroundProperty, "AppBgBrush");
+            SetResourceReference(ForegroundProperty, "TextPrimaryBrush");
+            SetResourceReference(FontFamilyProperty, "AppFont");
+            Icon = new BitmapImage(new Uri("pack://application:,,,/TTP.png"));
+
+            WindowChrome.SetWindowChrome(this, new WindowChrome
+            {
+                CaptionHeight = 40,
+                ResizeBorderThickness = new Thickness(6),
+                GlassFrameThickness = new Thickness(0),
+                UseAeroCaptionButtons = false,
+                CornerRadius = new CornerRadius(0)
+            });
+
+            NameScope.SetNameScope(this, new NameScope());
+            var layout = new Grid { ClipToBounds = true };
+            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            RegisterName("RootLayout", layout);
+
+            var backdrop = new ContentControl();
+            backdrop.SetResourceReference(FrameworkElement.StyleProperty, "BackdropShapes");
+            Grid.SetRowSpan(backdrop, 2);
+            layout.Children.Add(backdrop);
+
+            var titleBar = new Grid { Height = 40 };
+            var titleLine = new Border { BorderThickness = new Thickness(0, 0, 0, 1) };
+            titleLine.SetResourceReference(Border.BorderBrushProperty, "LineBrush");
+            titleBar.Children.Add(titleLine);
+
+            var titleLeft = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(12, 0, 0, 0),
+                IsHitTestVisible = false
+            };
+            var logoHost = new Border
+            {
+                Width = 28,
+                Height = 20,
+                CornerRadius = new CornerRadius(5),
+                Background = Brushes.White
+            };
+            var logo = new Image
+            {
+                Source = new BitmapImage(new Uri("pack://application:,,,/TTP.png")),
+                Stretch = Stretch.Uniform,
+                Margin = new Thickness(2)
+            };
+            RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
+            logoHost.Child = logo;
+            var titleText = new TextBlock
+            {
+                Text = title,
+                FontSize = 12,
+                Margin = new Thickness(10, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            titleText.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondaryBrush");
+            titleLeft.Children.Add(logoHost);
+            titleLeft.Children.Add(titleText);
+            titleBar.Children.Add(titleLeft);
+
+            var captions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            captions.Children.Add(CaptionButton("CaptionButton", SystemCommands.MinimizeWindowCommand, "M0,5 H10", null));
+            captions.Children.Add(CaptionButton("CaptionButton", SystemCommands.MaximizeWindowCommand, "M0.5,0.5 H9.5 V9.5 H0.5 Z", "MaximizeGlyph"));
+            captions.Children.Add(CaptionButton("CaptionCloseButton", SystemCommands.CloseWindowCommand, "M0,0 L10,10 M10,0 L0,10", null));
+            titleBar.Children.Add(captions);
+            layout.Children.Add(titleBar);
 
             var root = new DockPanel();
+            root.SetResourceReference(DockPanel.BackgroundProperty, "ContentBgBrush");
+            Grid.SetRow(root, 1);
+            layout.Children.Add(root);
 
             var barHost = new Border
             {
@@ -112,7 +190,29 @@ namespace Attendance_Payroll
             root.Children.Add(barHost);
             root.Children.Add(reader);
 
-            Content = root;
+            Content = layout;
+
+            WindowChromeSupport.Attach(this);
+            Loaded += (sender, args) => ThemeManager.ApplyToWindow(this);
+        }
+
+        private Button CaptionButton(string styleKey, ICommand command, string glyph, string glyphName)
+        {
+            var button = new Button { Command = command };
+            button.SetResourceReference(FrameworkElement.StyleProperty, styleKey);
+            var path = new Path
+            {
+                Data = Geometry.Parse(glyph),
+                StrokeThickness = 1,
+                SnapsToDevicePixels = true
+            };
+            path.SetBinding(Shape.StrokeProperty, new Binding("Foreground")
+            {
+                RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor, typeof(Button), 1)
+            });
+            if (glyphName != null) RegisterName(glyphName, path);
+            button.Content = path;
+            return button;
         }
 
         private void Print_Click(object sender, RoutedEventArgs e)
