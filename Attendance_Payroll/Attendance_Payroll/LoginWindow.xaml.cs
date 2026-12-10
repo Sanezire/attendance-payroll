@@ -212,7 +212,8 @@ namespace Attendance_Payroll
                 DatabaseHelper.UpdateLastLogin(DatabaseHelper.CurrentUserId);
                 if (isBiometric)
                 {
-                    RememberedLogin.Clear();
+                    if (chkRememberMe.IsChecked == true) RememberedLogin.Save();
+                    else RememberedLogin.Clear();
                     DatabaseHelper.LogActivity("Biometric Login",
                         $"User {DatabaseHelper.CurrentUsername} signed in via fingerprint " +
                         $"(confidence {matchConfidence:F1}%).");
