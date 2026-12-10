@@ -12,6 +12,9 @@ namespace Attendance_Payroll
         private int _empPageSize = 10;
         private int _empPageCount = 1;
         private string _empSortColumn = "employee_id";
+        private string _empStatus = "All";
+        private string _empFingerprint = "Any";
+        private bool _empChipSync;
         private bool _empSortDesc;
         private readonly Dictionary<string, string> _empHeaderNames = new Dictionary<string, string>();
 
@@ -79,7 +82,7 @@ namespace Attendance_Payroll
         }
 
         // Shown over the table when the current search/filter matches nobody.
-        private void UpdateEmployeeEmptyState(int total, string search, string statusFilter)
+        private void UpdateEmployeeEmptyState(int total, string search, string statusFilter, string fingerprintFilter)
         {
             if (total > 0)
             {
@@ -89,6 +92,7 @@ namespace Attendance_Payroll
 
             bool hasSearch = !string.IsNullOrWhiteSpace(search);
             bool hasStatus = statusFilter == "Active" || statusFilter == "Inactive";
+            bool hasFingerprint = fingerprintFilter == "Enrolled" || fingerprintFilter == "NotEnrolled";
 
             if (hasSearch)
             {
@@ -97,11 +101,18 @@ namespace Attendance_Payroll
                 btnEmpClearFilters.Content = "Clear search";
                 btnEmpClearFilters.Visibility = Visibility.Visible;
             }
-            else if (hasStatus)
+            else if (hasStatus && !hasFingerprint)
             {
                 EmpEmptyTitle.Text = "No " + statusFilter.ToLowerInvariant() + " employees";
                 EmpEmptyHint.Text = "Change the status filter to see everyone.";
                 btnEmpClearFilters.Content = "Show all employees";
+                btnEmpClearFilters.Visibility = Visibility.Visible;
+            }
+            else if (hasFingerprint)
+            {
+                EmpEmptyTitle.Text = "No employees match these filters";
+                EmpEmptyHint.Text = "Change the status or fingerprint chips to see more.";
+                btnEmpClearFilters.Content = "Clear filters";
                 btnEmpClearFilters.Visibility = Visibility.Visible;
             }
             else
@@ -118,7 +129,7 @@ namespace Attendance_Payroll
         {
             _empPage = 1;
             txtSearch.Clear();
-            cmbStatusFilter.SelectedIndex = 0;
+            SetEmployeeChips("All", "Any");
             LoadEmployees("");
         }
 
@@ -169,9 +180,10 @@ namespace Attendance_Payroll
             EmployeeInfo.MaskSalary = !EmployeeInfo.MaskSalary;
             lblSalaryToggle.Text = EmployeeInfo.MaskSalary ? "Show rates" : "Hide rates";
 
-            var selected = dgEmployees.SelectedItem;
+            var selected = new List<object>();
+            foreach (var item in dgEmployees.SelectedItems) selected.Add(item);
             dgEmployees.Items.Refresh();
-            if (selected != null) dgEmployees.SelectedItem = selected;
+            foreach (var item in selected) dgEmployees.SelectedItems.Add(item);
         }
 
         // ---- Double-click a row to edit; hover icons on the row ----

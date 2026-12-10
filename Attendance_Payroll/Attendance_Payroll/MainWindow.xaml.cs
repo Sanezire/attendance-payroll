@@ -1284,20 +1284,20 @@ namespace Attendance_Payroll
 
         private void LoadEmployees(string search = "")
         {
-            string filter = (cmbStatusFilter?.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "All";
+            string filter = _empStatus;
             try
             {
                 int total;
-                var employees = DatabaseHelper.GetEmployeesPage(search, filter, _empPage, _empPageSize, out total, _empSortColumn, _empSortDesc);
+                var employees = DatabaseHelper.GetEmployeesPage(search, filter, _empPage, _empPageSize, out total, _empSortColumn, _empSortDesc, _empFingerprint);
                 int pages = Math.Max(1, (int)Math.Ceiling(total / (double)_empPageSize));
                 if (_empPage > pages)
                 {
                     _empPage = pages;
-                    employees = DatabaseHelper.GetEmployeesPage(search, filter, _empPage, _empPageSize, out total, _empSortColumn, _empSortDesc);
+                    employees = DatabaseHelper.GetEmployeesPage(search, filter, _empPage, _empPageSize, out total, _empSortColumn, _empSortDesc, _empFingerprint);
                 }
                 dgEmployees.ItemsSource = employees;
                 UpdateEmployeePager(total, pages, employees.Count);
-                UpdateEmployeeEmptyState(total, search, filter);
+                UpdateEmployeeEmptyState(total, search, filter, _empFingerprint);
                 UpdateEmployeeSortIndicators();
             }
             catch (Exception ex)
@@ -1307,12 +1307,6 @@ namespace Attendance_Payroll
             }
         }
 
-        private void CmbStatusFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            if (dgEmployees == null) return;
-            _empPage = 1;
-            LoadEmployees(txtSearch?.Text ?? "");
-        }
 
         private void TxtSearch_TextChanged(object sender, TextChangedEventArgs e)
         {
@@ -1333,7 +1327,8 @@ namespace Attendance_Payroll
 
         private void DgEmployees_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            _selectedEmployee = dgEmployees.SelectedItem as EmployeeInfo;
+            _selectedEmployee = dgEmployees.SelectedItems.Count == 1 ? dgEmployees.SelectedItem as EmployeeInfo : null;
+            UpdateEmployeeBulkBar();
             bool has = _selectedEmployee != null;
             btnEditEmp.IsEnabled = has;
             btnToggleActive.IsEnabled = has;

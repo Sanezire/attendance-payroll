@@ -842,12 +842,13 @@ namespace Attendance_Payroll
         // Columns the Employees table may be sorted by (whitelist: never put user text in ORDER BY).
         private static readonly HashSet<string> EmployeeSortColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
         {
-            "employee_id", "first_name", "last_name", "position", "gender",
+            "employee_id", "full_name", "first_name", "last_name", "position", "gender",
             "date_hired", "phone_number", "monthly_rate", "is_active", "has_fingerprint"
         };
 
         public static List<EmployeeInfo> GetEmployeesPage(string search, string statusFilter, int page, int pageSize, out int totalCount,
-                                                          string sortColumn = null, bool sortDescending = false)
+                                                          string sortColumn = null, bool sortDescending = false,
+                                                          string fingerprintFilter = null)
         {
             var list = new List<EmployeeInfo>();
             totalCount = 0;
@@ -857,7 +858,10 @@ namespace Attendance_Payroll
             string orderBy = "employee_id";
             if (!string.IsNullOrEmpty(sortColumn) && EmployeeSortColumns.Contains(sortColumn))
             {
-                orderBy = sortColumn.ToLowerInvariant() + (sortDescending ? " DESC" : " ASC");
+                string direction = sortDescending ? " DESC" : " ASC";
+                orderBy = string.Equals(sortColumn, "full_name", StringComparison.OrdinalIgnoreCase)
+                    ? "first_name" + direction + ", last_name" + direction
+                    : sortColumn.ToLowerInvariant() + direction;
                 if (!string.Equals(sortColumn, "employee_id", StringComparison.OrdinalIgnoreCase))
                     orderBy += ", employee_id";
             }
@@ -865,12 +869,16 @@ namespace Attendance_Payroll
             string where = " WHERE 1=1";
             if (statusFilter == "Active") where += " AND is_active = 1";
             if (statusFilter == "Inactive") where += " AND is_active = 0";
+            const string enrolledSql = "EXISTS (SELECT 1 FROM biometric_templates bt WHERE bt.employee_id = employee_infos.employee_id AND bt.is_active = 1)";
+            if (fingerprintFilter == "Enrolled") where += " AND " + enrolledSql;
+            if (fingerprintFilter == "NotEnrolled") where += " AND NOT " + enrolledSql;
             bool hasSearch = !string.IsNullOrWhiteSpace(search);
             if (hasSearch)
             {
                 where += @" AND (employee_id  LIKE @s
                            OR first_name   LIKE @s
                            OR last_name    LIKE @s
+                           OR CONCAT(first_name, ' ', last_name) LIKE @s
                            OR position     LIKE @s
                            OR phone_number LIKE @s)";
             }
