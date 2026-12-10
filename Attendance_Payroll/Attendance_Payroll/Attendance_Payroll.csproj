@@ -117,6 +117,9 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
+    <Compile Include="AttendanceFlags.cs" />
+    <Compile Include="AttendancePaging.cs" />
+    <Compile Include="AttendanceTools.cs" />
     <Compile Include="DashboardCharts.cs" />
     <Compile Include="DashboardInsights.cs" />
     <Compile Include="EmployeePaging.cs" />

@@ -97,6 +97,9 @@ namespace Attendance_Payroll
         public string Notes { get; set; }
         public bool IsVerified { get; set; }
         public string SyncStatus { get; set; }
+        public string LateTip { get; set; }
+        public string NoClockOutTip { get; set; }
+        public string OvertimeTip { get; set; }
 
         // ── Display helpers ──
         public string LogDateStr => LogTime.ToString("yyyy-MM-dd");
@@ -1102,21 +1105,122 @@ namespace Attendance_Payroll
                     {
                         while (r.Read())
                         {
-                            list.Add(new AttendanceLog
-                            {
-                                LogId = r.GetInt64("log_id"),
-                                EmployeeId = r.GetString("employee_id"),
-                                EmployeeName = r.IsDBNull(r.GetOrdinal("emp_name")) ? "" : r.GetString("emp_name"),
-                                DeviceId = r.GetInt32("device_id"),
-                                LogType = r.GetString("log_type"),
-                                LogTime = r.GetDateTime("log_time"),
-                                VerificationMethod = r.IsDBNull(r.GetOrdinal("verification_method")) ? "Manual" : r.GetString("verification_method"),
-                                ConfidenceScore = r.IsDBNull(r.GetOrdinal("confidence_score")) ? (decimal?)null : r.GetDecimal("confidence_score"),
-                                Notes = r.IsDBNull(r.GetOrdinal("notes")) ? "" : r.GetString("notes"),
-                                IsVerified = !r.IsDBNull(r.GetOrdinal("is_verified")) && r.GetBoolean("is_verified"),
-                                SyncStatus = r.IsDBNull(r.GetOrdinal("sync_status")) ? "Pending" : r.GetString("sync_status")
-                            });
+                            list.Add(MapAttendanceLog(r));
                         }
+                    }
+                }
+            }
+            return list;
+        }
+
+        private static AttendanceLog MapAttendanceLog(MySqlDataReader r)
+        {
+            return new AttendanceLog
+            {
+                LogId = r.GetInt64("log_id"),
+                EmployeeId = r.GetString("employee_id"),
+                EmployeeName = r.IsDBNull(r.GetOrdinal("emp_name")) ? "" : r.GetString("emp_name"),
+                DeviceId = r.GetInt32("device_id"),
+                LogType = r.GetString("log_type"),
+                LogTime = r.GetDateTime("log_time"),
+                VerificationMethod = r.IsDBNull(r.GetOrdinal("verification_method")) ? "Manual" : r.GetString("verification_method"),
+                ConfidenceScore = r.IsDBNull(r.GetOrdinal("confidence_score")) ? (decimal?)null : r.GetDecimal("confidence_score"),
+                Notes = r.IsDBNull(r.GetOrdinal("notes")) ? "" : r.GetString("notes"),
+                IsVerified = !r.IsDBNull(r.GetOrdinal("is_verified")) && r.GetBoolean("is_verified"),
+                SyncStatus = r.IsDBNull(r.GetOrdinal("sync_status")) ? "Pending" : r.GetString("sync_status")
+            };
+        }
+
+        private static readonly Dictionary<string, string[]> AttendanceSortColumns =
+            new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+            {
+                { "log_id", new[] { "al.log_id" } },
+                { "employee_id", new[] { "al.employee_id" } },
+                { "full_name", new[] { "ei.first_name", "ei.last_name" } },
+                { "log_type", new[] { "al.log_type" } },
+                { "log_date", new[] { "al.log_time" } },
+                { "log_time", new[] { "TIME(al.log_time)" } },
+                { "verification_method", new[] { "al.verification_method" } },
+                { "notes", new[] { "al.notes" } },
+                { "is_verified", new[] { "al.is_verified" } }
+            };
+
+        public static List<AttendanceLog> GetAttendancePage(DateTime? dateFrom, DateTime? dateTo, string logType, string method,
+            string search, int page, int pageSize, out int totalCount, string sortColumn, bool sortDescending)
+        {
+            var list = new List<AttendanceLog>();
+            if (page < 1) page = 1;
+            if (pageSize < 1) pageSize = 25;
+
+            string[] columns;
+            if (string.IsNullOrEmpty(sortColumn) || !AttendanceSortColumns.TryGetValue(sortColumn, out columns))
+            {
+                columns = AttendanceSortColumns["log_date"];
+                sortDescending = true;
+            }
+            string direction = sortDescending ? " DESC" : " ASC";
+            string orderBy = string.Join(", ", columns.Select(c => c + direction)) + ", al.log_time DESC, al.log_id DESC";
+
+            string from = @"
+                    FROM   attendance_logs al
+                    JOIN   employee_infos  ei ON ei.employee_id = al.employee_id
+                    WHERE  1=1";
+            var parameters = new Dictionary<string, object>();
+            if (dateFrom.HasValue)
+            {
+                from += " AND al.log_time >= @df";
+                parameters["@df"] = dateFrom.Value.Date;
+            }
+            if (dateTo.HasValue)
+            {
+                from += " AND al.log_time < @dt";
+                parameters["@dt"] = dateTo.Value.Date.AddDays(1);
+            }
+            if (!string.IsNullOrWhiteSpace(logType))
+            {
+                from += " AND al.log_type = @lt";
+                parameters["@lt"] = logType;
+            }
+            if (!string.IsNullOrWhiteSpace(method))
+            {
+                from += " AND COALESCE(al.verification_method, 'Manual') = @vm";
+                parameters["@vm"] = method;
+            }
+            if (!string.IsNullOrWhiteSpace(search))
+            {
+                from += @" AND (al.employee_id LIKE @s
+                                OR ei.first_name  LIKE @s
+                                OR ei.last_name   LIKE @s)";
+                parameters["@s"] = "%" + search.Trim() + "%";
+            }
+
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+
+                using (var countCmd = new MySqlCommand("SELECT COUNT(*)" + from, conn))
+                {
+                    foreach (var p in parameters) countCmd.Parameters.AddWithValue(p.Key, p.Value);
+                    totalCount = Convert.ToInt32(countCmd.ExecuteScalar());
+                }
+
+                string sql = @"
+                    SELECT al.log_id, al.employee_id,
+                           CONCAT(ei.first_name,' ',ei.last_name) AS emp_name,
+                           al.device_id, al.log_type, al.log_time,
+                           al.verification_method, al.confidence_score,
+                           al.notes, al.is_verified, al.sync_status" + from + @"
+                    ORDER BY " + orderBy + @"
+                    LIMIT @limit OFFSET @offset";
+
+                using (var cmd = new MySqlCommand(sql, conn))
+                {
+                    foreach (var p in parameters) cmd.Parameters.AddWithValue(p.Key, p.Value);
+                    cmd.Parameters.AddWithValue("@limit", pageSize);
+                    cmd.Parameters.AddWithValue("@offset", (long)(page - 1) * pageSize);
+                    using (var r = cmd.ExecuteReader())
+                    {
+                        while (r.Read()) list.Add(MapAttendanceLog(r));
                     }
                 }
             }

@@ -266,6 +266,11 @@ namespace Attendance_Payroll
 
         private void EmployeeShortcuts_PreviewKeyDown(object sender, KeyEventArgs e)
         {
+            if (AttendancePanel != null && AttendancePanel.Visibility == Visibility.Visible && !_overlayOpen)
+            {
+                HandleAttendanceShortcut(e);
+                return;
+            }
             if (EmployeePanel == null || EmployeePanel.Visibility != Visibility.Visible || _overlayOpen) return;
 
             bool ctrl = Keyboard.Modifiers == ModifierKeys.Control;

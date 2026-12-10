@@ -32,6 +32,7 @@ namespace Attendance_Payroll
 
         // â”€â”€ Attendance module state â”€â”€
         private AttendanceLog _selectedLog = null;
+        private AttendanceLog _editingLog = null;
         private bool _attIsEditMode = false;
 
         // â”€â”€ Attendance session (Start Attendance) â”€â”€
@@ -1652,51 +1653,13 @@ namespace Attendance_Payroll
         //  ATTENDANCE MODULE
         // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
-        private void LoadAttendanceLogs()
-        {
-            try
-            {
-                if (dgAttendance == null || AttCountLabel == null ||
-                    attDateFrom == null || attDateTo == null) return;
-
-                DateTime? from = attDateFrom.SelectedDate;
-                DateTime? to = attDateTo.SelectedDate;
-                string search = txtAttSearch?.Text ?? "";
-                string lt = (cmbAttLogType?.SelectedItem as ComboBoxItem)?.Content?.ToString();
-                if (lt == "All Types") lt = null;
-
-                // Fix #4: Read and apply the verification-method filter
-                string method = (cmbAttMethod?.SelectedItem as ComboBoxItem)?.Content?.ToString();
-                if (method == "All Methods") method = null;
-
-                var logs = DatabaseHelper.GetAttendanceLogs(from, to, null, lt, search);
-
-                // Apply method filter client-side (not passed to DB query)
-                if (!string.IsNullOrEmpty(method))
-                    logs = logs.Where(l =>
-                        string.Equals(l.VerificationMethod, method, StringComparison.OrdinalIgnoreCase)
-                    ).ToList();
-
-                dgAttendance.ItemsSource = logs;
-                AttEmptyState.Visibility = logs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-                AttCountLabel.Text = $"{logs.Count} record{(logs.Count == 1 ? "" : "s")}";
-            }
-            catch (Exception ex)
-            {
-                if (AttEmptyState != null)
-                    AttEmptyState.Visibility = Visibility.Collapsed;
-                if (AttCountLabel != null)
-                    AttCountLabel.Text = "Load error: " + ex.Message;
-            }
-        }
-
         private bool _attRangeSync;
 
         private void AttFilter_Changed(object sender, SelectionChangedEventArgs e)
         {
             if (_attRangeSync) return;
             ClearAttRangeChips();
-            LoadAttendanceLogs();
+            ReloadAttendanceFromFirstPage();
         }
 
         private void ClearAttRangeChips()
@@ -1756,11 +1719,11 @@ namespace Attendance_Payroll
             {
                 _attRangeSync = false;
             }
-            LoadAttendanceLogs();
+            ReloadAttendanceFromFirstPage();
         }
 
         private void AttFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
-            => LoadAttendanceLogs();
+            => ReloadAttendanceFromFirstPage();
 
         private void BtnRefreshAtt_Click(object sender, RoutedEventArgs e)
             => LoadAttendanceLogs();
@@ -1769,7 +1732,7 @@ namespace Attendance_Payroll
         {
             AttSearchPlaceholder.Visibility = string.IsNullOrEmpty(txtAttSearch.Text)
                 ? Visibility.Visible : Visibility.Collapsed;
-            LoadAttendanceLogs();
+            ReloadAttendanceFromFirstPage();
         }
 
         private void TxtAttSearch_GotFocus(object sender, RoutedEventArgs e)
@@ -1782,12 +1745,7 @@ namespace Attendance_Payroll
         }
 
         private void DgAttendance_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        {
-            _selectedLog = dgAttendance.SelectedItem as AttendanceLog;
-            bool has = _selectedLog != null;
-            btnEditLog.IsEnabled = has;
-            btnDeleteLog.IsEnabled = has;
-        }
+            => UpdateAttendanceSelection();
 
         // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         //  MANUAL ATTENDANCE
@@ -1806,6 +1764,7 @@ namespace Attendance_Payroll
         {
             if (_selectedLog == null) return;
             _attIsEditMode = true;
+            _editingLog = _selectedLog;
             OpenAttFormManual();
             LoadEmployeesIntoCombo();
             PopulateManualAttForm(_selectedLog);
@@ -1877,11 +1836,11 @@ namespace Attendance_Payroll
             try
             {
                 bool ok;
-                if (_attIsEditMode && _selectedLog != null)
+                if (_attIsEditMode && _editingLog != null)
                 {
                     var updated = new AttendanceLog
                     {
-                        LogId = _selectedLog.LogId,
+                        LogId = _editingLog.LogId,
                         EmployeeId = empItem.EmployeeId,
                         LogType = logType,
                         LogTime = logTime,
@@ -1892,7 +1851,7 @@ namespace Attendance_Payroll
                     ok = DatabaseHelper.UpdateAttendanceLog(updated);
                     if (ok)
                         DatabaseHelper.LogActivity("Attendance Updated",
-                            $"Log #{_selectedLog.LogId} for {empItem.EmployeeId} updated to {logTime:yyyy-MM-dd HH:mm}.");
+                            $"Log #{_editingLog.LogId} for {empItem.EmployeeId} updated to {logTime:yyyy-MM-dd HH:mm}.");
                 }
                 else
                 {
@@ -2856,6 +2815,7 @@ namespace Attendance_Payroll
                         $"Recorded: {empName} - {logLabel} at {now:HH:mm:ss}";
 
                     LiveLogScroll.ScrollToTop();
+                    RefreshAttendanceLive(newId);
 
                     // â”€â”€ Display live fingerprint image â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                     // Converts the raw grayscale pixel data from the sensor into a

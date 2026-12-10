@@ -1502,30 +1502,30 @@
                     </StackPanel>
 
                     <!-- Action toolbar -->
-                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,14">
+                    <WrapPanel Grid.Row="1" Margin="0,0,0,8">
                         <Button x:Name="btnManualAtt" Content="✍  Manual Attendance"
                                 Style="{StaticResource EmpActionBtn}"
                                 Background="{DynamicResource AccentBrush}" Foreground="White"
-                                Margin="0,0,8,0"
+                                Margin="0,0,8,6"
                                 Click="BtnManualAttendance_Click"/>
                         <Button x:Name="btnFingerprintReg" Content="🖐  Fingerprint Registration"
                                 Style="{StaticResource EmpActionBtn}"
                                 Background="{DynamicResource InfoBgBrush}" Foreground="{DynamicResource InfoFgBrush}"
-                                Margin="0,0,8,0"
+                                Margin="0,0,8,6"
                                 Click="BtnFingerprintRegistration_Click"/>
                         <!-- Fix #4: Start Attendance opens overlay only — scanner does NOT auto-start -->
                         <Button x:Name="btnStartAtt" Content="▶  Start Attendance"
                                 Style="{StaticResource EmpActionBtn}"
                                 Background="{DynamicResource OkBgBrush}" Foreground="{DynamicResource OkFgBrush}"
-                                Margin="0,0,20,0"
+                                Margin="0,0,20,6"
                                 Click="BtnStartAttendance_Click"/>
 
-                        <Rectangle Width="1" Fill="{DynamicResource BorderBrush}" Margin="0,4,12,4"/>
+                        <Rectangle Width="1" Height="24" Fill="{DynamicResource BorderBrush}" Margin="0,0,12,6"/>
 
                         <Button x:Name="btnEditLog"
                                 Style="{StaticResource EmpActionBtn}"
                                 Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextSecondaryBrush}"
-                                IsEnabled="False" Margin="0,0,8,0"
+                                IsEnabled="False" Margin="0,0,8,6"
                                 Click="BtnEditLog_Click">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBlock Text="✎" FontSize="13" VerticalAlignment="Center" Margin="0,1,6,0"/>
@@ -1535,14 +1535,32 @@
                         <Button x:Name="btnDeleteLog"
                                 Style="{StaticResource EmpActionBtn}"
                                 Background="{DynamicResource DangerBgBrush}" Foreground="{DynamicResource AccentTextBrush}"
-                                IsEnabled="False"
+                                IsEnabled="False" Margin="0,0,8,6"
                                 Click="BtnDeleteLog_Click">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <TextBlock Text="✕" FontSize="13" VerticalAlignment="Center" Margin="0,1,6,0"/>
                                 <TextBlock Text="Delete" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
-                    </StackPanel>
+                        <Button Content="Export CSV" ToolTip="Export every record matching the filters (Ctrl+E)"
+                                Style="{StaticResource EmpActionBtn}" Margin="0,0,8,6"
+                                Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextSecondaryBrush}"
+                                Click="BtnExportAttendance_Click"/>
+                        <Border x:Name="AttBulkBar" Visibility="Collapsed" Margin="0,0,0,6" Padding="12,4"
+                                Background="{DynamicResource CardAltBgBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1" CornerRadius="6" VerticalAlignment="Center">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock x:Name="AttBulkCount" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12"
+                                           FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                <Button Content="Delete selected" Style="{StaticResource EmpActionBtn}" Height="28" Padding="12,0" FontSize="12"
+                                        Margin="0,0,6,0" Background="{DynamicResource DangerBgBrush}" Foreground="{DynamicResource AccentTextBrush}"
+                                        Click="BtnAttBulkDelete_Click"/>
+                                <Button Content="Clear" Style="{StaticResource EmpActionBtn}" Height="28" Padding="12,0" FontSize="12"
+                                        Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextSecondaryBrush}"
+                                        Click="BtnAttBulkClear_Click"/>
+                            </StackPanel>
+                        </Border>
+                    </WrapPanel>
 
                     <!-- Attendance DataGrid -->
                     <DataGrid x:Name="dgAttendance" RowStyle="{StaticResource FadeInRow}" Grid.Row="2"
@@ -1556,18 +1574,31 @@
                               HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
                               ColumnHeaderHeight="38"
                               RowHeight="40"
-                              SelectionMode="Single"
+                              SelectionMode="Extended"
                               CanUserAddRows="False"
                               CanUserDeleteRows="False"
                               IsReadOnly="True"
                               HeadersVisibility="Column"
                               SelectionChanged="DgAttendance_SelectionChanged"
+                              Sorting="DgAttendance_Sorting"
                               ScrollViewer.VerticalScrollBarVisibility="Auto">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="LOG ID"       Binding="{Binding LogId}"              Width="70" Visibility="Collapsed"/>
-                            <DataGridTextColumn Header="EMPLOYEE ID"  Binding="{Binding EmployeeId}"         Width="100"/>
-                            <DataGridTextColumn Header="NAME"         Binding="{Binding DisplayName}"        Width="*"/>
-                            <DataGridTemplateColumn Header="TYPE" Width="120" SortMemberPath="LogTypeDisplay">
+                            <DataGridTemplateColumn Width="44" MinWidth="44" CanUserSort="False" CanUserResize="False" CanUserReorder="False">
+                                <DataGridTemplateColumn.Header>
+                                    <CheckBox x:Name="chkAttSelectAll" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              ToolTip="Select all rows on this page" Click="ChkAttSelectAll_Click"/>
+                                </DataGridTemplateColumn.Header>
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                  IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}, Mode=TwoWay}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="LOG ID"       Binding="{Binding LogId}"              Width="70" Visibility="Collapsed" SortMemberPath="log_id"/>
+                            <DataGridTextColumn Header="EMPLOYEE ID"  Binding="{Binding EmployeeId}"         Width="115" SortMemberPath="employee_id"/>
+                            <DataGridTextColumn Header="NAME"         Binding="{Binding DisplayName}"        Width="*" MinWidth="150" SortMemberPath="full_name"/>
+                            <DataGridTemplateColumn Header="TYPE" Width="120" SortMemberPath="log_type">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <Border Style="{StaticResource AttTypePill}">
@@ -1576,11 +1607,58 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="DATE"         Binding="{Binding LogDateStr}"         Width="100"/>
-                            <DataGridTextColumn Header="TIME"         Binding="{Binding LogTimeStr}"         Width="90"/>
-                            <DataGridTextColumn Header="METHOD"       Binding="{Binding VerificationMethod}" Width="100"/>
-                            <DataGridTextColumn Header="NOTES"        Binding="{Binding Notes}"              Width="*"/>
-                            <DataGridTemplateColumn Header="VERIFIED" Width="85" SortMemberPath="IsVerified">
+                            <DataGridTemplateColumn Header="FLAGS" Width="150" MinWidth="60" CanUserSort="False">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Background="{DynamicResource WarnBgBrush}" CornerRadius="9" Padding="7,1" Margin="0,0,4,0"
+                                                    ToolTip="{Binding LateTip}">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding LateTip}" Value="{x:Null}">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="Late" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource WarnFgBrush}"/>
+                                            </Border>
+                                            <Border Background="{DynamicResource DangerBgBrush}" CornerRadius="9" Padding="7,1" Margin="0,0,4,0"
+                                                    ToolTip="{Binding NoClockOutTip}">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding NoClockOutTip}" Value="{x:Null}">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="No clock-out" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentTextBrush}"/>
+                                            </Border>
+                                            <Border Background="{DynamicResource InfoBgBrush}" CornerRadius="9" Padding="7,1" Margin="0,0,4,0"
+                                                    ToolTip="{Binding OvertimeTip}">
+                                                <Border.Style>
+                                                    <Style TargetType="Border">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding OvertimeTip}" Value="{x:Null}">
+                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="OT" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource InfoFgBrush}"/>
+                                            </Border>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="DATE"         Binding="{Binding LogDateStr}"         Width="110" SortMemberPath="log_date"/>
+                            <DataGridTextColumn Header="TIME"         Binding="{Binding LogTimeStr}"         Width="90" SortMemberPath="log_time"/>
+                            <DataGridTextColumn Header="METHOD"       Binding="{Binding VerificationMethod}" Width="110" SortMemberPath="verification_method"/>
+                            <DataGridTextColumn Header="NOTES"        Binding="{Binding Notes}"              Width="*" SortMemberPath="notes"/>
+                            <DataGridTemplateColumn Header="VERIFIED" Width="110" SortMemberPath="is_verified">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock Style="{StaticResource AttVerifiedMark}"/>
@@ -1602,8 +1680,33 @@
 
                     <!-- Status bar -->
                     <Border Grid.Row="3" Background="{DynamicResource GridHeaderBgBrush}" Padding="12,8" Margin="0,1,0,0">
-                        <TextBlock x:Name="AttCountLabel" Foreground="{DynamicResource TextSubtleBrush}"
-                                   FontSize="11" Text="0 records"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="AttCountLabel" Foreground="{DynamicResource TextSubtleBrush}"
+                                       FontSize="11" Text="0 records" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="0,0,18,0" VerticalAlignment="Center">
+                                <TextBlock Text="Rows per page" Foreground="{DynamicResource TextSubtleBrush}" FontSize="11"
+                                           VerticalAlignment="Center"/>
+                                <ComboBox x:Name="cmbAttPageSize" Width="70" Height="28" FontSize="11" Margin="8,0,0,0"
+                                          SelectionChanged="CmbAttPageSize_SelectionChanged">
+                                    <ComboBoxItem Content="10"/>
+                                    <ComboBoxItem Content="25" IsSelected="True"/>
+                                    <ComboBoxItem Content="50"/>
+                                    <ComboBoxItem Content="100"/>
+                                </ComboBox>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" x:Name="AttPager" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button x:Name="btnAttPrev" Content="&#x2039;" Style="{StaticResource QuietButton}"
+                                        Width="30" Height="28" Padding="0" FontSize="16" Click="AttPagePrev_Click"/>
+                                <StackPanel x:Name="AttPageButtons" Orientation="Horizontal"/>
+                                <Button x:Name="btnAttNext" Content="&#x203A;" Style="{StaticResource QuietButton}"
+                                        Width="30" Height="28" Padding="0" FontSize="16" Click="AttPageNext_Click"/>
+                            </StackPanel>
+                        </Grid>
                     </Border>
                 </Grid>
 
