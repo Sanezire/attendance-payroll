@@ -30,7 +30,7 @@ namespace Attendance.Shared
         [DllImport("ntdll.dll")]
         private static extern int RtlGetVersion(ref OsVersionInfo info);
 
-        public static bool UseAcrylic = true;
+        public static bool UseAcrylic = false;
 
         private static readonly bool AcrylicSupported = DetectAcrylic();
 
