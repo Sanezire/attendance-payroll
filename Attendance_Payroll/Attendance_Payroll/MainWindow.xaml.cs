@@ -1288,16 +1288,17 @@ namespace Attendance_Payroll
             try
             {
                 int total;
-                var employees = DatabaseHelper.GetEmployeesPage(search, filter, _empPage, _empPageSize, out total);
+                var employees = DatabaseHelper.GetEmployeesPage(search, filter, _empPage, _empPageSize, out total, _empSortColumn, _empSortDesc);
                 int pages = Math.Max(1, (int)Math.Ceiling(total / (double)_empPageSize));
                 if (_empPage > pages)
                 {
                     _empPage = pages;
-                    employees = DatabaseHelper.GetEmployeesPage(search, filter, _empPage, _empPageSize, out total);
+                    employees = DatabaseHelper.GetEmployeesPage(search, filter, _empPage, _empPageSize, out total, _empSortColumn, _empSortDesc);
                 }
                 dgEmployees.ItemsSource = employees;
                 UpdateEmployeePager(total, pages, employees.Count);
                 UpdateEmployeeEmptyState(total, search, filter);
+                UpdateEmployeeSortIndicators();
             }
             catch (Exception ex)
             {

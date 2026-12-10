@@ -11,6 +11,9 @@ namespace Attendance_Payroll
         private int _empPage = 1;
         private int _empPageSize = 10;
         private int _empPageCount = 1;
+        private string _empSortColumn = "employee_id";
+        private bool _empSortDesc;
+        private readonly Dictionary<string, string> _empHeaderNames = new Dictionary<string, string>();
 
         private void UpdateEmployeePager(int total, int pages, int shown)
         {
@@ -117,6 +120,103 @@ namespace Attendance_Payroll
             txtSearch.Clear();
             cmbStatusFilter.SelectedIndex = 0;
             LoadEmployees("");
+        }
+
+        // ---- Sorting (done by the database so it applies across all pages) ----
+        private void DgEmployees_Sorting(object sender, DataGridSortingEventArgs e)
+        {
+            e.Handled = true;
+
+            string key = e.Column.SortMemberPath;
+            if (string.IsNullOrEmpty(key)) return;
+
+            if (string.Equals(key, _empSortColumn, StringComparison.OrdinalIgnoreCase))
+            {
+                _empSortDesc = !_empSortDesc;
+            }
+            else
+            {
+                _empSortColumn = key;
+                _empSortDesc = false;
+            }
+
+            _empPage = 1;
+            LoadEmployees(txtSearch?.Text ?? "");
+        }
+
+        private void UpdateEmployeeSortIndicators()
+        {
+            foreach (var column in dgEmployees.Columns)
+            {
+                string key = column.SortMemberPath;
+                if (string.IsNullOrEmpty(key) || !column.CanUserSort) continue;
+
+                string baseName;
+                if (!_empHeaderNames.TryGetValue(key, out baseName))
+                {
+                    baseName = Convert.ToString(column.Header);
+                    _empHeaderNames[key] = baseName;
+                }
+
+                bool active = string.Equals(key, _empSortColumn, StringComparison.OrdinalIgnoreCase);
+                column.Header = active ? baseName + "  " + (_empSortDesc ? "\u25BC" : "\u25B2") : baseName;
+            }
+        }
+
+        // ---- Salary privacy toggle ----
+        private void BtnToggleSalary_Click(object sender, RoutedEventArgs e)
+        {
+            EmployeeInfo.MaskSalary = !EmployeeInfo.MaskSalary;
+            lblSalaryToggle.Text = EmployeeInfo.MaskSalary ? "Show rates" : "Hide rates";
+
+            var selected = dgEmployees.SelectedItem;
+            dgEmployees.Items.Refresh();
+            if (selected != null) dgEmployees.SelectedItem = selected;
+        }
+
+        // ---- Double-click a row to edit; hover icons on the row ----
+        private void DgEmployees_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            var source = e.OriginalSource as DependencyObject;
+            if (source == null || IsInsideButton(source)) return;
+
+            var row = ItemsControl.ContainerFromElement(dgEmployees, source) as DataGridRow;
+            if (row == null || _selectedEmployee == null) return;
+
+            BtnEditEmployee_Click(sender, new RoutedEventArgs());
+        }
+
+        private static bool IsInsideButton(DependencyObject element)
+        {
+            while (element != null)
+            {
+                if (element is System.Windows.Controls.Primitives.ButtonBase) return true;
+
+                var contentElement = element as ContentElement;
+                element = contentElement != null
+                    ? ContentOperations.GetParent(contentElement) ?? LogicalTreeHelper.GetParent(contentElement)
+                    : System.Windows.Media.VisualTreeHelper.GetParent(element);
+            }
+            return false;
+        }
+
+        private bool SelectEmployeeOfRowButton(object sender)
+        {
+            var employee = (sender as FrameworkElement)?.DataContext as EmployeeInfo;
+            if (employee == null) return false;
+
+            dgEmployees.SelectedItem = employee;
+            return ReferenceEquals(_selectedEmployee, employee);
+        }
+
+        private void EmpRowEdit_Click(object sender, RoutedEventArgs e)
+        {
+            if (SelectEmployeeOfRowButton(sender)) BtnEditEmployee_Click(sender, e);
+        }
+
+        private void EmpRowToggle_Click(object sender, RoutedEventArgs e)
+        {
+            if (SelectEmployeeOfRowButton(sender)) BtnToggleActive_Click(sender, e);
         }
 
         private void GoToEmployeePage(int page)

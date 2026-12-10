@@ -34,7 +34,12 @@ namespace Attendance_Payroll
         public string DateHiredDisplay => DateHired?.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? "";
         public string DateOfBirthStr => DateOfBirth?.ToString("yyyy-MM-dd") ?? "";
         public string MonthlyRateStr => MonthlyRate.ToString("N2");
-        public string MonthlyRateDisplay => "\u20B1" + MonthlyRate.ToString("N2", System.Globalization.CultureInfo.InvariantCulture);
+        // Salaries are hidden on the Employees table by default (shoulder-surfing); the toggle flips this.
+        public static bool MaskSalary { get; set; } = true;
+        public bool HasFingerprint { get; set; }
+        public string MonthlyRateDisplay => MaskSalary
+            ? "\u20B1 \u2022\u2022\u2022\u2022\u2022\u2022"
+            : "\u20B1" + MonthlyRate.ToString("N2", System.Globalization.CultureInfo.InvariantCulture);
 
         public override string ToString()
             => string.IsNullOrWhiteSpace(FullName) ? EmployeeId : FullName;
@@ -834,12 +839,28 @@ namespace Attendance_Payroll
             };
         }
 
-        public static List<EmployeeInfo> GetEmployeesPage(string search, string statusFilter, int page, int pageSize, out int totalCount)
+        // Columns the Employees table may be sorted by (whitelist: never put user text in ORDER BY).
+        private static readonly HashSet<string> EmployeeSortColumns = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "employee_id", "first_name", "last_name", "position", "gender",
+            "date_hired", "phone_number", "monthly_rate", "is_active", "has_fingerprint"
+        };
+
+        public static List<EmployeeInfo> GetEmployeesPage(string search, string statusFilter, int page, int pageSize, out int totalCount,
+                                                          string sortColumn = null, bool sortDescending = false)
         {
             var list = new List<EmployeeInfo>();
             totalCount = 0;
             if (page < 1) page = 1;
             if (pageSize < 1) pageSize = 10;
+
+            string orderBy = "employee_id";
+            if (!string.IsNullOrEmpty(sortColumn) && EmployeeSortColumns.Contains(sortColumn))
+            {
+                orderBy = sortColumn.ToLowerInvariant() + (sortDescending ? " DESC" : " ASC");
+                if (!string.Equals(sortColumn, "employee_id", StringComparison.OrdinalIgnoreCase))
+                    orderBy += ", employee_id";
+            }
 
             string where = " WHERE 1=1";
             if (statusFilter == "Active") where += " AND is_active = 1";
@@ -867,9 +888,12 @@ namespace Attendance_Payroll
                 string sql = @"
                     SELECT employee_id, first_name, last_name, position, gender,
                            date_of_birth, date_hired, email, phone_number,
-                           monthly_rate, sss_num, tin_num, philhealth_num, hdmf_num, is_active
+                           monthly_rate, sss_num, tin_num, philhealth_num, hdmf_num, is_active,
+                           EXISTS (SELECT 1 FROM biometric_templates bt
+                                   WHERE bt.employee_id = employee_infos.employee_id
+                                     AND bt.is_active = 1) AS has_fingerprint
                     FROM   employee_infos" + where + @"
-                    ORDER BY employee_id
+                    ORDER BY " + orderBy + @"
                     LIMIT @limit OFFSET @offset";
 
                 using (var cmd = new MySqlCommand(sql, conn))
@@ -880,7 +904,12 @@ namespace Attendance_Payroll
 
                     using (var r = cmd.ExecuteReader())
                     {
-                        while (r.Read()) list.Add(MapEmployee(r));
+                        while (r.Read())
+                        {
+                            var emp = MapEmployee(r);
+                            emp.HasFingerprint = Convert.ToInt32(r["has_fingerprint"]) == 1;
+                            list.Add(emp);
+                        }
                     }
                 }
             }

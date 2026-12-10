@@ -88,6 +88,85 @@
             </Style.Triggers>
         </Style>
 
+        <!-- Employees table: enrolment indicator and hover row actions -->
+        <Style x:Key="EmpFpIcon" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource OkFgBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding HasFingerprint}" Value="False">
+                    <Setter Property="Foreground" Value="{DynamicResource TextFaintBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="EmpFpText" TargetType="TextBlock">
+            <Setter Property="Text" Value="Enrolled"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding HasFingerprint}" Value="False">
+                    <Setter Property="Text" Value="Not enrolled"/>
+                    <Setter Property="Foreground" Value="{DynamicResource TextFaintBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="EmpActionCellStyle" TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}"/>
+        <Style x:Key="EmpRowActions" TargetType="StackPanel">
+            <Setter Property="Opacity" Value="0"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="Orientation" Value="Horizontal"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="True">
+                    <Setter Property="Opacity" Value="1"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=DataGridRow}}" Value="True">
+                    <Setter Property="Opacity" Value="1"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="EmpRowIconBtn" TargetType="Button">
+            <Setter Property="Width" Value="30"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Margin" Value="2,0"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" CornerRadius="6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="EmpRowToggleBtn" TargetType="Button" BasedOn="{StaticResource EmpRowIconBtn}">
+            <Setter Property="ToolTip" Value="Deactivate"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsActive}" Value="False">
+                    <Setter Property="ToolTip" Value="Activate"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="EmpRowToggleGlyph" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Text" Value="&#xE711;"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsActive}" Value="False">
+                    <Setter Property="Text" Value="&#xE73E;"/>
+                    <Setter Property="Foreground" Value="{DynamicResource OkFgBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <Style x:Key="EmpActionBtn" TargetType="Button" BasedOn="{StaticResource GlassButton}">
             <Setter Property="Padding" Value="16,0"/>
         </Style>
@@ -808,6 +887,15 @@
                         </StackPanel>
 
                         <StackPanel Grid.Column="2" Orientation="Horizontal">
+                            <Button x:Name="btnToggleSalary" Style="{StaticResource EmpActionBtn}"
+                                    Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextSecondaryBrush}"
+                                    Margin="0,0,8,0" ToolTip="Show or hide the Monthly Rate column values"
+                                    Click="BtnToggleSalary_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE7B3;" FontFamily="Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBlock x:Name="lblSalaryToggle" Text="Show rates" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
                             <Button x:Name="btnAddEmp" Content="＋  Add Employee"
                                     Style="{StaticResource EmpActionBtn}"
                                     Background="{DynamicResource AccentBrush}" Foreground="White"
@@ -843,27 +931,61 @@
                               IsReadOnly="True"
                               HeadersVisibility="Column"
                               SelectionChanged="DgEmployees_SelectionChanged"
+                              Sorting="DgEmployees_Sorting"
+                              MouseDoubleClick="DgEmployees_MouseDoubleClick"
                               ScrollViewer.VerticalScrollBarVisibility="Auto">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="EMPLOYEE ID"  Binding="{Binding EmployeeId}" Width="115" MinWidth="105"/>
+                            <DataGridTextColumn Header="EMPLOYEE ID"  Binding="{Binding EmployeeId}" Width="115" MinWidth="105"
+                                                SortMemberPath="employee_id"/>
                             <DataGridTextColumn Header="FIRST NAME"   Binding="{Binding FirstName}" Width="*" MinWidth="105"
-                                                ElementStyle="{StaticResource EmpCellText}"/>
+                                                SortMemberPath="first_name" ElementStyle="{StaticResource EmpCellText}"/>
                             <DataGridTextColumn Header="LAST NAME"    Binding="{Binding LastName}" Width="*" MinWidth="105"
-                                                ElementStyle="{StaticResource EmpCellText}"/>
+                                                SortMemberPath="last_name" ElementStyle="{StaticResource EmpCellText}"/>
                             <DataGridTextColumn Header="POSITION"     Binding="{Binding Position}" Width="1.4*" MinWidth="150"
-                                                ElementStyle="{StaticResource EmpCellText}"/>
-                            <DataGridTextColumn Header="GENDER"       Binding="{Binding Gender}" Width="80" MinWidth="75"/>
-                            <DataGridTextColumn Header="DATE HIRED"   Binding="{Binding DateHiredDisplay}" Width="125" MinWidth="115"/>
-                            <DataGridTextColumn Header="PHONE"        Binding="{Binding PhoneNumber}" Width="135" MinWidth="125"/>
-                            <DataGridTextColumn Header="MONTHLY RATE" Binding="{Binding MonthlyRateDisplay}" Width="140" MinWidth="130"
+                                                SortMemberPath="position" ElementStyle="{StaticResource EmpCellText}"/>
+                            <DataGridTextColumn Header="GENDER"       Binding="{Binding Gender}" Width="95" MinWidth="90"
+                                                SortMemberPath="gender"/>
+                            <DataGridTextColumn Header="DATE HIRED"   Binding="{Binding DateHiredDisplay}" Width="130" MinWidth="120"
+                                                SortMemberPath="date_hired"/>
+                            <DataGridTextColumn Header="PHONE"        Binding="{Binding PhoneNumber}" Width="135" MinWidth="125"
+                                                SortMemberPath="phone_number"/>
+                            <DataGridTextColumn Header="MONTHLY RATE" Binding="{Binding MonthlyRateDisplay}" Width="150" MinWidth="140"
+                                                SortMemberPath="monthly_rate"
                                                 HeaderStyle="{StaticResource EmpHeaderRight}"
                                                 ElementStyle="{StaticResource EmpCellTextRight}"/>
-                            <DataGridTemplateColumn Header="STATUS" Width="110" MinWidth="100">
+                            <DataGridTemplateColumn Header="STATUS" Width="115" MinWidth="105" SortMemberPath="is_active">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <Border Style="{StaticResource EmpStatusBadge}">
                                             <TextBlock Text="{Binding StatusStr}" Style="{StaticResource EmpStatusBadgeText}"/>
                                         </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="FINGERPRINT" Width="150" MinWidth="140" SortMemberPath="has_fingerprint">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="&#xE928;" FontFamily="Segoe MDL2 Assets" FontSize="15"
+                                                       VerticalAlignment="Center" Margin="0,0,8,0"
+                                                       Style="{StaticResource EmpFpIcon}"/>
+                                            <TextBlock VerticalAlignment="Center" Style="{StaticResource EmpFpText}"/>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="" Width="84" MinWidth="84" CanUserSort="False" CanUserResize="False"
+                                                    CellStyle="{StaticResource EmpActionCellStyle}">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Style="{StaticResource EmpRowActions}">
+                                            <Button Style="{StaticResource EmpRowIconBtn}" ToolTip="Edit" Click="EmpRowEdit_Click">
+                                                <TextBlock Text="&#xE70F;" FontFamily="Segoe MDL2 Assets" FontSize="13"/>
+                                            </Button>
+                                            <Button Style="{StaticResource EmpRowToggleBtn}" Click="EmpRowToggle_Click">
+                                                <TextBlock Style="{StaticResource EmpRowToggleGlyph}"/>
+                                            </Button>
+                                        </StackPanel>
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
