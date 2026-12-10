@@ -175,9 +175,9 @@ namespace Attendance_Payroll
                                 PhilHealthNo = Str(r, "philhealth_num"),
                                 HdmfNo = Str(r, "hdmf_num"),
                                 PeriodName = Str(r, "period_name"),
-                                StartDate = r.GetDateTime("start_date"),
-                                EndDate = r.GetDateTime("end_date"),
-                                PayDate = r.GetDateTime("pay_date"),
+                                StartDate = Date(r, "start_date") ?? DateTime.MinValue,
+                                EndDate = Date(r, "end_date") ?? DateTime.MinValue,
+                                PayDate = Date(r, "pay_date"),
                                 Stage = ToStage(Str(r, "status")),
                                 ProcessedBy = Str(r, "processed_by"),
                                 DaysPresent = Int(r, "days_present"),
@@ -212,6 +212,16 @@ namespace Attendance_Payroll
                 }
             }
             return list;
+        }
+
+        // Reads a DATE column without throwing on NULL or MySQL's zero date (0000-00-00),
+        // which Connector/NET cannot convert to System.DateTime. Returns null for both.
+        private static DateTime? Date(MySqlDataReader r, string col)
+        {
+            int o = r.GetOrdinal(col);
+            if (r.IsDBNull(o)) return null;
+            var v = r.GetMySqlDateTime(o);
+            return v.IsValidDateTime ? v.GetDateTime() : (DateTime?)null;
         }
 
         private static string Str(MySqlDataReader r, string col)
@@ -254,7 +264,7 @@ namespace Attendance_Payroll
         public string PeriodName { get; set; }
         public DateTime StartDate { get; set; }
         public DateTime EndDate { get; set; }
-        public DateTime PayDate { get; set; }
+        public DateTime? PayDate { get; set; }   // null when the period has no valid pay date set
         public string Stage { get; set; }
         public string ProcessedBy { get; set; }
         public int DaysPresent { get; set; }

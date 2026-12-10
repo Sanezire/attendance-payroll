@@ -147,8 +147,9 @@ namespace Attendance_Payroll
             { Foreground = Muted, FontSize = 11, Margin = new Thickness(0) });
             sec.Blocks.Add(new Paragraph(new Run("PAYSLIP"))
             { FontSize = 22, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 2) });
+            string payDate = s.PayDate.HasValue ? s.PayDate.Value.ToString("MMM d, yyyy") : "not set";
             sec.Blocks.Add(new Paragraph(new Run(
-                $"{s.PeriodName}  ·  {s.StartDate:MMM d} – {s.EndDate:MMM d, yyyy}  ·  Pay date {s.PayDate:MMM d, yyyy}"))
+                $"{s.PeriodName}  ·  {s.StartDate:MMM d} – {s.EndDate:MMM d, yyyy}  ·  Pay date {payDate}"))
             { Foreground = Muted, Margin = new Thickness(0, 0, 0, 12) });
 
             // Employee details
