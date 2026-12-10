@@ -116,6 +116,7 @@
       <Generator>MSBuild:Compile</Generator>
       <SubType>Designer</SubType>
     </Page>
+    <Compile Include="DashboardCharts.cs" />
     <Compile Include="Logger.cs" />
     <Compile Include="PasswordHasher.cs" />
     <Compile Include="PayrollCalculator.cs" />

@@ -221,6 +221,7 @@ namespace Attendance_Payroll
                     })
                     .ToList();
                 RecentActivityList.ItemsSource = activities;
+                LoadDashboardCharts();
             }
             catch (Exception ex)
             {
