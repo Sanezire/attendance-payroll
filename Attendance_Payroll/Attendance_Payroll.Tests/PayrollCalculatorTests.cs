@@ -193,6 +193,47 @@ namespace Attendance_Payroll.Tests
             Assert.Equal(1300m, PayrollCalculator.SpecialHolidayPay(1000m, true), 2);
         }
 
+        [Fact]
+        public void HolidayPay_OnARestDay_PaysTheHigherRates()
+        {
+            Assert.Equal(2600m, PayrollCalculator.RegularHolidayPay(1000m, true, null, true), 2);
+            Assert.Equal(1500m, PayrollCalculator.SpecialHolidayPay(1000m, true, null, true), 2);
+        }
+
+        [Fact]
+        public void HolidayPay_OnARestDay_IsUnchangedWhenNotWorked()
+        {
+            Assert.Equal(1000m, PayrollCalculator.RegularHolidayPay(1000m, false, null, true), 2);
+            Assert.Equal(0m, PayrollCalculator.SpecialHolidayPay(1000m, false, null, true), 2);
+        }
+
+        [Fact]
+        public void HolidayPay_OnAnOrdinaryDay_StaysAtTheNormalRates()
+        {
+            Assert.Equal(2000m, PayrollCalculator.RegularHolidayPay(1000m, true, null, false), 2);
+            Assert.Equal(1300m, PayrollCalculator.SpecialHolidayPay(1000m, true, null, false), 2);
+        }
+
+        [Fact]
+        public void HolidayPay_OnARestDay_UsesTheConfiguredRates()
+        {
+            var rules = PayrollRules.Defaults();
+            rules.RegularHolidayRestDayWorkedMultiplier = 2.5m;
+            rules.SpecialHolidayRestDayWorkedMultiplier = 1.4m;
+
+            Assert.Equal(2500m, PayrollCalculator.RegularHolidayPay(1000m, true, rules, true), 2);
+            Assert.Equal(1400m, PayrollCalculator.SpecialHolidayPay(1000m, true, rules, true), 2);
+        }
+
+        [Fact]
+        public void HolidayOnARestDay_OvertimeRates_AreTheHolidayRateTimesTheOvertimePremium()
+        {
+            var rules = PayrollRules.Defaults();
+
+            Assert.Equal(rules.RegularHolidayRestDayWorkedMultiplier * 1.30m, rules.OtRegularHolidayRestDayMultiplier, 4);
+            Assert.Equal(rules.SpecialHolidayRestDayWorkedMultiplier * 1.30m, rules.OtSpecialHolidayRestDayMultiplier, 4);
+        }
+
         [Theory]
         [InlineData("2026-03-01", "2026-03-31", 1.0)]
         [InlineData("2026-03-01", "2026-03-15", 0.5)]
@@ -288,6 +329,8 @@ namespace Attendance_Payroll.Tests
         [InlineData("RestDay", 338)]
         [InlineData("RegularHoliday", 520)]
         [InlineData("SpecialHoliday", 338)]
+        [InlineData("RegularHolidayRestDay", 676)]
+        [InlineData("SpecialHolidayRestDay", 390)]
         public void OvertimePay_UsesTheDayTypeMultiplier(string dayType, double expected)
         {
             Assert.Equal((decimal)expected, PayrollCalculator.OvertimePay(100m, 2m, dayType), 2);

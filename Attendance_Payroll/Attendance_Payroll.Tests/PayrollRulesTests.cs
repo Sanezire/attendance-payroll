@@ -54,6 +54,29 @@ namespace Attendance_Payroll.Tests
         }
 
         [Fact]
+        public void RestDayHolidayRates_DefaultToTheDoleFigures()
+        {
+            var rules = PayrollRules.Defaults();
+
+            Assert.Equal(2.60m, rules.RegularHolidayRestDayWorkedMultiplier);
+            Assert.Equal(1.50m, rules.SpecialHolidayRestDayWorkedMultiplier);
+            Assert.Equal(3.38m, rules.OtRegularHolidayRestDayMultiplier);
+            Assert.Equal(1.95m, rules.OtSpecialHolidayRestDayMultiplier);
+        }
+
+        [Fact]
+        public void Validate_RejectsNegativeRestDayHolidayRates()
+        {
+            var rules = PayrollRules.Defaults();
+            rules.RegularHolidayRestDayWorkedMultiplier = -1m;
+            rules.OtSpecialHolidayRestDayMultiplier = -0.5m;
+
+            var errors = rules.Validate();
+            Assert.Contains(errors, e => e.Contains("Regular holiday on a rest day"));
+            Assert.Contains(errors, e => e.Contains("Special-holiday-on-a-rest-day OT"));
+        }
+
+        [Fact]
         public void Validate_RejectsBadValues()
         {
             var rules = PayrollRules.Defaults();

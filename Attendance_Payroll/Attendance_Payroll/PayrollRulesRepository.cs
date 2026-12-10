@@ -13,6 +13,15 @@ namespace Attendance_Payroll
     public static class PayrollRulesRepository
     {
         private static bool _tablesEnsured;
+        private static bool _restDayHolidayColumnsKnown;
+
+        private const string RestDayHolidayColumns =
+            "regular_holiday_rest_day_multiplier, special_holiday_rest_day_multiplier, " +
+            "ot_regular_holiday_rest_day_multiplier, ot_special_holiday_rest_day_multiplier";
+        private const string RestDayHolidayValues = "@rhrd, @shrd, @otrhrd, @otshrd";
+        private const string RestDayHolidayUpdates =
+            "regular_holiday_rest_day_multiplier = @rhrd, special_holiday_rest_day_multiplier = @shrd, " +
+            "ot_regular_holiday_rest_day_multiplier = @otrhrd, ot_special_holiday_rest_day_multiplier = @otshrd";
 
         private const string CreateRulesSql = @"
             CREATE TABLE IF NOT EXISTS payroll_rules (
@@ -26,6 +35,10 @@ namespace Attendance_Payroll
               regular_holiday_worked_multiplier   decimal(6,4) NOT NULL DEFAULT 2.0000,
               regular_holiday_unworked_multiplier decimal(6,4) NOT NULL DEFAULT 1.0000,
               special_holiday_worked_multiplier   decimal(6,4) NOT NULL DEFAULT 1.3000,
+              regular_holiday_rest_day_multiplier decimal(6,4) NOT NULL DEFAULT 2.6000,
+              special_holiday_rest_day_multiplier decimal(6,4) NOT NULL DEFAULT 1.5000,
+              ot_regular_holiday_rest_day_multiplier decimal(6,4) NOT NULL DEFAULT 3.3800,
+              ot_special_holiday_rest_day_multiplier decimal(6,4) NOT NULL DEFAULT 1.9500,
               night_diff_rate                     decimal(6,4) NOT NULL DEFAULT 0.1000,
               sss_employee_rate                   decimal(6,4) NOT NULL DEFAULT 0.0500,
               sss_msc_floor                       decimal(12,2) NOT NULL DEFAULT 5000.00,
@@ -86,6 +99,41 @@ namespace Attendance_Payroll
                 }
             }
             _tablesEnsured = true;
+        }
+
+        private static bool RestDayHolidayColumnsExist(MySqlConnection conn)
+        {
+            if (_restDayHolidayColumnsKnown) return true;
+            const string sql = @"
+                SELECT COUNT(*) FROM information_schema.columns
+                WHERE  table_schema = DATABASE()
+                  AND  table_name = 'payroll_rules'
+                  AND  column_name IN ('regular_holiday_rest_day_multiplier',
+                                       'special_holiday_rest_day_multiplier',
+                                       'ot_regular_holiday_rest_day_multiplier',
+                                       'ot_special_holiday_rest_day_multiplier')";
+            using (var cmd = new MySqlCommand(sql, conn))
+                _restDayHolidayColumnsKnown = Convert.ToInt32(cmd.ExecuteScalar()) == 4;
+            return _restDayHolidayColumnsKnown;
+        }
+
+        private static bool RestDayHolidayRatesAreDefault(PayrollRules rules)
+        {
+            var d = PayrollRules.Defaults();
+            return rules.RegularHolidayRestDayWorkedMultiplier == d.RegularHolidayRestDayWorkedMultiplier
+                && rules.SpecialHolidayRestDayWorkedMultiplier == d.SpecialHolidayRestDayWorkedMultiplier
+                && rules.OtRegularHolidayRestDayMultiplier == d.OtRegularHolidayRestDayMultiplier
+                && rules.OtSpecialHolidayRestDayMultiplier == d.OtSpecialHolidayRestDayMultiplier;
+        }
+
+        private static decimal OptionalDecimal(MySqlDataReader r, string column, decimal fallback)
+        {
+            for (int i = 0; i < r.FieldCount; i++)
+            {
+                if (string.Equals(r.GetName(i), column, StringComparison.OrdinalIgnoreCase))
+                    return r.IsDBNull(i) ? fallback : r.GetDecimal(i);
+            }
+            return fallback;
         }
 
         private static bool TablesExist(MySqlConnection conn)
@@ -189,9 +237,18 @@ namespace Attendance_Payroll
             using (var conn = DatabaseHelper.GetConnection())
             {
                 conn.Open();
+                bool withRestDayHoliday = RestDayHolidayColumnsExist(conn);
+                if (!withRestDayHoliday && !RestDayHolidayRatesAreDefault(rules))
+                    throw new InvalidOperationException(
+                        "The holiday-on-a-rest-day rates cannot be saved yet. " +
+                        "Run Attendance_Payroll/migrate_holiday_rest_day_rates.sql as a database administrator, then save again.");
+                string extraColumns = withRestDayHoliday ? ", " + RestDayHolidayColumns : "";
+                string extraValues = withRestDayHoliday ? ", " + RestDayHolidayValues : "";
+                string extraUpdates = withRestDayHoliday ? ", " + RestDayHolidayUpdates : "";
+
                 using (var tx = conn.BeginTransaction())
                 {
-                    const string sql = @"
+                    string sql = $@"
                         INSERT INTO payroll_rules
                           (effective_date,
                            ot_regular_multiplier, ot_rest_day_multiplier,
@@ -201,12 +258,12 @@ namespace Attendance_Payroll
                            special_holiday_worked_multiplier, night_diff_rate,
                            sss_employee_rate, sss_msc_floor, sss_msc_ceiling, sss_msc_step,
                            philhealth_employee_rate, philhealth_min_share, philhealth_max_share,
-                           hdmf_low_rate, hdmf_low_threshold, hdmf_rate, hdmf_max_fund_salary,
+                           hdmf_low_rate, hdmf_low_threshold, hdmf_rate, hdmf_max_fund_salary{extraColumns},
                            notes, created_by)
                         VALUES
                           (@ed, @otr, @otrd, @otrh, @otsh, @rdw, @rhw, @rhu, @shw, @nd,
                            @sssr, @sssf, @sssc, @ssss, @phr, @phmin, @phmax,
-                           @hlr, @hlt, @hr, @hmax, @notes, @by)
+                           @hlr, @hlt, @hr, @hmax{extraValues}, @notes, @by)
                         ON DUPLICATE KEY UPDATE
                            rule_id = LAST_INSERT_ID(rule_id),
                            ot_regular_multiplier = @otr, ot_rest_day_multiplier = @otrd,
@@ -220,7 +277,7 @@ namespace Attendance_Payroll
                            philhealth_employee_rate = @phr, philhealth_min_share = @phmin,
                            philhealth_max_share = @phmax,
                            hdmf_low_rate = @hlr, hdmf_low_threshold = @hlt,
-                           hdmf_rate = @hr, hdmf_max_fund_salary = @hmax,
+                           hdmf_rate = @hr, hdmf_max_fund_salary = @hmax{extraUpdates},
                            notes = @notes, created_by = @by";
 
                     int ruleId;
@@ -248,6 +305,13 @@ namespace Attendance_Payroll
                         p.AddWithValue("@hlt", rules.HdmfLowThreshold);
                         p.AddWithValue("@hr", rules.HdmfRate);
                         p.AddWithValue("@hmax", rules.HdmfMaxFundSalary);
+                        if (withRestDayHoliday)
+                        {
+                            p.AddWithValue("@rhrd", rules.RegularHolidayRestDayWorkedMultiplier);
+                            p.AddWithValue("@shrd", rules.SpecialHolidayRestDayWorkedMultiplier);
+                            p.AddWithValue("@otrhrd", rules.OtRegularHolidayRestDayMultiplier);
+                            p.AddWithValue("@otshrd", rules.OtSpecialHolidayRestDayMultiplier);
+                        }
                         p.AddWithValue("@notes", string.IsNullOrWhiteSpace(rules.Notes) ? (object)DBNull.Value : rules.Notes.Trim());
                         p.AddWithValue("@by", DatabaseHelper.CurrentFullName ?? DatabaseHelper.CurrentUsername ?? "System");
                         cmd.ExecuteNonQuery();
@@ -320,6 +384,10 @@ namespace Attendance_Payroll
                 RegularHolidayWorkedMultiplier = r.GetDecimal("regular_holiday_worked_multiplier"),
                 RegularHolidayUnworkedMultiplier = r.GetDecimal("regular_holiday_unworked_multiplier"),
                 SpecialHolidayWorkedMultiplier = r.GetDecimal("special_holiday_worked_multiplier"),
+                RegularHolidayRestDayWorkedMultiplier = OptionalDecimal(r, "regular_holiday_rest_day_multiplier", 2.60m),
+                SpecialHolidayRestDayWorkedMultiplier = OptionalDecimal(r, "special_holiday_rest_day_multiplier", 1.50m),
+                OtRegularHolidayRestDayMultiplier = OptionalDecimal(r, "ot_regular_holiday_rest_day_multiplier", 3.38m),
+                OtSpecialHolidayRestDayMultiplier = OptionalDecimal(r, "ot_special_holiday_rest_day_multiplier", 1.95m),
                 NightDiffRate = r.GetDecimal("night_diff_rate"),
                 SssEmployeeRate = r.GetDecimal("sss_employee_rate"),
                 SssMscFloor = r.GetDecimal("sss_msc_floor"),

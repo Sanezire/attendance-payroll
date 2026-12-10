@@ -1910,9 +1910,9 @@ namespace Attendance_Payroll
                     if (!workedHoliday && (isRestDay || d > today)) continue;
                     holidays++;
                     if (holidayType == "Special")
-                        specialHolidayPay += PayrollCalculator.SpecialHolidayPay(dailyRate, workedHoliday, rules);
+                        specialHolidayPay += PayrollCalculator.SpecialHolidayPay(dailyRate, workedHoliday, rules, isRestDay);
                     else
-                        regularHolidayPay += PayrollCalculator.RegularHolidayPay(dailyRate, workedHoliday, rules);
+                        regularHolidayPay += PayrollCalculator.RegularHolidayPay(dailyRate, workedHoliday, rules, isRestDay);
 
                     if (hasIn && hasOut)
                     {
@@ -1922,9 +1922,9 @@ namespace Attendance_Payroll
                         {
                             decimal holidayOtHours = (decimal)holidayOtMins / 60m;
                             if (holidayType == "Special")
-                                specialHolidayOtPay += PayrollCalculator.OvertimePay(hourlyRate, holidayOtHours, "SpecialHoliday", rules);
+                                specialHolidayOtPay += PayrollCalculator.OvertimePay(hourlyRate, holidayOtHours, isRestDay ? "SpecialHolidayRestDay" : "SpecialHoliday", rules);
                             else
-                                regularHolidayOtPay += PayrollCalculator.OvertimePay(hourlyRate, holidayOtHours, "RegularHoliday", rules);
+                                regularHolidayOtPay += PayrollCalculator.OvertimePay(hourlyRate, holidayOtHours, isRestDay ? "RegularHolidayRestDay" : "RegularHoliday", rules);
                         }
                     }
                     else if (workedHoliday && incompleteDays != null)

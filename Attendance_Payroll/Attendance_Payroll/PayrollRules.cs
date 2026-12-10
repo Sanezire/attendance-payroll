@@ -30,6 +30,11 @@ namespace Attendance_Payroll
         public decimal RegularHolidayUnworkedMultiplier { get; set; } = 1.00m;
         public decimal SpecialHolidayWorkedMultiplier { get; set; } = 1.30m;
 
+        public decimal RegularHolidayRestDayWorkedMultiplier { get; set; } = 2.60m;
+        public decimal SpecialHolidayRestDayWorkedMultiplier { get; set; } = 1.50m;
+        public decimal OtRegularHolidayRestDayMultiplier { get; set; } = 3.38m;
+        public decimal OtSpecialHolidayRestDayMultiplier { get; set; } = 1.95m;
+
         // Night differential (fraction of the hourly rate)
         public decimal NightDiffRate { get; set; } = 0.10m;
 
@@ -86,6 +91,10 @@ namespace Attendance_Payroll
             NonNegative(errors, RegularHolidayWorkedMultiplier, "Regular holiday (worked) multiplier");
             NonNegative(errors, RegularHolidayUnworkedMultiplier, "Regular holiday (unworked) multiplier");
             NonNegative(errors, SpecialHolidayWorkedMultiplier, "Special holiday (worked) multiplier");
+            NonNegative(errors, RegularHolidayRestDayWorkedMultiplier, "Regular holiday on a rest day (worked) multiplier");
+            NonNegative(errors, SpecialHolidayRestDayWorkedMultiplier, "Special holiday on a rest day (worked) multiplier");
+            NonNegative(errors, OtRegularHolidayRestDayMultiplier, "Regular-holiday-on-a-rest-day OT multiplier");
+            NonNegative(errors, OtSpecialHolidayRestDayMultiplier, "Special-holiday-on-a-rest-day OT multiplier");
             Fraction(errors, NightDiffRate, "Night differential rate");
 
             Fraction(errors, SssEmployeeRate, "SSS employee rate");

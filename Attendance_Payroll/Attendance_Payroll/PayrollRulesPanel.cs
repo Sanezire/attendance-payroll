@@ -143,6 +143,10 @@ namespace Attendance_Payroll
                 Mult("Regular holiday, worked ×", r => r.RegularHolidayWorkedMultiplier, (r, v) => r.RegularHolidayWorkedMultiplier = v),
                 Mult("Regular holiday, unworked ×", r => r.RegularHolidayUnworkedMultiplier, (r, v) => r.RegularHolidayUnworkedMultiplier = v),
                 Mult("Special holiday, worked ×", r => r.SpecialHolidayWorkedMultiplier, (r, v) => r.SpecialHolidayWorkedMultiplier = v),
+                Mult("Reg. holiday on rest day ×", r => r.RegularHolidayRestDayWorkedMultiplier, (r, v) => r.RegularHolidayRestDayWorkedMultiplier = v),
+                Mult("Spl. holiday on rest day ×", r => r.SpecialHolidayRestDayWorkedMultiplier, (r, v) => r.SpecialHolidayRestDayWorkedMultiplier = v),
+                Mult("Reg. holiday rest-day OT ×", r => r.OtRegularHolidayRestDayMultiplier, (r, v) => r.OtRegularHolidayRestDayMultiplier = v),
+                Mult("Spl. holiday rest-day OT ×", r => r.OtSpecialHolidayRestDayMultiplier, (r, v) => r.OtSpecialHolidayRestDayMultiplier = v),
                 Pct("Night differential %", r => r.NightDiffRate, (r, v) => r.NightDiffRate = v)
             });
             AddRuleSection(host, "SSS (employee share)", new[]

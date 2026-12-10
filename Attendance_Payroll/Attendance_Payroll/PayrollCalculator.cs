@@ -37,6 +37,7 @@ namespace Attendance_Payroll
 
         // ══ Overtime Pay (DOLE Philippines) ══════════════════════════
         // dayType: "Regular" | "RestDay" | "RegularHoliday" | "SpecialHoliday"
+        //          | "RegularHolidayRestDay" | "SpecialHolidayRestDay"
         // Multipliers come from the payroll rules (Settings → Payroll Rules).
         public static decimal OvertimePay(
             decimal hourlyRate, decimal otHours, string dayType = "Regular",
@@ -47,6 +48,8 @@ namespace Attendance_Payroll
             if (dayType == "RestDay") multiplier = rules.OtRestDayMultiplier;
             else if (dayType == "RegularHoliday") multiplier = rules.OtRegularHolidayMultiplier;
             else if (dayType == "SpecialHoliday") multiplier = rules.OtSpecialHolidayMultiplier;
+            else if (dayType == "RegularHolidayRestDay") multiplier = rules.OtRegularHolidayRestDayMultiplier;
+            else if (dayType == "SpecialHolidayRestDay") multiplier = rules.OtSpecialHolidayRestDayMultiplier;
             else multiplier = rules.OtRegularMultiplier;  // regular weekday OT
             return hourlyRate * multiplier * otHours;
         }
@@ -76,17 +79,21 @@ namespace Attendance_Payroll
         }
 
         // Regular holiday: worked vs. unworked (paid) multipliers
-        public static decimal RegularHolidayPay(decimal dailyRate, bool worked, PayrollRules rules = null)
+        public static decimal RegularHolidayPay(
+            decimal dailyRate, bool worked, PayrollRules rules = null, bool onRestDay = false)
         {
             rules = rules ?? PayrollRules.Defaults();
+            if (worked && onRestDay) return dailyRate * rules.RegularHolidayRestDayWorkedMultiplier;
             return dailyRate * (worked ? rules.RegularHolidayWorkedMultiplier
                                        : rules.RegularHolidayUnworkedMultiplier);
         }
 
         // Special holiday: premium if worked; unpaid if absent
-        public static decimal SpecialHolidayPay(decimal dailyRate, bool worked, PayrollRules rules = null)
+        public static decimal SpecialHolidayPay(
+            decimal dailyRate, bool worked, PayrollRules rules = null, bool onRestDay = false)
         {
             rules = rules ?? PayrollRules.Defaults();
+            if (worked && onRestDay) return dailyRate * rules.SpecialHolidayRestDayWorkedMultiplier;
             return worked ? dailyRate * rules.SpecialHolidayWorkedMultiplier : 0m;
         }
 
