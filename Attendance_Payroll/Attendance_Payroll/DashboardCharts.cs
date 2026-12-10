@@ -27,7 +27,8 @@ namespace Attendance_Payroll
         {
             try
             {
-                RenderBars(AttendanceChartHost, ReadAttendanceBars(), "No attendance recorded in the last 7 days.", "AccentBrush", "WarnFgBrush");
+                AttendanceChartTitle.Text = AttendanceRangeTitle();
+                RenderBars(AttendanceChartHost, ReadAttendanceBarsForRange(), AttendanceEmptyText(), "AccentBrush", "WarnFgBrush");
             }
             catch (Exception ex)
             {
@@ -37,7 +38,8 @@ namespace Attendance_Payroll
 
             try
             {
-                RenderBars(PayrollChartHost, ReadPayrollBars(), "No payroll has been processed yet.", "InfoFgBrush", null);
+                PayrollChartTitle.Text = PayrollRangeTitle();
+                RenderBars(PayrollChartHost, ReadPayrollBarsForRange(), PayrollEmptyText(), "InfoFgBrush", null);
             }
             catch (Exception ex)
             {

@@ -212,10 +212,13 @@ namespace Attendance_Payroll
                     StatUsers.Text = QueryScalar(conn, "SELECT COUNT(*) FROM system_users WHERE is_active = 1").ToString();
                 }
 
-                var activities = DatabaseHelper.GetActivityLogs(limit: 10)
+                LoadDashboardInsights();
+
+                var activities = DatabaseHelper.GetActivityLogs(limit: 8)
                     .Select(l => new ActivityEntry
                     {
                         ActivityType = l.ActivityType,
+                        Icon = ActivityIconFor(l.ActivityType),
                         Description = l.Description,
                         TimeStr = l.ActivityTime.ToString("MMM d  hh:mm tt")
                     })
@@ -3387,6 +3390,7 @@ namespace Attendance_Payroll
         public string ActivityType { get; set; }
         public string Description { get; set; }
         public string TimeStr { get; set; }
+        public string Icon { get; set; }
     }
 
     public class ReportRow
