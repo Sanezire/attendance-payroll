@@ -12,6 +12,7 @@ namespace Attendance_Payroll
     {
         private bool _passwordVisible;
         private readonly BiometricLoginViewModel _biometricLogin = new BiometricLoginViewModel();
+        private bool _autoLogin;
 
         public LoginWindow()
         {
@@ -30,6 +31,12 @@ namespace Attendance_Payroll
             ThemeManager.ApplyToWindow(this);
             _biometricLogin.RefreshReadiness();
             SyncBiometricUi();
+
+            if (RememberedLogin.TryRestore())
+            {
+                _autoLogin = true;
+                CompleteLogin(isBiometric: false, 0m);
+            }
         }
 
         private void LoginWindow_Closing(object sender, CancelEventArgs e)
@@ -192,6 +199,9 @@ namespace Attendance_Payroll
                 return;
             }
 
+            if (chkRememberMe.IsChecked == true) RememberedLogin.Save();
+            else RememberedLogin.Clear();
+
             CompleteLogin(isBiometric: false, 0m);
         }
 
@@ -202,13 +212,16 @@ namespace Attendance_Payroll
                 DatabaseHelper.UpdateLastLogin(DatabaseHelper.CurrentUserId);
                 if (isBiometric)
                 {
+                    RememberedLogin.Clear();
                     DatabaseHelper.LogActivity("Biometric Login",
                         $"User {DatabaseHelper.CurrentUsername} signed in via fingerprint " +
                         $"(confidence {matchConfidence:F1}%).");
                 }
                 else
                 {
-                    DatabaseHelper.LogActivity("Login", "User logged in to the system");
+                    DatabaseHelper.LogActivity("Login", _autoLogin
+                        ? "User signed in automatically (remembered login)"
+                        : "User logged in to the system");
                 }
 
                 _biometricLogin.Dispose();

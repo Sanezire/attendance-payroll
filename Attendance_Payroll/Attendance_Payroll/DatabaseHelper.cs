@@ -287,6 +287,56 @@ namespace Attendance_Payroll
             }
         }
 
+        public static string EstablishSessionForUserId(int userId, out string storedPassword)
+        {
+            storedPassword = null;
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+                const string sql = @"
+                    SELECT su.user_id, su.username, su.employee_id, su.user_role,
+                           su.password AS stored_password,
+                           ei.first_name, ei.last_name
+                    FROM   system_users su
+                    JOIN   employee_infos ei ON su.employee_id = ei.employee_id
+                    WHERE  su.user_id   = @uid
+                      AND  su.is_active = 1
+                    LIMIT  1";
+
+                using (var cmd = new MySqlCommand(sql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@uid", userId);
+                    using (var reader = cmd.ExecuteReader())
+                    {
+                        if (!reader.Read()) return null;
+                        string stored = reader.GetString("stored_password");
+                        string role = PopulateSessionFromUserReader(reader);
+                        if (role == null || !IsDashboardRole(role))
+                        {
+                            ClearSession();
+                            return null;
+                        }
+                        storedPassword = stored;
+                        return role;
+                    }
+                }
+            }
+        }
+
+        public static string GetStoredPassword(int userId)
+        {
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+                using (var cmd = new MySqlCommand("SELECT password FROM system_users WHERE user_id = @uid LIMIT 1", conn))
+                {
+                    cmd.Parameters.AddWithValue("@uid", userId);
+                    object value = cmd.ExecuteScalar();
+                    return value == null || value == DBNull.Value ? null : Convert.ToString(value);
+                }
+            }
+        }
+
         public static bool IsDashboardRole(string role)
         {
             if (string.IsNullOrWhiteSpace(role)) return false;

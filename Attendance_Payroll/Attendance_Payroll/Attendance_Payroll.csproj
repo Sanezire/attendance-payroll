@@ -75,6 +75,7 @@
       <HintPath>..\packages\System.IO.Pipelines.5.0.2\lib\net461\System.IO.Pipelines.dll</HintPath>
     </Reference>
     <Reference Include="System.Management" />
+    <Reference Include="System.Security" />
     <Reference Include="System.Memory, Version=4.0.1.2, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51, processorArchitecture=MSIL">
       <HintPath>..\packages\System.Memory.4.5.5\lib\net461\System.Memory.dll</HintPath>
     </Reference>
@@ -120,6 +121,7 @@
     <Compile Include="DashboardInsights.cs" />
     <Compile Include="Logger.cs" />
     <Compile Include="PasswordHasher.cs" />
+    <Compile Include="RememberedLogin.cs" />
     <Compile Include="PayrollCalculator.cs" />
     <Compile Include="PayrollExportService.cs" />
     <Compile Include="PrivacyPolicyWindow.xaml.cs">

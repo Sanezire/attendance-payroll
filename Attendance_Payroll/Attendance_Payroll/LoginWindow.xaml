@@ -150,9 +150,13 @@
                             </Button>
                         </Grid>
 
+                        <CheckBox x:Name="chkRememberMe" Content="Remember me" Margin="0,16,0,0" FontSize="12"
+                                  Foreground="{DynamicResource TextMutedBrush}"
+                                  ToolTip="Skip signing in next time. Admin accounts are remembered for 1 hour."/>
+
                         <Button x:Name="btnLogin" Content="SIGN IN"
                                 Style="{StaticResource AccentButton}" Height="46" FontSize="14"
-                                Margin="0,26,0,0" Click="BtnLogin_Click"/>
+                                Margin="0,16,0,0" Click="BtnLogin_Click"/>
 
                         <Grid Margin="0,22,0,16">
                             <Rectangle Height="1" Fill="{DynamicResource LineBrush}"/>

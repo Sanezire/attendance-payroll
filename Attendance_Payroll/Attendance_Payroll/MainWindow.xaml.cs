@@ -1632,6 +1632,7 @@ namespace Attendance_Payroll
 
             DatabaseHelper.LogActivity("Logout", "User logged out of the system");
             DatabaseHelper.ClearSession();
+            RememberedLogin.Clear();
             _clockTimer.Stop();
 
             var login = new LoginWindow();
