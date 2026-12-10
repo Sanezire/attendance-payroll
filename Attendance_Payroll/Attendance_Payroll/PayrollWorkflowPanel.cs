@@ -138,6 +138,19 @@ namespace Attendance_Payroll
             bool isDraft = stage == PayrollWorkflow.Draft;
             bool hasRows = summary != null && summary.EmployeesProcessed > 0;
 
+            if (_payResultGrid != null)
+            {
+                try
+                {
+                    _payResultGrid.ItemsSource = hasRows ? PayrollWorkflow.GetPayslips(period.PeriodId) : null;
+                }
+                catch (Exception ex)
+                {
+                    Logger.Warn("Could not load payroll results", ex);
+                    _payResultGrid.ItemsSource = null;
+                }
+            }
+
             if (_payProcessAllBtn != null)
             {
                 _payProcessAllBtn.IsEnabled = period != null && isDraft;
@@ -275,7 +288,6 @@ namespace Attendance_Payroll
                 _payLblDed.Text = $"\u20b1{processed.Sum(kv => kv.Value.TotalDeductions):N2}";
                 _payLblNet.Text = $"\u20b1{processed.Sum(kv => kv.Value.NetPay):N2}";
                 _payLblDays.Text = processed.Sum(kv => kv.Value.DaysPresent).ToString();
-                _payResultGrid.ItemsSource = null;   // the grid has no employee column; payslips show the detail
                 DatabaseHelper.LogActivity("Payroll Processed (All)",
                     $"Period: {period.PeriodId} | {processed.Count} processed, {failures.Count} failed");
             }

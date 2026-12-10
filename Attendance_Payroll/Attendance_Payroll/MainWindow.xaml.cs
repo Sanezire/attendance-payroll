@@ -3341,7 +3341,6 @@ namespace Attendance_Payroll
                 _payLblNet.Text = string.Format("\u20b1{0:N2}", result.NetPay);
                 _payLblDays.Text = result.DaysPresent.ToString();
 
-                _payResultGrid.ItemsSource = new[] { result };
                 RefreshPayrollWorkflow();
 
                 _payStatusBar.Text = string.Format(
