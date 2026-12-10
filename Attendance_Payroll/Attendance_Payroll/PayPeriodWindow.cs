@@ -63,7 +63,11 @@ namespace Attendance_Payroll
 
             var backdrop = new ContentControl();
             backdrop.SetResourceReference(FrameworkElement.StyleProperty, "BackdropShapes");
-            layout.Children.Add(backdrop);
+            backdrop.SetBinding(FrameworkElement.WidthProperty, new Binding("ActualWidth") { Source = layout });
+            backdrop.SetBinding(FrameworkElement.HeightProperty, new Binding("ActualHeight") { Source = layout });
+            var backdropHost = new Canvas { IsHitTestVisible = false };
+            backdropHost.Children.Add(backdrop);
+            layout.Children.Add(backdropHost);
 
             var column = new StackPanel();
             layout.Children.Add(column);
