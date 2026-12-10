@@ -27,10 +27,24 @@ namespace Attendance.Shared
             public string Csd;
         }
 
+        [StructLayout(LayoutKind.Sequential)]
+        private struct Margins
+        {
+            public int Left;
+            public int Right;
+            public int Top;
+            public int Bottom;
+        }
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmExtendFrameIntoClientArea(IntPtr hwnd, ref Margins margins);
+
+        private const int WmDwmCompositionChanged = 0x031E;
+
         [DllImport("ntdll.dll")]
         private static extern int RtlGetVersion(ref OsVersionInfo info);
 
-        public static bool UseAcrylic = false;
+        public static bool UseAcrylic = true;
 
         private static readonly bool AcrylicSupported = DetectAcrylic();
 
@@ -85,9 +99,6 @@ namespace Attendance.Shared
 
         private static void PrepareAcrylic(Window window)
         {
-            var chrome = WindowChrome.GetWindowChrome(window);
-            if (chrome != null) chrome.GlassFrameThickness = new Thickness(-1);
-
             window.Background = Brushes.Transparent;
             window.ContentRendered += (s, e) => window.Background = Brushes.Transparent;
 
@@ -98,7 +109,20 @@ namespace Attendance.Shared
         private static void ApplyAcrylic(Window window)
         {
             var handle = new WindowInteropHelper(window).Handle;
+            var source = HwndSource.FromHwnd(handle);
+            ExtendFrame(handle, source);
             SetBackdrop(handle);
+
+            HwndSourceHook hook = (IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled) =>
+            {
+                if (msg == WmDwmCompositionChanged)
+                {
+                    ExtendFrame(hwnd, HwndSource.FromHwnd(hwnd));
+                    SetBackdrop(hwnd);
+                }
+                return IntPtr.Zero;
+            };
+            if (source != null) source.AddHook(hook);
 
             EventHandler themeChanged = (s, e) => window.Dispatcher.BeginInvoke(
                 new Action(() =>
@@ -108,7 +132,25 @@ namespace Attendance.Shared
                 }),
                 System.Windows.Threading.DispatcherPriority.Background);
             ThemeManager.ThemeChanged += themeChanged;
-            window.Closed += (s, e) => ThemeManager.ThemeChanged -= themeChanged;
+            window.Closed += (s, e) =>
+            {
+                ThemeManager.ThemeChanged -= themeChanged;
+                if (source != null) source.RemoveHook(hook);
+            };
+        }
+
+        private static void ExtendFrame(IntPtr handle, HwndSource source)
+        {
+            try
+            {
+                if (source != null && source.CompositionTarget != null)
+                    source.CompositionTarget.BackgroundColor = Colors.Transparent;
+                var margins = new Margins { Left = -1, Right = -1, Top = -1, Bottom = -1 };
+                DwmExtendFrameIntoClientArea(handle, ref margins);
+            }
+            catch (Exception)
+            {
+            }
         }
 
         private static void SetBackdrop(IntPtr handle)
