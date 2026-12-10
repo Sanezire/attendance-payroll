@@ -27,6 +27,8 @@ namespace Attendance_Payroll
         public string PhilhealthNum { get; set; }
         public string HdmfNum { get; set; }
         public bool IsActive { get; set; } = true;
+        // Minimum-wage earner: basic, holiday, overtime and night-differential pay are not taxed.
+        public bool IsMinimumWageEarner { get; set; }
 
         public string FullName => $"{FirstName} {LastName}";
         public string StatusStr => IsActive ? "Active" : "Inactive";
@@ -785,7 +787,8 @@ namespace Attendance_Payroll
                 string sql = @"
                     SELECT employee_id, first_name, last_name, position, gender,
                            date_of_birth, date_hired, email, phone_number,
-                           monthly_rate, sss_num, tin_num, philhealth_num, hdmf_num, is_active
+                           monthly_rate, sss_num, tin_num, philhealth_num, hdmf_num, is_active,
+                           " + MinimumWageSelect + @"
                     FROM   employee_infos
                     WHERE  1=1";
 
@@ -838,8 +841,55 @@ namespace Attendance_Payroll
                 TinNum = r.GetString("tin_num"),
                 PhilhealthNum = r.GetString("philhealth_num"),
                 HdmfNum = r.GetString("hdmf_num"),
-                IsActive = r.GetBoolean("is_active")
+                IsActive = r.GetBoolean("is_active"),
+                IsMinimumWageEarner = ReaderHasColumn(r, "is_minimum_wage_earner")
+                                      && !r.IsDBNull(r.GetOrdinal("is_minimum_wage_earner"))
+                                      && Convert.ToInt32(r["is_minimum_wage_earner"]) == 1
             };
+        }
+
+        // ── Minimum-wage earner column (added by migrate_minimum_wage_earner.sql) ──
+        // Until the migration is run, employees read as "not a minimum-wage earner"
+        // and the app keeps working; only ticking the box shows an error.
+        private static bool? _hasMinimumWageColumn;
+
+        public static bool HasMinimumWageColumn()
+        {
+            if (_hasMinimumWageColumn.HasValue) return _hasMinimumWageColumn.Value;
+            try
+            {
+                using (var conn = GetConnection())
+                {
+                    conn.Open();
+                    const string sql = @"
+                        SELECT COUNT(*) FROM information_schema.columns
+                        WHERE  table_schema = DATABASE()
+                          AND  table_name   = 'employee_infos'
+                          AND  column_name  = 'is_minimum_wage_earner'";
+                    using (var cmd = new MySqlCommand(sql, conn))
+                        _hasMinimumWageColumn = Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn("Could not check for the is_minimum_wage_earner column", ex);
+                return false;   // don't cache; try again next time
+            }
+            return _hasMinimumWageColumn.Value;
+        }
+
+        private static string MinimumWageSelect =>
+            HasMinimumWageColumn() ? "is_minimum_wage_earner" : "0 AS is_minimum_wage_earner";
+
+        private const string MinimumWageMigrationMessage =
+            "The minimum-wage earner setting needs a database update. Ask a database administrator to run " +
+            "Attendance_Payroll/migrate_minimum_wage_earner.sql, then restart the app.";
+
+        private static bool ReaderHasColumn(MySqlDataReader r, string column)
+        {
+            for (int i = 0; i < r.FieldCount; i++)
+                if (string.Equals(r.GetName(i), column, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
         }
 
         // Columns the Employees table may be sorted by (whitelist: never put user text in ORDER BY).
@@ -900,6 +950,7 @@ namespace Attendance_Payroll
                     SELECT employee_id, first_name, last_name, position, gender,
                            date_of_birth, date_hired, email, phone_number,
                            monthly_rate, sss_num, tin_num, philhealth_num, hdmf_num, is_active,
+                           " + MinimumWageSelect + @",
                            EXISTS (SELECT 1 FROM biometric_templates bt
                                    WHERE bt.employee_id = employee_infos.employee_id
                                      AND bt.is_active = 1) AS has_fingerprint
@@ -932,21 +983,28 @@ namespace Attendance_Payroll
             using (var conn = GetConnection())
             {
                 conn.Open();
-                const string sql = @"
+                bool hasMwe = HasMinimumWageColumn();
+                if (!hasMwe && emp.IsMinimumWageEarner)
+                    throw new InvalidOperationException(MinimumWageMigrationMessage);
+
+                string sql = @"
                     INSERT INTO employee_infos
                         (employee_id, first_name, last_name, position, gender,
                          date_of_birth, date_hired, email, phone_number,
                          monthly_rate, sss_num, tin_num, philhealth_num, hdmf_num,
+                         " + (hasMwe ? "is_minimum_wage_earner, " : "") + @"
                          is_active, created_at, updated_at)
                     VALUES
                         (@eid, @fn, @ln, @pos, @gen,
                          @dob, @dh, @email, @phone,
                          @rate, @sss, @tin, @ph, @hdmf,
+                         " + (hasMwe ? "@mwe, " : "") + @"
                          1, NOW(), NOW())";
 
                 using (var cmd = new MySqlCommand(sql, conn))
                 {
                     BindEmployeeParams(cmd, emp);
+                    if (hasMwe) cmd.Parameters.AddWithValue("@mwe", emp.IsMinimumWageEarner ? 1 : 0);
                     return cmd.ExecuteNonQuery() > 0;
                 }
             }
@@ -957,8 +1015,13 @@ namespace Attendance_Payroll
             using (var conn = GetConnection())
             {
                 conn.Open();
-                const string sql = @"
+                bool hasMwe = HasMinimumWageColumn();
+                if (!hasMwe && emp.IsMinimumWageEarner)
+                    throw new InvalidOperationException(MinimumWageMigrationMessage);
+
+                string sql = @"
                     UPDATE employee_infos SET
+                        " + (hasMwe ? "is_minimum_wage_earner = @mwe," : "") + @"
                         first_name     = @fn,
                         last_name      = @ln,
                         position       = @pos,
@@ -980,6 +1043,7 @@ namespace Attendance_Payroll
                 {
                     BindEmployeeParams(cmd, emp);
                     cmd.Parameters.AddWithValue("@active", emp.IsActive ? 1 : 0);
+                    if (hasMwe) cmd.Parameters.AddWithValue("@mwe", emp.IsMinimumWageEarner ? 1 : 0);
                     return cmd.ExecuteNonQuery() > 0;
                 }
             }

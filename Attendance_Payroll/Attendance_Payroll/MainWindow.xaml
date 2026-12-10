@@ -1319,6 +1319,13 @@
                                 <TextBlock Text="MONTHLY RATE (₱)" Style="{StaticResource FormLbl}"/>
                                 <TextBox x:Name="fldMonthlyRate" Style="{StaticResource FormInputStyle}" MaxLength="12"/>
 
+                                <CheckBox x:Name="fldMinWageEarner" Margin="0,12,0,0"
+                                          Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12"
+                                          ToolTip="Paid the statutory minimum wage. Basic, holiday, overtime and night-differential pay are not taxed; allowances and bonuses over the yearly limit still are.">
+                                    <TextBlock Text="Minimum-wage earner (exempt from withholding tax on basic, holiday, overtime and night-differential pay)"
+                                               TextWrapping="Wrap"/>
+                                </CheckBox>
+
                                 <Rectangle Height="1" Fill="{DynamicResource BorderBrush}" Margin="0,14,0,0"/>
                                 <TextBlock Text="GOVERNMENT NUMBERS" Foreground="{DynamicResource TextSubtleBrush}"
                                            FontSize="10" FontWeight="Bold" Margin="0,10,0,0"/>

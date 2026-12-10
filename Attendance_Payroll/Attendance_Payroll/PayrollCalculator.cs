@@ -181,6 +181,27 @@ namespace Attendance_Payroll
             return Math.Round(share, 2);
         }
 
+        // Taxable compensation for the period.
+        //
+        // Regular employee: gross pay less the tax-exempt part of the bonus,
+        // late/undertime deductions and the employee's SSS/PhilHealth/Pag-IBIG.
+        //
+        // Minimum-wage earner (TRAIN law, RA 10963; RR 8-2018): the statutory
+        // minimum wage and its holiday pay, overtime pay, night differential
+        // (and rest-day premiums) are exempt. Only other compensation is taxed:
+        // allowances and the part of the bonus over the 90,000 yearly limit.
+        // Late/undertime and contributions are not subtracted from that, because
+        // they belong to the exempt wage.
+        public static decimal TaxableIncome(
+            EmployeeInfo emp, decimal grossPay, decimal allowance, decimal bonus, decimal exemptBonus,
+            decimal lateDed, decimal undertimeDed, decimal sss, decimal phic, decimal hdmf)
+        {
+            if (emp != null && emp.IsMinimumWageEarner)
+                return Math.Max(0m, Math.Max(0m, allowance) + Math.Max(0m, bonus) - exemptBonus);
+
+            return Math.Max(0m, grossPay - exemptBonus - lateDed - undertimeDed - sss - phic - hdmf);
+        }
+
         // BIR Withholding Tax — annual table from the rules, annualised method
         // Pass MONTHLY taxable income; returns MONTHLY tax
         public static decimal WithholdingTax(decimal monthlyTaxableIncome, PayrollRules rules = null)
@@ -263,7 +284,8 @@ namespace Attendance_Payroll
 
             decimal exemptionLeft = Math.Max(0m, TaxExemptBonusLimit - Math.Max(0m, bonusPaidEarlierInYear));
             decimal exemptBonus = Math.Min(Math.Max(0m, bonus), exemptionLeft);
-            decimal taxableIncome = Math.Max(0m, grossPay - exemptBonus - lateDed - undertimeDed - sss - phic - hdmf);
+            decimal taxableIncome = TaxableIncome(emp, grossPay, allowance, bonus, exemptBonus,
+                                                  lateDed, undertimeDed, sss, phic, hdmf);
             decimal tax = periodRatio > 0m
                 ? Math.Round(WithholdingTax(taxableIncome / periodRatio, rules) * periodRatio, 2)
                 : 0m;
@@ -288,6 +310,8 @@ namespace Attendance_Payroll
                 Allowance = allowance,
                 Bonus = bonus,
                 ExemptBonus = exemptBonus,
+                TaxableIncome = taxableIncome,
+                IsMinimumWageEarner = emp.IsMinimumWageEarner,
                 GrossPay = grossPay,
                 LateDeductions = lateDed,
                 UndertimeDeductions = undertimeDed,
@@ -364,6 +388,8 @@ namespace Attendance_Payroll
         public decimal PhicDeduction { get; set; }
         public decimal HDMFDeduction { get; set; }
         public decimal TaxDeduction { get; set; }
+        public decimal TaxableIncome { get; set; }
+        public bool IsMinimumWageEarner { get; set; }
         public decimal TotalDeductions { get; set; }
         public decimal EmployeeContribution { get; set; }
         public decimal NetPay { get; set; }

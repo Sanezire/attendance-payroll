@@ -1508,6 +1508,7 @@ namespace Attendance_Payroll
             fldEmail.Text = emp.Email;
             fldPhone.Text = emp.PhoneNumber;
             fldMonthlyRate.Text = emp.MonthlyRate.ToString("F2");
+            fldMinWageEarner.IsChecked = emp.IsMinimumWageEarner;
             fldSss.Text = emp.SssNum;
             fldTin.Text = emp.TinNum;
             fldPhilhealth.Text = emp.PhilhealthNum;
@@ -1526,6 +1527,7 @@ namespace Attendance_Payroll
             fldEmpId.Text = ""; fldFirstName.Text = ""; fldLastName.Text = "";
             fldPosition.Text = ""; fldEmail.Text = ""; fldPhone.Text = "";
             fldMonthlyRate.Text = ""; fldSss.Text = ""; fldTin.Text = "";
+            fldMinWageEarner.IsChecked = false;
             fldPhilhealth.Text = ""; fldHdmf.Text = "";
             fldDob.SelectedDate = null; fldDateHired.SelectedDate = null;
             fldGender.SelectedIndex = 0;
@@ -1573,6 +1575,7 @@ namespace Attendance_Payroll
                 Email = string.IsNullOrWhiteSpace(fldEmail.Text) ? null : fldEmail.Text.Trim(),
                 PhoneNumber = phone,
                 MonthlyRate = rate,
+                IsMinimumWageEarner = fldMinWageEarner.IsChecked == true,
                 SssNum = sss,
                 TinNum = tin,
                 PhilhealthNum = ph,
