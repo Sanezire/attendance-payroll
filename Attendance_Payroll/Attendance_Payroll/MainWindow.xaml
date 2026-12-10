@@ -1890,9 +1890,17 @@
                                     <TextBlock Text="SELECT EMPLOYEE TO ENROL"
                                                Foreground="{DynamicResource TextDimBrush}" FontSize="10"
                                                FontWeight="Bold" Margin="0,0,0,8"/>
+                                    <CheckBox x:Name="chkShowEnrolled"
+                                              Content="Show enrolled employees"
+                                              ToolTip="Also list employees who already have a fingerprint, so you can re-register or remove it."
+                                              Margin="0,0,0,8"
+                                              FontSize="12"
+                                              Foreground="{DynamicResource TextSecondaryBrush}"
+                                              Checked="ChkShowEnrolled_Changed"
+                                              Unchecked="ChkShowEnrolled_Changed"/>
                                     <ComboBox x:Name="cmbFingerprintEmployee"
                                               Style="{StaticResource FormComboStyle}"
-                                              DisplayMemberPath="DisplayLabel"
+                                              DisplayMemberPath="RegistrationLabel"
                                               SelectedValuePath="EmployeeId"
                                               SelectionChanged="CmbFingerprintEmployee_SelectionChanged"/>
                                 </StackPanel>

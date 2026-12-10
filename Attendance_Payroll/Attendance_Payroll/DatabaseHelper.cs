@@ -139,6 +139,10 @@ namespace Attendance_Payroll
         public string DisplayLabel =>
             $"{EmployeeId}  —  {FullName}";
 
+        // Fingerprint registration list: marks employees who already have a fingerprint on file
+        public string RegistrationLabel =>
+            HasTemplate ? DisplayLabel + "  (enrolled)" : DisplayLabel;
+
         public string FingerprintBadge =>
             HasTemplate ? "✅ Enrolled" : "⬜ Not Enrolled";
     }

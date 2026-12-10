@@ -1999,19 +1999,56 @@ namespace Attendance_Payroll
         //  FIX #1 & #3 â€” FINGERPRINT REGISTRATION  (5-scan flow)
         // â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
 
-        // The registration dropdown lists only active employees who don't have a fingerprint yet.
+        // The registration dropdown lists active employees who don't have a fingerprint yet. The
+        // "Show enrolled employees" box adds the ones who do, so a fingerprint can be re-registered or removed.
         // (GetEmployeesForAttendance is shared with Manual Attendance, so the filter is applied here.)
-        private static List<AttendanceEmployeeItem> GetEmployeesAwaitingFingerprint()
-            => DatabaseHelper.GetEmployeesForAttendance().Where(i => !i.HasTemplate).ToList();
+        private bool _loadingFingerprintList;
+        private bool ShowEnrolledEmployees => chkShowEnrolled.IsChecked == true;
+
+        /// <summary>Reloads the dropdown; keeps the given employee selected if they are still listed.</summary>
+        private void ReloadFingerprintEmployees(string reselectEmployeeId = null)
+        {
+            var all = DatabaseHelper.GetEmployeesForAttendance();
+            var items = ShowEnrolledEmployees ? all : all.Where(i => !i.HasTemplate).ToList();
+
+            cmbFingerprintEmployee.ItemsSource = items;
+            cmbFingerprintEmployee.SelectedItem = reselectEmployeeId == null
+                ? null
+                : items.FirstOrDefault(i => i.EmployeeId == reselectEmployeeId);
+            UpdateFingerprintListNote();
+        }
+
+        // Footer hint while nobody is selected
+        private void UpdateFingerprintListNote()
+        {
+            if (cmbFingerprintEmployee.SelectedItem != null) return;
+            FpFooterNote.Text = cmbFingerprintEmployee.Items.Count == 0 && !ShowEnrolledEmployees
+                ? "Every active employee already has a fingerprint registered. Tick \"Show enrolled employees\" to re-register or remove one."
+                : "Select an employee to begin registration.";
+        }
+
+        private void ChkShowEnrolled_Changed(object sender, RoutedEventArgs e)
+        {
+            if (_loadingFingerprintList) return;
+            try
+            {
+                var current = (cmbFingerprintEmployee.SelectedItem as AttendanceEmployeeItem)?.EmployeeId;
+                ReloadFingerprintEmployees(current);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Could not load employees: " + ex.Message, "Error",
+                    MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        }
 
         private void BtnFingerprintRegistration_Click(object sender, RoutedEventArgs e)
         {
-            List<AttendanceEmployeeItem> items;
             try
             {
-                items = GetEmployeesAwaitingFingerprint();
-                cmbFingerprintEmployee.ItemsSource = items;
-                cmbFingerprintEmployee.SelectedIndex = -1;
+                _loadingFingerprintList = true;
+                chkShowEnrolled.IsChecked = false;   // off by default every time the panel opens
+                ReloadFingerprintEmployees();
             }
             catch (Exception ex)
             {
@@ -2019,10 +2056,13 @@ namespace Attendance_Payroll
                     MessageBoxButton.OK, MessageBoxImage.Error);
                 return;
             }
+            finally
+            {
+                _loadingFingerprintList = false;
+            }
 
             ResetFingerprintRegistrationUI();
-            if (items.Count == 0)
-                FpFooterNote.Text = "Every active employee already has a fingerprint registered.";
+            UpdateFingerprintListNote();
             AttFormTitle.Text = "Fingerprint Registration";
             AttFormIcon.Text = "\uE928";
             OpenAttFormFingerprint();
@@ -2172,6 +2212,7 @@ namespace Attendance_Payroll
             _regScanSamples = new List<byte[]>();
             _regInProgress = true;
             chkFingerprintConsent.IsEnabled = false;
+            chkShowEnrolled.IsEnabled = false;   // the list must not change under an active scan
 
             btnDoRegisterFingerprint.IsEnabled = false;
             btnDeleteFingerprint.IsEnabled = false;
@@ -2340,12 +2381,12 @@ namespace Attendance_Payroll
                     FpNotEnrolledBadge.Visibility = Visibility.Collapsed;
                     btnDoRegisterFingerprint.Content = "🖐  Re-register Fingerprint";
                     btnDeleteFingerprint.IsEnabled = true;
+
+                    // Refresh the list. Box unticked: the employee is now enrolled, so they drop out and the
+                    // form clears for the next person. Box ticked: they stay selected and show as enrolled.
+                    ReloadFingerprintEmployees(item.EmployeeId);
                     FpFooterNote.Text =
                         $"\u2713  {item.FullName} fingerprint enrolled ({RequiredScans} scans).";
-
-                    // The employee is now enrolled, so they drop out of the list; clear the form for the next person
-                    cmbFingerprintEmployee.ItemsSource = GetEmployeesAwaitingFingerprint();
-                    cmbFingerprintEmployee.SelectedIndex = -1;
                 }
                 else
                 {
@@ -2367,6 +2408,7 @@ namespace Attendance_Payroll
             {
                 _regInProgress = false;
                 chkFingerprintConsent.IsEnabled = true;
+                chkShowEnrolled.IsEnabled = true;
                 FpScanIcon.Text = "🖐";
                 UpdateFingerprintRegisterButtonState();
 
