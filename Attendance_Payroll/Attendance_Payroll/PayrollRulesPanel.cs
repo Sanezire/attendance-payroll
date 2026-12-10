@@ -181,14 +181,30 @@ namespace Attendance_Payroll
                 CanUserDeleteRows = true,
                 HeadersVisibility = DataGridHeadersVisibility.Column,
                 ItemsSource = _taxRows,
+                Background = System.Windows.Media.Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
+                ColumnHeaderHeight = 38,
+                RowHeight = 36
+            };
+            // Same theme brushes as the Employees/Attendance tables, so it follows dark/light mode
+            _rulesTaxGrid.SetResourceReference(Control.ForegroundProperty, "TextSecondaryBrush");
+            _rulesTaxGrid.SetResourceReference(DataGrid.RowBackgroundProperty, "GridRowBgBrush");
+            _rulesTaxGrid.SetResourceReference(DataGrid.AlternatingRowBackgroundProperty, "GridRowAltBgBrush");
+            _rulesTaxGrid.SetResourceReference(DataGrid.HorizontalGridLinesBrushProperty, "GridLineBrush");
+            if (TryFindResource("FadeInRow") is Style rowStyle) _rulesTaxGrid.RowStyle = rowStyle;
+            _rulesTaxGrid.Columns.Add(MoneyColumn("Annual income over (₱)", "Over", "0.##"));
+            _rulesTaxGrid.Columns.Add(MoneyColumn("Base tax (₱)", "BaseTax", "0.##"));
+            _rulesTaxGrid.Columns.Add(MoneyColumn("Rate on excess (%)", "RatePercent", "0.##"));
+            var taxCard = new ContentControl
+            {
+                Content = _rulesTaxGrid,
                 MaxWidth = 560,
                 HorizontalAlignment = HorizontalAlignment.Left,
                 Margin = new Thickness(0, 0, 0, 12)
             };
-            _rulesTaxGrid.Columns.Add(MoneyColumn("Annual income over (₱)", "Over", "0.##"));
-            _rulesTaxGrid.Columns.Add(MoneyColumn("Base tax (₱)", "BaseTax", "0.##"));
-            _rulesTaxGrid.Columns.Add(MoneyColumn("Rate on excess (%)", "RatePercent", "0.##"));
-            host.Children.Add(_rulesTaxGrid);
+            if (TryFindResource("TableCard") is Style cardStyle) taxCard.Style = cardStyle;
+            host.Children.Add(taxCard);
 
             _rulesNotes = new TextBox { Width = 502, MaxLength = 255 };
             if (TryFindResource("FormInputStyle") is Style inputStyle) _rulesNotes.Style = inputStyle;
@@ -338,7 +354,12 @@ namespace Attendance_Payroll
 
         private static FrameworkElement MakeLabeled(string label, FrameworkElement input, double width)
         {
-            var panel = new StackPanel { Width = width, Margin = new Thickness(0, 0, 0, 8) };
+            var panel = new StackPanel
+            {
+                Width = width,
+                Margin = new Thickness(0, 0, 0, 8),
+                HorizontalAlignment = HorizontalAlignment.Left   // keeps the Note field from centring
+            };
             var t = MakeText(label, "TextDimBrush", 11, FontWeights.Normal);
             t.Margin = new Thickness(0, 0, 0, 4);
             panel.Children.Add(t);
