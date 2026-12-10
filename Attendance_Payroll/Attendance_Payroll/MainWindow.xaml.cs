@@ -2341,13 +2341,11 @@ namespace Attendance_Payroll
                     btnDoRegisterFingerprint.Content = "🖐  Re-register Fingerprint";
                     btnDeleteFingerprint.IsEnabled = true;
                     FpFooterNote.Text =
-                        $"✅  {item.FullName} fingerprint enrolled ({RequiredScans} scans).";
+                        $"\u2713  {item.FullName} fingerprint enrolled ({RequiredScans} scans).";
 
                     // The employee is now enrolled, so they drop out of the list; clear the form for the next person
                     cmbFingerprintEmployee.ItemsSource = GetEmployeesAwaitingFingerprint();
                     cmbFingerprintEmployee.SelectedIndex = -1;
-                    FpFooterNote.Text =
-                        $"✅  {item.FullName} fingerprint enrolled ({RequiredScans} scans).";
                 }
                 else
                 {
