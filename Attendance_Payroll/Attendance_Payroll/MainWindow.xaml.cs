@@ -1678,17 +1678,86 @@ namespace Attendance_Payroll
                     ).ToList();
 
                 dgAttendance.ItemsSource = logs;
+                AttEmptyState.Visibility = logs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
                 AttCountLabel.Text = $"{logs.Count} record{(logs.Count == 1 ? "" : "s")}";
             }
             catch (Exception ex)
             {
+                if (AttEmptyState != null)
+                    AttEmptyState.Visibility = Visibility.Collapsed;
                 if (AttCountLabel != null)
                     AttCountLabel.Text = "Load error: " + ex.Message;
             }
         }
 
+        private bool _attRangeSync;
+
         private void AttFilter_Changed(object sender, SelectionChangedEventArgs e)
-            => LoadAttendanceLogs();
+        {
+            if (_attRangeSync) return;
+            ClearAttRangeChips();
+            LoadAttendanceLogs();
+        }
+
+        private void ClearAttRangeChips()
+        {
+            foreach (var chip in new[] { chipAttToday, chipAttYesterday, chipAttWeek, chipAttPeriod })
+                if (chip != null) chip.IsChecked = false;
+        }
+
+        private void AttRangeChip_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is RadioButton chip) ApplyAttRange(chip.Tag as string);
+        }
+
+        private void BtnAttShowWeek_Click(object sender, RoutedEventArgs e)
+        {
+            chipAttWeek.IsChecked = true;
+            ApplyAttRange("Week");
+        }
+
+        private void ApplyAttRange(string range)
+        {
+            DateTime from = DateTime.Today;
+            DateTime to = DateTime.Today;
+
+            if (range == "Yesterday")
+            {
+                from = to = DateTime.Today.AddDays(-1);
+            }
+            else if (range == "Week")
+            {
+                from = DateTime.Today.AddDays(-(((int)DateTime.Today.DayOfWeek + 6) % 7));
+                to = from.AddDays(6);
+            }
+            else if (range == "Period")
+            {
+                var periods = DatabaseHelper.GetPayrollPeriods();
+                var period = periods.FirstOrDefault(p => p.StartDate.Date <= DateTime.Today && DateTime.Today <= p.EndDate.Date)
+                             ?? periods.FirstOrDefault();
+                if (period == null)
+                {
+                    ClearAttRangeChips();
+                    MessageBox.Show("No pay periods are set up yet.", "Pay period",
+                        MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+                from = period.StartDate.Date;
+                to = period.EndDate.Date;
+            }
+
+            _attRangeSync = true;
+            try
+            {
+                attDateFrom.SelectedDate = from;
+                attDateTo.SelectedDate = to;
+            }
+            finally
+            {
+                _attRangeSync = false;
+            }
+            LoadAttendanceLogs();
+        }
 
         private void AttFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
             => LoadAttendanceLogs();

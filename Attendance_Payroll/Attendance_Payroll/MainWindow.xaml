@@ -294,6 +294,67 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
+        <Style x:Key="AttTypePill" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource CardAltBgBrush}"/>
+            <Setter Property="CornerRadius" Value="11"/>
+            <Setter Property="Padding" Value="10,2"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding LogType}" Value="IN">
+                    <Setter Property="Background" Value="{DynamicResource OkBgBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding LogType}" Value="OUT">
+                    <Setter Property="Background" Value="{DynamicResource InfoBgBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding LogType}" Value="BREAK_START">
+                    <Setter Property="Background" Value="{DynamicResource WarnBgBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding LogType}" Value="BREAK_END">
+                    <Setter Property="Background" Value="{DynamicResource WarnBgBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding LogType}" Value="LATE">
+                    <Setter Property="Background" Value="{DynamicResource WarnBgBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="AttTypePillText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding LogType}" Value="IN">
+                    <Setter Property="Foreground" Value="{DynamicResource OkFgBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding LogType}" Value="OUT">
+                    <Setter Property="Foreground" Value="{DynamicResource InfoFgBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding LogType}" Value="BREAK_START">
+                    <Setter Property="Foreground" Value="{DynamicResource WarnFgBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding LogType}" Value="BREAK_END">
+                    <Setter Property="Foreground" Value="{DynamicResource WarnFgBrush}"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding LogType}" Value="LATE">
+                    <Setter Property="Foreground" Value="{DynamicResource WarnFgBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="AttVerifiedMark" TargetType="TextBlock">
+            <Setter Property="Text" Value="&#x2014;"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextFaintBrush}"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsVerified}" Value="True">
+                    <Setter Property="Text" Value="&#x2713;"/>
+                    <Setter Property="Foreground" Value="{DynamicResource OkFgBrush}"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
     </Window.Resources>
 
     <WindowChrome.WindowChrome>
@@ -1305,83 +1366,95 @@
                     </Grid.RowDefinitions>
 
                     <!-- Filter bar -->
-                    <Grid Grid.Row="0" Margin="0,0,0,10">
+                    <StackPanel Grid.Row="0" Margin="0,0,0,10">
+                    <WrapPanel Margin="0,0,0,8">
+                        <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
+
+                        <TextBlock Text="FROM" Foreground="{DynamicResource TextDimBrush}"
+                                   FontSize="10" FontWeight="Bold" VerticalAlignment="Center"
+                                   Margin="0,0,8,0"/>
+                        <DatePicker x:Name="attDateFrom" Width="150"
+                                    Height="36" FontSize="12"
+                                    Background="{DynamicResource CardAltBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
+                                    SelectedDateFormat="Short"
+                                    SelectedDate="{x:Static sys:DateTime.Today}"
+                                    SelectedDateChanged="AttFilter_Changed">
+                            <DatePicker.Resources>
+                                <Style TargetType="DatePickerTextBox">
+                                    <Setter Property="Background" Value="{DynamicResource CardAltBgBrush}"/>
+                                    <Setter Property="Foreground" Value="White"/>
+                                    <Setter Property="BorderThickness" Value="0"/>
+                                    <Setter Property="Padding" Value="8,0"/>
+                                    <Setter Property="VerticalContentAlignment" Value="Center"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="DatePickerTextBox">
+                                                <TextBox Background="{DynamicResource CardAltBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
+                                                         BorderThickness="0" Padding="8,0"
+                                                         VerticalContentAlignment="Center"
+                                                         CaretBrush="White"
+                                                         Text="{Binding Path=Text, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"/>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </DatePicker.Resources>
+                        </DatePicker>
+
+                        <TextBlock Text="TO" Foreground="{DynamicResource TextDimBrush}"
+                                   FontSize="10" FontWeight="Bold" VerticalAlignment="Center"
+                                   Margin="10,0,8,0"/>
+                        <DatePicker x:Name="attDateTo" Width="150"
+                                    Height="36" FontSize="12"
+                                    Background="{DynamicResource CardAltBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
+                                    SelectedDateFormat="Short"
+                                    SelectedDate="{x:Static sys:DateTime.Today}"
+                                    SelectedDateChanged="AttFilter_Changed">
+                            <DatePicker.Resources>
+                                <Style TargetType="DatePickerTextBox">
+                                    <Setter Property="Background" Value="{DynamicResource CardAltBgBrush}"/>
+                                    <Setter Property="Foreground" Value="White"/>
+                                    <Setter Property="BorderThickness" Value="0"/>
+                                    <Setter Property="Padding" Value="8,0"/>
+                                    <Setter Property="VerticalContentAlignment" Value="Center"/>
+                                    <Setter Property="Template">
+                                        <Setter.Value>
+                                            <ControlTemplate TargetType="DatePickerTextBox">
+                                                <TextBox Background="{DynamicResource CardAltBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
+                                                         BorderThickness="0" Padding="8,0"
+                                                         VerticalContentAlignment="Center"
+                                                         CaretBrush="White"
+                                                         Text="{Binding Path=Text, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"/>
+                                            </ControlTemplate>
+                                        </Setter.Value>
+                                    </Setter>
+                                </Style>
+                            </DatePicker.Resources>
+                        </DatePicker>
+
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <RadioButton x:Name="chipAttToday" GroupName="AttRangeChips" Content="Today" Tag="Today" IsChecked="True"
+                                         Style="{StaticResource FilterChipStyle}" Click="AttRangeChip_Click"/>
+                            <RadioButton x:Name="chipAttYesterday" GroupName="AttRangeChips" Content="Yesterday" Tag="Yesterday"
+                                         Style="{StaticResource FilterChipStyle}" Click="AttRangeChip_Click"/>
+                            <RadioButton x:Name="chipAttWeek" GroupName="AttRangeChips" Content="This week" Tag="Week"
+                                         Style="{StaticResource FilterChipStyle}" Click="AttRangeChip_Click"/>
+                            <RadioButton x:Name="chipAttPeriod" GroupName="AttRangeChips" Content="Pay period" Tag="Period"
+                                         Style="{StaticResource FilterChipStyle}" Click="AttRangeChip_Click"/>
+                        </StackPanel>
+                    </WrapPanel>
+                    <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="130"/>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="130"/>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="150"/>
                             <ColumnDefinition Width="150"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
 
-                        <TextBlock Grid.Column="0" Text="FROM" Foreground="{DynamicResource TextDimBrush}"
-                                   FontSize="10" FontWeight="Bold" VerticalAlignment="Center"
-                                   Margin="0,0,8,0"/>
-                        <DatePicker x:Name="attDateFrom" Grid.Column="1"
-                                    Height="36" FontSize="12"
-                                    Background="{DynamicResource CardAltBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
-                                    SelectedDateFormat="Short"
-                                    SelectedDate="{x:Static sys:DateTime.Today}"
-                                    SelectedDateChanged="AttFilter_Changed">
-                            <DatePicker.Resources>
-                                <Style TargetType="DatePickerTextBox">
-                                    <Setter Property="Background" Value="{DynamicResource CardAltBgBrush}"/>
-                                    <Setter Property="Foreground" Value="White"/>
-                                    <Setter Property="BorderThickness" Value="0"/>
-                                    <Setter Property="Padding" Value="8,0"/>
-                                    <Setter Property="VerticalContentAlignment" Value="Center"/>
-                                    <Setter Property="Template">
-                                        <Setter.Value>
-                                            <ControlTemplate TargetType="DatePickerTextBox">
-                                                <TextBox Background="{DynamicResource CardAltBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
-                                                         BorderThickness="0" Padding="8,0"
-                                                         VerticalContentAlignment="Center"
-                                                         CaretBrush="White"
-                                                         Text="{Binding Path=Text, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"/>
-                                            </ControlTemplate>
-                                        </Setter.Value>
-                                    </Setter>
-                                </Style>
-                            </DatePicker.Resources>
-                        </DatePicker>
-
-                        <TextBlock Grid.Column="2" Text="TO" Foreground="{DynamicResource TextDimBrush}"
-                                   FontSize="10" FontWeight="Bold" VerticalAlignment="Center"
-                                   Margin="10,0,8,0"/>
-                        <DatePicker x:Name="attDateTo" Grid.Column="3"
-                                    Height="36" FontSize="12"
-                                    Background="{DynamicResource CardAltBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
-                                    SelectedDateFormat="Short"
-                                    SelectedDate="{x:Static sys:DateTime.Today}"
-                                    SelectedDateChanged="AttFilter_Changed">
-                            <DatePicker.Resources>
-                                <Style TargetType="DatePickerTextBox">
-                                    <Setter Property="Background" Value="{DynamicResource CardAltBgBrush}"/>
-                                    <Setter Property="Foreground" Value="White"/>
-                                    <Setter Property="BorderThickness" Value="0"/>
-                                    <Setter Property="Padding" Value="8,0"/>
-                                    <Setter Property="VerticalContentAlignment" Value="Center"/>
-                                    <Setter Property="Template">
-                                        <Setter.Value>
-                                            <ControlTemplate TargetType="DatePickerTextBox">
-                                                <TextBox Background="{DynamicResource CardAltBgBrush}" Foreground="{DynamicResource TextPrimaryBrush}"
-                                                         BorderThickness="0" Padding="8,0"
-                                                         VerticalContentAlignment="Center"
-                                                         CaretBrush="White"
-                                                         Text="{Binding Path=Text, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"/>
-                                            </ControlTemplate>
-                                        </Setter.Value>
-                                    </Setter>
-                                </Style>
-                            </DatePicker.Resources>
-                        </DatePicker>
-
                         <!-- Employee search -->
-                        <Border Grid.Column="4" Background="{DynamicResource CardAltBgBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                                BorderThickness="1" CornerRadius="4" Margin="10,0">
+                        <Border Grid.Column="0" Background="{DynamicResource CardAltBgBrush}" BorderBrush="{DynamicResource BorderBrush}"
+                                BorderThickness="1" CornerRadius="4" Margin="0,0,10,0">
                             <Grid>
                                 <TextBlock Text="🔍  Search employee…" Foreground="{DynamicResource TextFaintBrush}"
                                            FontSize="12" VerticalAlignment="Center" Margin="10,0"
@@ -1398,7 +1471,7 @@
                         </Border>
 
                         <!-- Log type filter -->
-                        <ComboBox x:Name="cmbAttLogType" Grid.Column="5"
+                        <ComboBox x:Name="cmbAttLogType" Grid.Column="1"
                                   Height="36" Margin="0,0,10,0"
                                   Style="{StaticResource FormComboStyle}"
                                   SelectionChanged="AttFilter_SelectionChanged">
@@ -1411,7 +1484,7 @@
                         </ComboBox>
 
                         <!-- Verification method filter -->
-                        <ComboBox x:Name="cmbAttMethod" Grid.Column="6"
+                        <ComboBox x:Name="cmbAttMethod" Grid.Column="2"
                                   Height="36" Margin="0,0,10,0"
                                   Style="{StaticResource FormComboStyle}"
                                   SelectionChanged="AttFilter_SelectionChanged">
@@ -1421,11 +1494,12 @@
                             <ComboBoxItem Content="Card"/>
                         </ComboBox>
 
-                        <Button Grid.Column="7" Content="↺  Refresh"
+                        <Button Grid.Column="3" Content="↺  Refresh"
                                 Style="{StaticResource EmpActionBtn}"
                                 Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextMutedBrush}"
                                 Click="BtnRefreshAtt_Click"/>
                     </Grid>
+                    </StackPanel>
 
                     <!-- Action toolbar -->
                     <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,14">
@@ -1490,17 +1564,41 @@
                               SelectionChanged="DgAttendance_SelectionChanged"
                               ScrollViewer.VerticalScrollBarVisibility="Auto">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="LOG ID"       Binding="{Binding LogId}"              Width="70"/>
+                            <DataGridTextColumn Header="LOG ID"       Binding="{Binding LogId}"              Width="70" Visibility="Collapsed"/>
                             <DataGridTextColumn Header="EMPLOYEE ID"  Binding="{Binding EmployeeId}"         Width="100"/>
                             <DataGridTextColumn Header="NAME"         Binding="{Binding DisplayName}"        Width="*"/>
-                            <DataGridTextColumn Header="TYPE"         Binding="{Binding LogTypeDisplay}"     Width="100"/>
+                            <DataGridTemplateColumn Header="TYPE" Width="120" SortMemberPath="LogTypeDisplay">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <Border Style="{StaticResource AttTypePill}">
+                                            <TextBlock Text="{Binding LogTypeDisplay}" Style="{StaticResource AttTypePillText}"/>
+                                        </Border>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                             <DataGridTextColumn Header="DATE"         Binding="{Binding LogDateStr}"         Width="100"/>
                             <DataGridTextColumn Header="TIME"         Binding="{Binding LogTimeStr}"         Width="90"/>
                             <DataGridTextColumn Header="METHOD"       Binding="{Binding VerificationMethod}" Width="100"/>
                             <DataGridTextColumn Header="NOTES"        Binding="{Binding Notes}"              Width="*"/>
-                            <DataGridTextColumn Header="VERIFIED"     Binding="{Binding IsVerified}"         Width="75"/>
+                            <DataGridTemplateColumn Header="VERIFIED" Width="85" SortMemberPath="IsVerified">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Style="{StaticResource AttVerifiedMark}"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                         </DataGrid.Columns>
                     </DataGrid>
+
+                    <StackPanel x:Name="AttEmptyState" Grid.Row="2" Visibility="Collapsed"
+                                HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,40,0,0">
+                        <TextBlock Text="No attendance records for this range" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" TextAlignment="Center" TextWrapping="Wrap"/>
+                        <Button Content="Show this week" Style="{StaticResource EmpActionBtn}" Margin="0,14,0,0"
+                                HorizontalAlignment="Center" Padding="16,0"
+                                Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextSecondaryBrush}"
+                                Click="BtnAttShowWeek_Click"/>
+                    </StackPanel>
 
                     <!-- Status bar -->
                     <Border Grid.Row="3" Background="{DynamicResource GridHeaderBgBrush}" Padding="12,8" Margin="0,1,0,0">
