@@ -89,6 +89,7 @@ namespace Attendance_Payroll
         private TextBlock _repMetricPayroll;
         private TextBlock _repMetricLeaves;
         private ReportTable _currentReport = new ReportTable();
+        private const string PayrollRangeSql = "FROM payroll_calculations pc LEFT JOIN payroll_periods pp ON pp.period_id = pc.period_id WHERE (pp.start_date IS NULL OR pp.start_date <= @to) AND (pp.end_date IS NULL OR pp.end_date >= @from)";
         private string _repNotice;
         private StackPanel _repEmptyState;
 
@@ -656,7 +657,7 @@ namespace Attendance_Payroll
                 ShowReport(BuildReport(reportType, from, to));
                 LoadReportMetrics(from, to);
                 int count = _currentReport.DataRowCount;
-                _repStatusBar.Text = $"{reportType} report: {count} row{(count == 1 ? "" : "s")} for {from:MMM d, yyyy} - {to:MMM d, yyyy}." + (string.IsNullOrEmpty(_repNotice) ? "" : " " + _repNotice);
+                _repStatusBar.Text = $"{reportType} report: {count} row{(count == 1 ? "" : "s")} for {from:MMM d, yyyy} - {to:MMM d, yyyy}. Payroll figures use pay periods that overlap these dates." + (string.IsNullOrEmpty(_repNotice) ? "" : " " + _repNotice);
             }
             catch (Exception ex)
             {
@@ -729,7 +730,7 @@ namespace Attendance_Payroll
                 conn.Open();
                 _repMetricEmployees.Text = ReportInt(conn, "SELECT COUNT(*) FROM employee_infos WHERE is_active = 1").ToString();
                 _repMetricAttendance.Text = ReportInt(conn, "SELECT COUNT(*) FROM attendance_logs WHERE DATE(log_time) BETWEEN @from AND @to", from, to).ToString();
-                decimal netTotal = ReportDecimal(conn, "SELECT COALESCE(SUM(net_pay),0) FROM payroll_calculations WHERE DATE(processed_date) BETWEEN @from AND @to", from, to);
+                decimal netTotal = ReportDecimal(conn, "SELECT COALESCE(SUM(pc.net_pay),0) " + PayrollRangeSql, from, to);
                 _repMetricPayroll.Text = $"₱{netTotal:N2}";
                 _repMetricPayroll.Foreground = netTotal < 0m
                     ? new SolidColorBrush(Color.FromRgb(0xE0, 0x52, 0x52))
@@ -749,9 +750,8 @@ namespace Attendance_Payroll
             {
                 conn.Open();
                 const string logSql = "SELECT COUNT(*) FROM attendance_logs WHERE DATE(log_time) BETWEEN @from AND @to";
-                const string payrollSql = "FROM payroll_calculations WHERE DATE(processed_date) BETWEEN @from AND @to";
-                decimal netTotal = ReportDecimal(conn, "SELECT COALESCE(SUM(net_pay),0) " + payrollSql, from, to);
-                int negativeRows = ReportInt(conn, "SELECT COUNT(*) " + payrollSql + " AND net_pay < 0", from, to);
+                decimal netTotal = ReportDecimal(conn, "SELECT COALESCE(SUM(pc.net_pay),0) " + PayrollRangeSql, from, to);
+                int negativeRows = ReportInt(conn, "SELECT COUNT(*) " + PayrollRangeSql + " AND pc.net_pay < 0", from, to);
 
                 report.Add("Employees", "Active Employees (current)", ReportInt(conn, "SELECT COUNT(*) FROM employee_infos WHERE is_active = 1"), "Not filtered by date");
                 report.Add("Attendance", "Punch Logs (all types)", ReportInt(conn, logSql, from, to), "Every log in the range");
@@ -760,7 +760,7 @@ namespace Attendance_Payroll
                 report.Add("Attendance", "Break Start Logs", ReportInt(conn, logSql + " AND log_type='BREAK_START'", from, to), "Employee break starts");
                 report.Add("Attendance", "Break End Logs", ReportInt(conn, logSql + " AND log_type='BREAK_END'", from, to), "Employee break ends");
                 report.Add("Attendance", "Late Logs", ReportInt(conn, logSql + " AND log_type='LATE'", from, to), "Late flags recorded");
-                report.Add("Payroll", "Payroll Runs", ReportInt(conn, "SELECT COUNT(*) " + payrollSql, from, to), "Saved payroll calculations");
+                report.Add("Payroll", "Payroll Runs", ReportInt(conn, "SELECT COUNT(*) " + PayrollRangeSql, from, to), "Saved payroll calculations");
                 report.Add("Payroll", "Total Net Pay", netTotal, netTotal < 0m ? "Total is negative" : "Total net pay").IsAlert = netTotal < 0m;
                 report.Add("Payroll", "Negative Net Pay Rows", negativeRows, negativeRows > 0 ? "Rows with net pay below zero. Review these in the Payroll report" : "Rows with net pay below zero").IsAlert = negativeRows > 0;
                 report.Add("Leave", "Leave Requests (all)", ReportInt(conn, "SELECT COUNT(*) FROM leave_applications WHERE start_date <= @to AND end_date >= @from", from, to), "All statuses");
@@ -797,20 +797,48 @@ namespace Attendance_Payroll
 
         private ReportTable BuildPayrollReport(DateTime from, DateTime to)
         {
-            var report = new ReportTable(
-                new ReportColumn("Employee", ReportKind.Text, 0),
-                new ReportColumn("Pay Period", ReportKind.Text, 300),
-                new ReportColumn("Basic", ReportKind.Money, 130),
-                new ReportColumn("Bonus", ReportKind.Money, 120),
-                new ReportColumn("Deductions", ReportKind.Money, 130),
-                new ReportColumn("Net Pay", ReportKind.Money, 130));
             var records = DatabaseHelper.GetPayrollExportRecords()
                 .Where(r => (!r.StartDate.HasValue || r.StartDate.Value.Date <= to.Date) &&
-                            (!r.EndDate.HasValue || r.EndDate.Value.Date >= from.Date));
+                            (!r.EndDate.HasValue || r.EndDate.Value.Date >= from.Date))
+                .ToList();
+            bool showAbsence = records.Any(r => r.AbsenceDeductions != 0m);
+            bool showOther = records.Any(r => r.OtherDeductions != 0m);
+
+            var money = new List<Tuple<string, Func<PayrollExportRecord, decimal>>>();
+            Action<string, Func<PayrollExportRecord, decimal>> add = (header, value) => money.Add(Tuple.Create(header, value));
+            add("Gross", r => r.GrossPay);
+            add("Late and Undertime", r => r.LateDeductions + r.UndertimeDeductions);
+            if (showAbsence) add("Absence", r => r.AbsenceDeductions);
+            add("SSS", r => r.SssDeduction);
+            add("PhilHealth", r => r.PhilHealthDeduction);
+            add("Pag-IBIG", r => r.PagIbigDeduction);
+            add("Tax", r => r.TaxDeduction);
+            add("Cash Advance and Loans", r => r.CashAdvance + r.LoanDeductions);
+            if (showOther) add("Other", r => r.OtherDeductions);
+            add("Net", r => r.NetPay);
+
+            var columns = new List<ReportColumn>
+            {
+                new ReportColumn("Employee", ReportKind.Text, 180),
+                new ReportColumn("Pay Period", ReportKind.Text, 240)
+            };
+            columns.AddRange(money.Select(c => new ReportColumn(c.Item1, ReportKind.Money, c.Item1.Length > 12 ? 190 : 120)));
+            var report = new ReportTable(columns.ToArray());
+
             foreach (var r in records)
             {
-                report.Add(r.EmployeeName, new ReportPeriod(r.PayPeriod, r.StartDate, r.EndDate),
-                    r.BasicSalary, r.Bonus, r.TotalDeductions, r.NetPay).IsAlert = r.NetPay < 0;
+                var values = new List<object> { r.EmployeeName, new ReportPeriod(r.PayPeriod, r.StartDate, r.EndDate) };
+                values.AddRange(money.Select(c => (object)c.Item2(r)));
+                report.Add(values.ToArray()).IsAlert = r.NetPay < 0m;
+            }
+
+            if (records.Count > 0)
+            {
+                var totals = new List<object> { "TOTAL", "" };
+                totals.AddRange(money.Select(c => (object)records.Sum(c.Item2)));
+                var totalRow = report.Add(totals.ToArray());
+                totalRow.IsTotal = true;
+                totalRow.IsAlert = records.Sum(r => r.NetPay) < 0m;
             }
             return report;
         }

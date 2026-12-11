@@ -1710,6 +1710,15 @@ namespace Attendance_Payroll
                            pc.cash_advance,
                            pc.loan_deductions,
                            pc.total_deductions,
+                           pc.gross_pay,
+                           pc.late_deductions,
+                           pc.undertime_deductions,
+                           pc.absence_deductions,
+                           pc.other_deductions,
+                           pc.sss_deduction,
+                           pc.phic_deduction,
+                           pc.hdmf_deduction,
+                           pc.tax_deduction,
                            pc.net_pay
                     FROM   payroll_calculations pc
                     LEFT JOIN employee_infos ei ON pc.employee_id = ei.employee_id
@@ -1747,6 +1756,15 @@ namespace Attendance_Payroll
                                 CashAdvance = GetDecimalOrZero(r, "cash_advance"),
                                 LoanDeductions = GetDecimalOrZero(r, "loan_deductions"),
                                 TotalDeductions = GetDecimalOrZero(r, "total_deductions"),
+                                GrossPay = GetDecimalOrZero(r, "gross_pay"),
+                                LateDeductions = GetDecimalOrZero(r, "late_deductions"),
+                                UndertimeDeductions = GetDecimalOrZero(r, "undertime_deductions"),
+                                AbsenceDeductions = GetDecimalOrZero(r, "absence_deductions"),
+                                OtherDeductions = GetDecimalOrZero(r, "other_deductions"),
+                                SssDeduction = GetDecimalOrZero(r, "sss_deduction"),
+                                PhilHealthDeduction = GetDecimalOrZero(r, "phic_deduction"),
+                                PagIbigDeduction = GetDecimalOrZero(r, "hdmf_deduction"),
+                                TaxDeduction = GetDecimalOrZero(r, "tax_deduction"),
                                 NetPay = GetDecimalOrZero(r, "net_pay")
                             });
                         }
@@ -2511,6 +2529,15 @@ namespace Attendance_Payroll
         public decimal CashAdvance { get; set; }
         public decimal LoanDeductions { get; set; }
         public decimal TotalDeductions { get; set; }
+        public decimal GrossPay { get; set; }
+        public decimal LateDeductions { get; set; }
+        public decimal UndertimeDeductions { get; set; }
+        public decimal AbsenceDeductions { get; set; }
+        public decimal OtherDeductions { get; set; }
+        public decimal SssDeduction { get; set; }
+        public decimal PhilHealthDeduction { get; set; }
+        public decimal PagIbigDeduction { get; set; }
+        public decimal TaxDeduction { get; set; }
         public decimal NetPay { get; set; }
     }
 }
