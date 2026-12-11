@@ -2366,6 +2366,12 @@
                 <Grid x:Name="ReportsHost" Margin="28,24,28,28"/>
             </ScrollViewer>
 
+            <ScrollViewer x:Name="UsersPanel" Grid.Row="1" Visibility="Collapsed"
+                          VerticalScrollBarVisibility="Auto"
+                          Background="{DynamicResource ContentBgBrush}">
+                <Grid x:Name="UsersHost" Margin="28,24,28,28"/>
+            </ScrollViewer>
+
             <!-- ─── SETTINGS PANEL ─── -->
             <Grid x:Name="SettingsPanel" Grid.Row="1" Visibility="Collapsed"
                   Background="{DynamicResource ContentBgBrush}"
@@ -2592,6 +2598,12 @@
                                 <ComboBoxItem Content="Holiday Added"/>
                                 <ComboBoxItem Content="Holiday Updated"/>
                                 <ComboBoxItem Content="Holiday Deleted"/>
+                                <ComboBoxItem Content="User Created"/>
+                                <ComboBoxItem Content="User Updated"/>
+                                <ComboBoxItem Content="User Role Changed"/>
+                                <ComboBoxItem Content="User Password Reset"/>
+                                <ComboBoxItem Content="User Activated"/>
+                                <ComboBoxItem Content="User Deactivated"/>
                                 <ComboBoxItem Content="Theme Changed"/>
                                 <ComboBoxItem Content="Settings View"/>
                                 <ComboBoxItem Content="Activity Log Created"/>

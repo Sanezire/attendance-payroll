@@ -132,6 +132,12 @@
     <Compile Include="PasswordHasher.cs" />
     <Compile Include="RememberedLogin.cs" />
     <Compile Include="PayPeriods.cs" />
+    <Compile Include="UserAccountRules.cs" />
+    <Compile Include="UserAccounts.cs" />
+    <Compile Include="UserDialogBase.cs" />
+    <Compile Include="UserAccountWindow.cs" />
+    <Compile Include="UserPasswordWindow.cs" />
+    <Compile Include="UsersPanel.cs" />
     <Compile Include="PayPeriodWindow.cs" />
     <Compile Include="PayrollCalculator.cs" />
     <Compile Include="ShiftPairing.cs" />

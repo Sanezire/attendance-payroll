@@ -197,7 +197,7 @@ namespace Attendance_Payroll
                                su.password AS stored_password,
                                ei.first_name, ei.last_name
                         FROM   system_users su
-                        JOIN   employee_infos ei ON su.employee_id = ei.employee_id
+                        LEFT JOIN employee_infos ei ON su.employee_id = ei.employee_id
                         WHERE  su.username  = @uname
                           AND  su.is_active = 1
                         LIMIT  1";
@@ -314,7 +314,7 @@ namespace Attendance_Payroll
                            su.password AS stored_password,
                            ei.first_name, ei.last_name
                     FROM   system_users su
-                    JOIN   employee_infos ei ON su.employee_id = ei.employee_id
+                    LEFT JOIN employee_infos ei ON su.employee_id = ei.employee_id
                     WHERE  su.user_id   = @uid
                       AND  su.is_active = 1
                     LIMIT  1";
@@ -379,6 +379,7 @@ namespace Attendance_Payroll
             string fn = reader.IsDBNull(fnOrd) ? "" : reader.GetString(fnOrd);
             string ln = reader.IsDBNull(lnOrd) ? "" : reader.GetString(lnOrd);
             CurrentFullName = (fn + " " + ln).Trim();
+            if (CurrentFullName.Length == 0) CurrentFullName = CurrentUsername;
 
             if (string.IsNullOrEmpty(CurrentUserRole)) return null;
             return CurrentUserRole;

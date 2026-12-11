@@ -276,6 +276,7 @@ namespace Attendance_Payroll
             PayrollPanel.Visibility = Visibility.Collapsed;
             LeavePanel.Visibility = Visibility.Collapsed;
             ReportsPanel.Visibility = Visibility.Collapsed;
+            UsersPanel.Visibility = Visibility.Collapsed;
             SettingsPanel.Visibility = Visibility.Collapsed;
             PlaceholderPanel.Visibility = Visibility.Collapsed;
 
@@ -338,7 +339,9 @@ namespace Attendance_Payroll
 
                 case "Users":
                     btnUsers.Style = active;
-                    ShowPlaceholder("User Accounts", "", "Manage system user accounts and roles - coming soon.");
+                    PageTitle.Text = "User Accounts";
+                    UsersPanel.Visibility = Visibility.Visible;
+                    LoadUsersPanel();
                     break;
             }
         }
@@ -1263,6 +1266,8 @@ namespace Attendance_Payroll
                 "Payroll View", "Payroll Processed", "Payroll Rules Updated",
                 "Payroll Approved", "Payroll Reopened", "Payroll Locked", "Payslips Printed",
                 "Holiday Added", "Holiday Updated", "Holiday Deleted",
+                "User Created", "User Updated", "User Role Changed",
+                "User Password Reset", "User Activated", "User Deactivated",
                 "Theme Changed", "Settings View",
                 "Activity Log Created", "Activity Log Updated", "Activity Log Deleted"
             };
@@ -1641,6 +1646,14 @@ namespace Attendance_Payroll
                     ReportsHost.Children.Clear();
                     if (ReportsPanel.Visibility == Visibility.Visible)
                         LoadReportsPanel();
+                }
+
+                if (_usersPanelBuilt)
+                {
+                    _usersPanelBuilt = false;
+                    UsersHost.Children.Clear();
+                    if (UsersPanel.Visibility == Visibility.Visible)
+                        LoadUsersPanel();
                 }
 
                 if (_overlayOpen)
