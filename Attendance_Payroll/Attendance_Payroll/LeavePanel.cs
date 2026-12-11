@@ -432,8 +432,8 @@ namespace Attendance_Payroll
             grid.Columns.Add(new DataGridTemplateColumn
             {
                 Header = "ACTIONS",
-                Width = 135,
-                MinWidth = 135,
+                Width = 190,
+                MinWidth = 190,
                 CanUserSort = false,
                 CellTemplate = LeaveTemplate(
                     "<StackPanel x:Name=\"Actions\" Orientation=\"Horizontal\" VerticalAlignment=\"Center\" Visibility=\"Collapsed\">" +
