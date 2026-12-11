@@ -228,7 +228,7 @@ namespace Attendance_Payroll
 
             var content = new Grid();
             content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(290) });
+            content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(250) });
             Grid.SetRow(content, 2);
 
             var table = new ContentControl();
@@ -391,7 +391,8 @@ namespace Attendance_Payroll
                 ColumnHeaderHeight = 38,
                 RowHeight = 44,
                 BorderThickness = new Thickness(0),
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility = ScrollBarVisibility.Auto
             };
             grid.SetResourceReference(Control.ForegroundProperty, "TextSecondaryBrush");
             grid.SetResourceReference(DataGrid.RowBackgroundProperty, "GridRowBgBrush");
@@ -401,15 +402,15 @@ namespace Attendance_Payroll
             if (TryFindResource("FadeInRow") is Style rowStyle) grid.RowStyle = rowStyle;
             var cellText = TryFindResource("EmpCellText") as Style;
 
-            grid.Columns.Add(new DataGridTextColumn { Header = "EMPLOYEE", Binding = new System.Windows.Data.Binding("EmployeeName"), Width = new DataGridLength(1.4, DataGridLengthUnitType.Star), MinWidth = 140, ElementStyle = cellText });
-            grid.Columns.Add(new DataGridTextColumn { Header = "TYPE", Binding = new System.Windows.Data.Binding("LeaveName"), Width = 100, ElementStyle = cellText });
-            grid.Columns.Add(new DataGridTextColumn { Header = "DATES", Binding = new System.Windows.Data.Binding("DatesText"), Width = 170, ElementStyle = cellText });
-            grid.Columns.Add(new DataGridTextColumn { Header = "DAYS", Binding = new System.Windows.Data.Binding("DaysText"), Width = 60 });
+            grid.Columns.Add(new DataGridTextColumn { Header = "EMPLOYEE", Binding = new System.Windows.Data.Binding("EmployeeName"), Width = new DataGridLength(1.2, DataGridLengthUnitType.Star), MinWidth = 120, ElementStyle = cellText });
+            grid.Columns.Add(new DataGridTextColumn { Header = "TYPE", Binding = new System.Windows.Data.Binding("LeaveName"), Width = 110, MinWidth = 110, ElementStyle = cellText });
+            grid.Columns.Add(new DataGridTextColumn { Header = "DATES", Binding = new System.Windows.Data.Binding("DatesText"), Width = 190, MinWidth = 190, ElementStyle = cellText });
+            grid.Columns.Add(new DataGridTextColumn { Header = "DAYS", Binding = new System.Windows.Data.Binding("DaysText"), Width = 60, MinWidth = 60 });
             grid.Columns.Add(new DataGridTemplateColumn
             {
                 Header = "REASON",
-                Width = new DataGridLength(1.2, DataGridLengthUnitType.Star),
-                MinWidth = 120,
+                Width = new DataGridLength(1, DataGridLengthUnitType.Star),
+                MinWidth = 100,
                 CellTemplate = LeaveTemplate(
                     "<TextBlock Text=\"{Binding ReasonText}\" ToolTip=\"{Binding ReasonTip}\" TextTrimming=\"CharacterEllipsis\" VerticalAlignment=\"Center\" Foreground=\"{DynamicResource TextMutedBrush}\"/>")
             });
@@ -417,6 +418,7 @@ namespace Attendance_Payroll
             {
                 Header = "STATUS",
                 Width = 110,
+                MinWidth = 110,
                 CellTemplate = LeaveTemplate(
                     "<Border x:Name=\"Pill\" CornerRadius=\"11\" Padding=\"10,2\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Center\" Background=\"{DynamicResource CardAltBgBrush}\">" +
                     "<TextBlock x:Name=\"Label\" Text=\"{Binding Status}\" FontSize=\"11\" FontWeight=\"SemiBold\" Foreground=\"{DynamicResource TextMutedBrush}\"/></Border>" +
@@ -426,11 +428,12 @@ namespace Attendance_Payroll
                     "<DataTrigger Binding=\"{Binding Status}\" Value=\"Rejected\"><Setter TargetName=\"Pill\" Property=\"Background\" Value=\"{DynamicResource DangerBgBrush}\"/><Setter TargetName=\"Label\" Property=\"Foreground\" Value=\"{DynamicResource AccentTextBrush}\"/></DataTrigger>" +
                     "</DataTemplate.Triggers>")
             });
-            grid.Columns.Add(new DataGridTextColumn { Header = "FILED", Binding = new System.Windows.Data.Binding("FiledText"), Width = 110 });
+            grid.Columns.Add(new DataGridTextColumn { Header = "FILED", Binding = new System.Windows.Data.Binding("FiledText"), Width = 120, MinWidth = 120 });
             grid.Columns.Add(new DataGridTemplateColumn
             {
                 Header = "ACTIONS",
-                Width = 170,
+                Width = 160,
+                MinWidth = 160,
                 CanUserSort = false,
                 CellTemplate = LeaveTemplate(
                     "<StackPanel x:Name=\"Actions\" Orientation=\"Horizontal\" VerticalAlignment=\"Center\" Visibility=\"Collapsed\">" +
