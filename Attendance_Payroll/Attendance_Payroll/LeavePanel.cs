@@ -33,7 +33,7 @@ namespace Attendance_Payroll
         private DatePicker _lvFrom, _lvTo;
         private DataGrid _lvGrid;
         private TextBlock _lvEmpty;
-        private Button _lvNewBtn, _lvEditBtn, _lvCancelBtn;
+        private Button _lvNewBtn, _lvEditBtn, _lvCancelBtn, _lvApproveBtn, _lvRejectBtn;
         private StackPanel _lvBalanceHost, _lvOutHost;
         private TextBlock _lvBalanceTitle, _lvBalanceEmpty, _lvOutEmpty;
 
@@ -199,6 +199,8 @@ namespace Attendance_Payroll
             bool pending = row != null && row.IsPending && _lvCanManage;
             _lvEditBtn.IsEnabled = pending;
             _lvCancelBtn.IsEnabled = pending;
+            _lvApproveBtn.IsEnabled = pending;
+            _lvRejectBtn.IsEnabled = pending;
         }
 
         private void BuildLeavePanel()
@@ -355,6 +357,25 @@ namespace Attendance_Payroll
             wrap.Children.Add(_lvNewBtn);
             wrap.Children.Add(_lvEditBtn);
             wrap.Children.Add(_lvCancelBtn);
+
+            var divider = new Border { Width = 1, Height = 24, Margin = new Thickness(4, 0, 12, 6), VerticalAlignment = VerticalAlignment.Center };
+            divider.SetResourceReference(Border.BackgroundProperty, "LineBrush");
+            wrap.Children.Add(divider);
+
+            _lvApproveBtn = LeaveButton("Approve");
+            _lvApproveBtn.Click += (s, e) =>
+            {
+                var row = _lvGrid.SelectedItem as LeaveRequestRow;
+                if (row != null && row.IsPending && _lvCanManage) ApproveLeave(row);
+            };
+            _lvRejectBtn = LeaveButton("Reject");
+            _lvRejectBtn.Click += (s, e) =>
+            {
+                var row = _lvGrid.SelectedItem as LeaveRequestRow;
+                if (row != null && row.IsPending && _lvCanManage) OpenLeaveForm(LeaveFormMode.Reject, row);
+            };
+            wrap.Children.Add(_lvApproveBtn);
+            wrap.Children.Add(_lvRejectBtn);
             return wrap;
         }
 
@@ -429,40 +450,13 @@ namespace Attendance_Payroll
                     "</DataTemplate.Triggers>")
             });
             grid.Columns.Add(new DataGridTextColumn { Header = "FILED", Binding = new System.Windows.Data.Binding("FiledText"), Width = 80, MinWidth = 80 });
-            grid.Columns.Add(new DataGridTemplateColumn
-            {
-                Header = "ACTIONS",
-                Width = 190,
-                MinWidth = 190,
-                CanUserSort = false,
-                CellTemplate = LeaveTemplate(
-                    "<StackPanel x:Name=\"Actions\" Orientation=\"Horizontal\" VerticalAlignment=\"Center\" Visibility=\"Collapsed\">" +
-                    "<Button Tag=\"approve\" Content=\"Approve\" Height=\"28\" Padding=\"9,0\" Margin=\"0,0,5,0\" FontSize=\"12\" Style=\"{DynamicResource GlassButton}\"/>" +
-                    "<Button Tag=\"reject\" Content=\"Reject\" Height=\"28\" Padding=\"9,0\" FontSize=\"12\" Style=\"{DynamicResource GlassButton}\"/></StackPanel>" +
-                    "<DataTemplate.Triggers><DataTrigger Binding=\"{Binding IsPending}\" Value=\"True\"><Setter TargetName=\"Actions\" Property=\"Visibility\" Value=\"Visible\"/></DataTrigger></DataTemplate.Triggers>")
-            });
 
             grid.SelectionChanged += (s, e) =>
             {
                 UpdateLeaveToolbar();
                 RefreshLeaveBalance();
             };
-            grid.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(LeaveRowAction_Click));
             return grid;
-        }
-
-        private void LeaveRowAction_Click(object sender, RoutedEventArgs e)
-        {
-            var button = e.OriginalSource as Button;
-            var row = button?.DataContext as LeaveRequestRow;
-            if (row == null || !(button.Tag is string)) return;
-            if (!_lvCanManage)
-            {
-                MessageBox.Show(this, "Only Admin and Payroll users can approve or reject leave.", "Leave", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-            if ((string)button.Tag == "approve") ApproveLeave(row);
-            else OpenLeaveForm(LeaveFormMode.Reject, row);
         }
 
         private void ApproveLeave(LeaveRequestRow row)
