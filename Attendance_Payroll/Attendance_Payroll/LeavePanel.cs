@@ -135,7 +135,7 @@ namespace Attendance_Payroll
                 _lvOutEmpty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
                 foreach (var row in rows)
                 {
-                    var line = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
+                    var line = new StackPanel { Margin = new Thickness(0, 0, 0, 10), Background = System.Windows.Media.Brushes.Transparent };
                     line.Children.Add(MakeMarquee(row.EmployeeName, "TextPrimaryBrush", 12, FontWeights.SemiBold));
                     line.Children.Add(MakeMarquee(row.DatesText + "  \u00B7  " + row.LeaveName, "TextMutedBrush", 11, FontWeights.Normal));
                     _lvOutHost.Children.Add(line);

@@ -15,6 +15,8 @@ namespace Attendance_Payroll
         private const double PixelsPerSecond = 40.0;
         private const double PauseSeconds = 1.2;
 
+        private FrameworkElement _scope;
+        private bool _hovering;
         private readonly TextBlock _text;
         private readonly TranslateTransform _shift = new TranslateTransform();
 
@@ -27,6 +29,7 @@ namespace Attendance_Payroll
         public MarqueeText()
         {
             ClipToBounds = true;
+            Background = Brushes.Transparent;
             _text = new TextBlock
             {
                 TextWrapping = TextWrapping.NoWrap,
@@ -36,8 +39,8 @@ namespace Attendance_Payroll
             };
             Children.Add(_text);
             SizeChanged += (s, e) => Restart();
-            Loaded += (s, e) => Restart();
-            Unloaded += (s, e) => Stop();
+            Loaded += (s, e) => { AttachScope(); Restart(); };
+            Unloaded += (s, e) => { DetachScope(); Stop(); };
         }
 
         private static void OnTextChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
@@ -62,6 +65,51 @@ namespace Attendance_Payroll
             return finalSize;
         }
 
+        private FrameworkElement FindScope()
+        {
+            DependencyObject ancestor = VisualTreeHelper.GetParent(this);
+            while (ancestor != null)
+            {
+                if (ancestor is DataGridRow) return (FrameworkElement)ancestor;
+                ancestor = VisualTreeHelper.GetParent(ancestor);
+            }
+
+            var line = VisualTreeHelper.GetParent(this) as StackPanel;
+            return line != null ? line : this;
+        }
+
+        private void AttachScope()
+        {
+            DetachScope();
+            _scope = FindScope();
+            _scope.MouseEnter += OnScopeMouseEnter;
+            _scope.MouseLeave += OnScopeMouseLeave;
+            _hovering = _scope.IsMouseOver;
+        }
+
+        private void DetachScope()
+        {
+            if (_scope != null)
+            {
+                _scope.MouseEnter -= OnScopeMouseEnter;
+                _scope.MouseLeave -= OnScopeMouseLeave;
+                _scope = null;
+            }
+            _hovering = false;
+        }
+
+        private void OnScopeMouseEnter(object sender, System.Windows.Input.MouseEventArgs e)
+        {
+            _hovering = true;
+            Restart();
+        }
+
+        private void OnScopeMouseLeave(object sender, System.Windows.Input.MouseEventArgs e)
+        {
+            _hovering = false;
+            Stop();
+        }
+
         private void Stop()
         {
             _shift.BeginAnimation(TranslateTransform.XProperty, null);
@@ -71,6 +119,7 @@ namespace Attendance_Payroll
         private void Restart()
         {
             Stop();
+            if (!_hovering) return;
             double available = ActualWidth;
             if (available <= 0 || !IsLoaded) return;
 
