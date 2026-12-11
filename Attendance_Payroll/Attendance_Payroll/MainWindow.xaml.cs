@@ -89,6 +89,8 @@ namespace Attendance_Payroll
         private TextBlock _repMetricPayroll;
         private TextBlock _repMetricLeaves;
         private List<ReportRow> _currentReportRows = new List<ReportRow>();
+        private string _repNotice;
+        private StackPanel _repEmptyState;
 
         // â”€â”€ Settings module state â”€â”€
         private bool _themeToggleReady = false;
@@ -436,9 +438,9 @@ namespace Attendance_Payroll
             _repMetricPayroll = new TextBlock { Text = "₱0.00", FontSize = 22, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(0x4F, 0x83, 0xF7)) };
             _repMetricLeaves = new TextBlock { Text = "0", FontSize = 22, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(0xE0, 0x52, 0x52)) };
             cards.Children.Add(MakeSummaryCard("ACTIVE EMPLOYEES", _repMetricEmployees, new Thickness(0, 0, 8, 0)));
-            cards.Children.Add(MakeSummaryCard("ATTENDANCE LOGS", _repMetricAttendance, new Thickness(4, 0, 4, 0)));
+            cards.Children.Add(MakeSummaryCard("PUNCH LOGS (ALL TYPES)", _repMetricAttendance, new Thickness(4, 0, 4, 0)));
             cards.Children.Add(MakeSummaryCard("NET PAY", _repMetricPayroll, new Thickness(4, 0, 4, 0)));
-            cards.Children.Add(MakeSummaryCard("LEAVE REQUESTS", _repMetricLeaves, new Thickness(8, 0, 0, 0)));
+            cards.Children.Add(MakeSummaryCard("LEAVE REQUESTS (ALL)", _repMetricLeaves, new Thickness(8, 0, 0, 0)));
             root.Children.Add(cards);
 
             _repGrid = new DataGrid
@@ -447,39 +449,25 @@ namespace Attendance_Payroll
                 IsReadOnly = true,
                 MinHeight = 360,
                 MaxHeight = 520,
-                Background = ThemeManager.GetBrush("CardBgBrush"),
+                Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0),
                 Foreground = ThemeManager.GetBrush("TextSecondaryBrush"),
-                BorderBrush = ThemeManager.GetBrush("BorderBrush"),
-                GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
-                HorizontalGridLinesBrush = ThemeManager.GetBrush("GridLineBrush"),
                 RowBackground = ThemeManager.GetBrush("GridRowBgBrush"),
                 AlternatingRowBackground = ThemeManager.GetBrush("GridRowAltBgBrush"),
+                GridLinesVisibility = DataGridGridLinesVisibility.None,
+                HorizontalGridLinesBrush = ThemeManager.GetBrush("GridLineBrush"),
                 HeadersVisibility = DataGridHeadersVisibility.Column,
                 ColumnHeaderHeight = 38,
-                RowHeight = 36,
+                RowHeight = 40,
                 CanUserAddRows = false,
-                CanUserDeleteRows = false
+                CanUserDeleteRows = false,
+                RowStyle = (Style)FindResource("EmpRowStyle")
             };
-            _repGrid.ColumnHeaderStyle = new Style(typeof(DataGridColumnHeader))
-            {
-                Setters =
-                {
-                    new Setter(Control.BackgroundProperty, ThemeManager.GetBrush("GridHeaderBgBrush")),
-                    new Setter(Control.ForegroundProperty, ThemeManager.GetBrush("TextMutedBrush")),
-                    new Setter(Control.BorderBrushProperty, ThemeManager.GetBrush("BorderBrush")),
-                    new Setter(Control.FontWeightProperty, FontWeights.SemiBold)
-                }
-            };
-            _repGrid.CellStyle = new Style(typeof(DataGridCell))
-            {
-                Setters =
-                {
-                    new Setter(Control.BackgroundProperty, Brushes.Transparent),
-                    new Setter(Control.ForegroundProperty, ThemeManager.GetBrush("TextSecondaryBrush")),
-                    new Setter(Control.BorderBrushProperty, ThemeManager.GetBrush("GridLineBrush")),
-                    new Setter(Control.PaddingProperty, new Thickness(4, 0, 4, 0))
-                }
-            };
+            var reportCellStyle = new Style(typeof(DataGridCell), (Style)FindResource(typeof(DataGridCell)));
+            var alertTrigger = new DataTrigger { Binding = new Binding("IsAlert"), Value = true };
+            alertTrigger.Setters.Add(new Setter(Control.ForegroundProperty, new SolidColorBrush(Color.FromRgb(0xE0, 0x52, 0x52))));
+            reportCellStyle.Triggers.Add(alertTrigger);
+            _repGrid.CellStyle = reportCellStyle;
             foreach (var col in new[]
             {
                 new { Header = "CATEGORY", Path = "Category", Width = 150.0 },
@@ -496,8 +484,43 @@ namespace Attendance_Payroll
                     Width = col.Width
                 });
             }
-            Grid.SetRow(_repGrid, 4);
-            root.Children.Add(_repGrid);
+            _repEmptyState = new StackPanel
+            {
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                IsHitTestVisible = false,
+                Visibility = Visibility.Collapsed
+            };
+            _repEmptyState.Children.Add(new TextBlock
+            {
+                Text = "No data for this period",
+                FontSize = 15,
+                FontWeight = FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Foreground = ThemeManager.GetBrush("TextPrimaryBrush")
+            });
+            _repEmptyState.Children.Add(new TextBlock
+            {
+                Text = "Try a wider date range or a different report type.",
+                FontSize = 12,
+                Margin = new Thickness(0, 6, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Foreground = ThemeManager.GetBrush("TextSubtleBrush")
+            });
+
+            var gridHost = new Grid();
+            gridHost.Children.Add(_repGrid);
+            gridHost.Children.Add(_repEmptyState);
+            var gridCard = new Border
+            {
+                Background = ThemeManager.GetBrush("CardBgBrush"),
+                BorderBrush = ThemeManager.GetBrush("BorderBrush"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(6),
+                Child = gridHost
+            };
+            Grid.SetRow(gridCard, 4);
+            root.Children.Add(gridCard);
 
             _repStatusBar = new TextBlock
             {
@@ -638,19 +661,30 @@ namespace Attendance_Payroll
             }
 
             string reportType = _repTypeCombo.SelectedItem?.ToString() ?? "Overview";
+            _repNotice = null;
             try
             {
                 _currentReportRows = BuildReportRows(reportType, from, to);
                 _repGrid.ItemsSource = _currentReportRows;
+                UpdateReportEmptyState();
                 LoadReportMetrics(from, to);
-                _repStatusBar.Text = $"{reportType} report: {_currentReportRows.Count} row{(_currentReportRows.Count == 1 ? "" : "s")} for {from:MMM d, yyyy} - {to:MMM d, yyyy}.";
+                _repStatusBar.Text = $"{reportType} report: {_currentReportRows.Count} row{(_currentReportRows.Count == 1 ? "" : "s")} for {from:MMM d, yyyy} - {to:MMM d, yyyy}." + (string.IsNullOrEmpty(_repNotice) ? "" : " " + _repNotice);
             }
             catch (Exception ex)
             {
                 _currentReportRows = new List<ReportRow>();
                 _repGrid.ItemsSource = _currentReportRows;
+                UpdateReportEmptyState();
                 _repStatusBar.Text = "Error loading report: " + ex.Message;
             }
+        }
+
+        private void UpdateReportEmptyState()
+        {
+            if (_repEmptyState == null) return;
+            _repEmptyState.Visibility = _currentReportRows == null || _currentReportRows.Count == 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
         }
 
         private List<ReportRow> BuildReportRows(string reportType, DateTime from, DateTime to)
@@ -672,7 +706,11 @@ namespace Attendance_Payroll
                 conn.Open();
                 _repMetricEmployees.Text = ReportInt(conn, "SELECT COUNT(*) FROM employee_infos WHERE is_active = 1").ToString();
                 _repMetricAttendance.Text = ReportInt(conn, "SELECT COUNT(*) FROM attendance_logs WHERE DATE(log_time) BETWEEN @from AND @to", from, to).ToString();
-                _repMetricPayroll.Text = $"₱{ReportDecimal(conn, "SELECT COALESCE(SUM(net_pay),0) FROM payroll_calculations WHERE DATE(processed_date) BETWEEN @from AND @to", from, to):N2}";
+                decimal netTotal = ReportDecimal(conn, "SELECT COALESCE(SUM(net_pay),0) FROM payroll_calculations WHERE DATE(processed_date) BETWEEN @from AND @to", from, to);
+                _repMetricPayroll.Text = $"₱{netTotal:N2}";
+                _repMetricPayroll.Foreground = netTotal < 0m
+                    ? new SolidColorBrush(Color.FromRgb(0xE0, 0x52, 0x52))
+                    : new SolidColorBrush(Color.FromRgb(0x4F, 0x83, 0xF7));
                 _repMetricLeaves.Text = ReportInt(conn, "SELECT COUNT(*) FROM leave_applications WHERE start_date <= @to AND end_date >= @from", from, to).ToString();
             }
         }
@@ -683,11 +721,22 @@ namespace Attendance_Payroll
             using (var conn = DatabaseHelper.GetConnection())
             {
                 conn.Open();
-                rows.Add(new ReportRow("Employees", "Active Employees", ReportInt(conn, "SELECT COUNT(*) FROM employee_infos WHERE is_active = 1").ToString(), "", ""));
-                rows.Add(new ReportRow("Attendance", "Clock In Logs", ReportInt(conn, "SELECT COUNT(*) FROM attendance_logs WHERE log_type='IN' AND DATE(log_time) BETWEEN @from AND @to", from, to).ToString(), "Employee clock-ins", ""));
-                rows.Add(new ReportRow("Attendance", "Clock Out Logs", ReportInt(conn, "SELECT COUNT(*) FROM attendance_logs WHERE log_type='OUT' AND DATE(log_time) BETWEEN @from AND @to", from, to).ToString(), "Employee clock-outs", ""));
-                rows.Add(new ReportRow("Payroll", "Payroll Runs", ReportInt(conn, "SELECT COUNT(*) FROM payroll_calculations WHERE DATE(processed_date) BETWEEN @from AND @to", from, to).ToString(), "Saved payroll calculations", ""));
-                rows.Add(new ReportRow("Payroll", "Total Net Pay", $"₱{ReportDecimal(conn, "SELECT COALESCE(SUM(net_pay),0) FROM payroll_calculations WHERE DATE(processed_date) BETWEEN @from AND @to", from, to):N2}", "Total net pay", ""));
+                const string logSql = "SELECT COUNT(*) FROM attendance_logs WHERE DATE(log_time) BETWEEN @from AND @to";
+                const string payrollSql = "FROM payroll_calculations WHERE DATE(processed_date) BETWEEN @from AND @to";
+                decimal netTotal = ReportDecimal(conn, "SELECT COALESCE(SUM(net_pay),0) " + payrollSql, from, to);
+                int negativeRows = ReportInt(conn, "SELECT COUNT(*) " + payrollSql + " AND net_pay < 0", from, to);
+
+                rows.Add(new ReportRow("Employees", "Active Employees (current)", ReportInt(conn, "SELECT COUNT(*) FROM employee_infos WHERE is_active = 1").ToString(), "Not filtered by date", ""));
+                rows.Add(new ReportRow("Attendance", "Punch Logs (all types)", ReportInt(conn, logSql, from, to).ToString(), "Every log in the range", ""));
+                rows.Add(new ReportRow("Attendance", "Clock In Logs", ReportInt(conn, logSql + " AND log_type='IN'", from, to).ToString(), "Employee clock-ins", ""));
+                rows.Add(new ReportRow("Attendance", "Clock Out Logs", ReportInt(conn, logSql + " AND log_type='OUT'", from, to).ToString(), "Employee clock-outs", ""));
+                rows.Add(new ReportRow("Attendance", "Break Start Logs", ReportInt(conn, logSql + " AND log_type='BREAK_START'", from, to).ToString(), "Employee break starts", ""));
+                rows.Add(new ReportRow("Attendance", "Break End Logs", ReportInt(conn, logSql + " AND log_type='BREAK_END'", from, to).ToString(), "Employee break ends", ""));
+                rows.Add(new ReportRow("Attendance", "Late Logs", ReportInt(conn, logSql + " AND log_type='LATE'", from, to).ToString(), "Late flags recorded", ""));
+                rows.Add(new ReportRow("Payroll", "Payroll Runs", ReportInt(conn, "SELECT COUNT(*) " + payrollSql, from, to).ToString(), "Saved payroll calculations", ""));
+                rows.Add(new ReportRow("Payroll", "Total Net Pay", $"₱{netTotal:N2}", netTotal < 0m ? "Total is negative" : "Total net pay", "") { IsAlert = netTotal < 0m });
+                rows.Add(new ReportRow("Payroll", "Negative Net Pay Rows", negativeRows.ToString(), "Rows with net pay below zero", negativeRows > 0 ? "Review these in the Payroll report" : "") { IsAlert = negativeRows > 0 });
+                rows.Add(new ReportRow("Leave", "Leave Requests (all)", ReportInt(conn, "SELECT COUNT(*) FROM leave_applications WHERE start_date <= @to AND end_date >= @from", from, to).ToString(), "All statuses", ""));
                 rows.Add(new ReportRow("Leave", "Pending Leave", ReportInt(conn, "SELECT COUNT(*) FROM leave_applications WHERE status='Pending' AND start_date <= @to AND end_date >= @from", from, to).ToString(), "Awaiting approval", ""));
             }
             return rows;
@@ -695,7 +744,12 @@ namespace Attendance_Payroll
 
         private List<ReportRow> BuildAttendanceReport(DateTime from, DateTime to)
         {
-            var logs = DatabaseHelper.GetAttendanceLogs(from, to, limit: 1000);
+            var logs = DatabaseHelper.GetAttendanceLogs(from, to, limit: 1001);
+            if (logs.Count > 1000)
+            {
+                logs = logs.Take(1000).ToList();
+                _repNotice = "Showing the first 1,000 logs. Narrow the date range to see the rest.";
+            }
             return logs
                 .GroupBy(l => new { l.EmployeeId, l.EmployeeName })
                 .OrderBy(g => g.Key.EmployeeName)
@@ -713,13 +767,26 @@ namespace Attendance_Payroll
             return DatabaseHelper.GetPayrollExportRecords()
                 .Where(r => (!r.StartDate.HasValue || r.StartDate.Value.Date <= to.Date) &&
                             (!r.EndDate.HasValue || r.EndDate.Value.Date >= from.Date))
-                .Select(r => new ReportRow("Payroll", r.EmployeeName, $"₱{r.NetPay:N2}", r.PayPeriod, $"Basic: ₱{r.BasicSalary:N2} | Bonus: ₱{r.Bonus:N2} | Ded: ₱{(r.CashAdvance + r.LoanDeductions):N2}"))
+                .Select(r =>
+                {
+                    bool negative = r.NetPay < 0;
+                    string notes = $"Basic: ₱{r.BasicSalary:N2} | Bonus: ₱{r.Bonus:N2} | Ded: ₱{(r.CashAdvance + r.LoanDeductions):N2}";
+                    if (negative) notes += " | NEGATIVE NET PAY";
+                    return new ReportRow("Payroll", r.EmployeeName, $"₱{r.NetPay:N2}", r.PayPeriod, notes) { IsAlert = negative };
+                })
                 .ToList();
         }
 
         private List<ReportRow> BuildActivityReport(DateTime from, DateTime to)
         {
-            return DatabaseHelper.GetActivityLogs(from, to, limit: 500)
+            var entries = DatabaseHelper.GetActivityLogs(from, to, limit: 501);
+            if (entries.Count > 500)
+            {
+                entries = entries.Take(500).ToList();
+                _repNotice = "Showing the first 500 activity entries. Narrow the date range to see the rest.";
+            }
+
+            return entries
                 .Select(r => new ReportRow("Activity", r.ActivityType, r.Username, r.ActivityTime.ToString("MMM d, yyyy h:mm tt"), r.Description))
                 .ToList();
         }
@@ -3488,6 +3555,7 @@ namespace Attendance_Payroll
         public string Value { get; set; }
         public string Detail { get; set; }
         public string Notes { get; set; }
+        public bool IsAlert { get; set; }
 
         public ReportRow(string category, string item, string value, string detail, string notes)
         {
