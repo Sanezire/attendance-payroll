@@ -29,13 +29,18 @@ namespace Attendance_Payroll
         private ColumnDefinition _lvFormColumn;
         private Border _lvFormPanel;
         private TextBlock _lvCardPending, _lvCardApproved, _lvCardToday, _lvCardAvg;
+        private TextBlock _lvCapPending, _lvCapApproved, _lvCapToday, _lvCapAvg;
         private TextBox _lvSearch;
+        private TextBlock _lvSearchHint;
+        private Border _lvSelStrip;
+        private TextBlock _lvSelText;
         private DatePicker _lvFrom, _lvTo;
         private DataGrid _lvGrid;
         private TextBlock _lvEmpty;
         private Button _lvNewBtn, _lvEditBtn, _lvCancelBtn, _lvApproveBtn, _lvRejectBtn;
         private Border _lvActionDivider;
-        private StackPanel _lvBalanceHost, _lvOutHost;
+        private Panel _lvBalanceHost;
+        private StackPanel _lvOutHost;
         private TextBlock _lvBalanceTitle, _lvBalanceEmpty, _lvOutEmpty;
 
         private TextBlock _lvFormTitle, _lvFormError, _lvFormHint, _lvDaysText, _lvRejectSummary;
@@ -87,16 +92,23 @@ namespace Attendance_Payroll
         {
             try
             {
-                var s = LeaveRepository.GetSummary();
-                _lvCardPending.Text = s.Pending.ToString();
-                _lvCardApproved.Text = s.ApprovedThisMonth.ToString();
-                _lvCardToday.Text = s.OnLeaveToday.ToString();
-                _lvCardAvg.Text = s.AverageDays.ToString("0.0");
+                var sum = LeaveRepository.GetSummary();
+                _lvCardPending.Text = sum.Pending.ToString();
+                _lvCardPending.SetResourceReference(TextBlock.ForegroundProperty, sum.Pending > 0 ? "WarnFgBrush" : "TextPrimaryBrush");
+                _lvCapPending.Text = sum.Pending > 0 ? "Needs a decision" : "All caught up";
+                _lvCardApproved.Text = sum.ApprovedThisMonth.ToString();
+                _lvCapApproved.Text = "In " + DateTime.Today.ToString("MMMM yyyy");
+                _lvCardToday.Text = sum.OnLeaveToday.ToString();
+                _lvCardToday.SetResourceReference(TextBlock.ForegroundProperty, sum.OnLeaveToday > 0 ? "InfoFgBrush" : "TextPrimaryBrush");
+                _lvCapToday.Text = sum.OnLeaveToday > 0 ? "On approved leave" : "Everyone is in";
+                _lvCardAvg.Text = sum.AverageDays.ToString("0.0");
+                _lvCapAvg.Text = "Approved requests this year";
             }
             catch (Exception ex)
             {
                 Logger.Warn("Could not load leave summary", ex);
                 _lvCardPending.Text = _lvCardApproved.Text = _lvCardToday.Text = _lvCardAvg.Text = "-";
+                _lvCapPending.Text = _lvCapApproved.Text = _lvCapToday.Text = _lvCapAvg.Text = "Unavailable";
             }
         }
 
@@ -177,33 +189,62 @@ namespace Attendance_Payroll
 
         private FrameworkElement BuildBalanceLine(LeaveBalanceRow b)
         {
-            var line = new Grid { Margin = new Thickness(0, 0, 0, 10) };
-            line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var left = new StackPanel();
-            left.Children.Add(MakeText(b.LeaveName, "TextPrimaryBrush", 12, FontWeights.SemiBold));
+            var line = new StackPanel { Margin = new Thickness(0, 0, 14, 12) };
+            var top = new Grid();
+            top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            top.Children.Add(MakeText(b.LeaveName, "TextPrimaryBrush", 12, FontWeights.SemiBold));
+            var right = MakeText(b.Allowance.HasValue ? b.RemainingText + " left" : "No limit", "TextSecondaryBrush", 12, FontWeights.SemiBold);
+            Grid.SetColumn(right, 1);
+            top.Children.Add(right);
+            line.Children.Add(top);
+
+            if (b.Allowance.HasValue && b.Allowance.Value > 0m)
+            {
+                double total = (double)b.Allowance.Value;
+                double used = Math.Min(total, Math.Max(0.0, (double)b.Used));
+                double pending = Math.Min(total - used, Math.Max(0.0, (double)b.Pending));
+                double rest = Math.Max(0.0, total - used - pending);
+                var track = new Border { Height = 6, CornerRadius = new CornerRadius(3), Margin = new Thickness(0, 6, 0, 4), ClipToBounds = true };
+                track.SetResourceReference(Border.BackgroundProperty, "LineBrush");
+                var bar = new Grid();
+                bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(used, 0.0001), GridUnitType.Star) });
+                bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(pending, 0.0001), GridUnitType.Star) });
+                bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(rest, 0.0001), GridUnitType.Star) });
+                var usedFill = new Border();
+                usedFill.SetResourceReference(Border.BackgroundProperty, "InfoFgBrush");
+                var pendingFill = new Border();
+                pendingFill.SetResourceReference(Border.BackgroundProperty, "WarnFgBrush");
+                Grid.SetColumn(pendingFill, 1);
+                bar.Children.Add(usedFill);
+                bar.Children.Add(pendingFill);
+                track.Child = bar;
+                line.Children.Add(track);
+            }
+
             string detail = b.Allowance.HasValue
                 ? b.UsedText + " used, " + b.PendingText + " pending of " + b.AllowanceText
                 : b.UsedText + " used, " + b.PendingText + " pending";
-            left.Children.Add(MakeText(detail, "TextMutedBrush", 11, FontWeights.Normal));
-            var right = MakeText(b.Allowance.HasValue ? b.RemainingText + " left" : "No limit", "TextSecondaryBrush", 12, FontWeights.SemiBold);
-            right.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(right, 1);
-            line.Children.Add(left);
-            line.Children.Add(right);
+            var foot = MakeText(detail, "TextMutedBrush", 11, FontWeights.Normal);
+            foot.Margin = new Thickness(0, b.Allowance.HasValue && b.Allowance.Value > 0m ? 0 : 4, 0, 0);
+            line.Children.Add(foot);
             return line;
         }
 
         private void UpdateLeaveToolbar()
         {
             var row = _lvGrid.SelectedItem as LeaveRequestRow;
-            bool pending = row != null && row.IsPending && _lvCanManage;
-            _lvEditBtn.IsEnabled = pending;
-            _lvCancelBtn.IsEnabled = pending;
-            var show = pending ? Visibility.Visible : Visibility.Collapsed;
+            _lvSelStrip.Visibility = row != null ? Visibility.Visible : Visibility.Collapsed;
+            bool actionable = row != null && row.IsPending && _lvCanManage;
+            var show = actionable ? Visibility.Visible : Visibility.Collapsed;
+            _lvEditBtn.Visibility = show;
+            _lvCancelBtn.Visibility = show;
             _lvApproveBtn.Visibility = show;
             _lvRejectBtn.Visibility = show;
             _lvActionDivider.Visibility = show;
+            if (row == null) return;
+            _lvSelText.Text = row.EmployeeName + "  \u00B7  " + row.LeaveName + "  \u00B7  " + row.DatesText +
+                              "  \u00B7  " + row.DaysText + (row.TotalDays == 1m ? " day" : " days") + "  \u00B7  " + row.Status;
         }
 
         private void BuildLeavePanel()
@@ -218,23 +259,24 @@ namespace Attendance_Payroll
             var left = new Grid { Margin = new Thickness(28, 20, 16, 20) };
             left.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             left.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            left.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            left.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            left.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star), MinHeight = 160 });
+            left.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
             var cards = new UniformGrid { Rows = 1, Columns = 4, Margin = new Thickness(0, 0, 0, 14) };
-            cards.Children.Add(BuildLeaveCard("Pending requests", out _lvCardPending, new Thickness(0, 0, 8, 0)));
-            cards.Children.Add(BuildLeaveCard("Approved this month", out _lvCardApproved, new Thickness(4, 0, 4, 0)));
-            cards.Children.Add(BuildLeaveCard("On leave today", out _lvCardToday, new Thickness(4, 0, 4, 0)));
-            cards.Children.Add(BuildLeaveCard("Average days per request", out _lvCardAvg, new Thickness(8, 0, 0, 0)));
+            cards.Children.Add(BuildLeaveCard("Pending requests", out _lvCardPending, out _lvCapPending, new Thickness(0, 0, 8, 0)));
+            cards.Children.Add(BuildLeaveCard("Approved this month", out _lvCardApproved, out _lvCapApproved, new Thickness(4, 0, 4, 0)));
+            cards.Children.Add(BuildLeaveCard("On leave today", out _lvCardToday, out _lvCapToday, new Thickness(4, 0, 4, 0)));
+            cards.Children.Add(BuildLeaveCard("Average days per request", out _lvCardAvg, out _lvCapAvg, new Thickness(8, 0, 0, 0)));
             left.Children.Add(cards);
 
             var bar = BuildLeaveFilterBar();
             Grid.SetRow(bar, 1);
             left.Children.Add(bar);
 
-            var content = new Grid();
-            content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            content.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(230) });
-            Grid.SetRow(content, 2);
+            var actionRow = BuildLeaveActionRow();
+            Grid.SetRow(actionRow, 2);
+            left.Children.Add(actionRow);
 
             var table = new ContentControl();
             table.SetResourceReference(FrameworkElement.StyleProperty, "TableCard");
@@ -248,22 +290,22 @@ namespace Attendance_Payroll
             _lvEmpty.Visibility = Visibility.Collapsed;
             tableGrid.Children.Add(_lvEmpty);
             table.Content = tableGrid;
-            content.Children.Add(table);
+            Grid.SetRow(table, 3);
+            left.Children.Add(table);
 
-            var side = new Grid { Margin = new Thickness(12, 0, 0, 0) };
-            side.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            side.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            var balanceCard = BuildSideCard(out _lvBalanceTitle, out _lvBalanceHost, out _lvBalanceEmpty, "Leave balance");
-            balanceCard.Margin = new Thickness(0, 0, 0, 12);
-            side.Children.Add(balanceCard);
+            var lower = new UniformGrid { Rows = 1, Columns = 2, Height = 210, Margin = new Thickness(0, 14, 0, 0) };
+            _lvBalanceHost = new UniformGrid { Columns = 2 };
+            var balanceCard = BuildSideCard(out _lvBalanceTitle, _lvBalanceHost, out _lvBalanceEmpty, "Leave balance");
+            balanceCard.Margin = new Thickness(0, 0, 6, 0);
+            lower.Children.Add(balanceCard);
+            _lvOutHost = new StackPanel();
             TextBlock outTitle;
-            var outCard = BuildSideCard(out outTitle, out _lvOutHost, out _lvOutEmpty, "Who's out - next 14 days");
-            Grid.SetRow(outCard, 1);
-            side.Children.Add(outCard);
-            Grid.SetColumn(side, 1);
-            content.Children.Add(side);
+            var outCard = BuildSideCard(out outTitle, _lvOutHost, out _lvOutEmpty, "Who's out in the next 14 days");
+            outCard.Margin = new Thickness(6, 0, 0, 0);
+            lower.Children.Add(outCard);
+            Grid.SetRow(lower, 4);
+            left.Children.Add(lower);
 
-            left.Children.Add(content);
             LeavePanel.Children.Add(left);
 
             _lvFormPanel = BuildLeaveFormPanel();
@@ -272,21 +314,23 @@ namespace Attendance_Payroll
             LeavePanel.Children.Add(_lvFormPanel);
         }
 
-        private FrameworkElement BuildLeaveCard(string label, out TextBlock value, Thickness margin)
+        private FrameworkElement BuildLeaveCard(string label, out TextBlock value, out TextBlock caption, Thickness margin)
         {
             var card = new Border { Margin = margin };
             card.SetResourceReference(FrameworkElement.StyleProperty, "StatCardStyle");
             var stack = new StackPanel();
             value = MakeText("-", "TextPrimaryBrush", 28, FontWeights.Bold);
+            caption = MakeText("", "TextDimBrush", 11, FontWeights.Normal);
             stack.Children.Add(MakeText(label, "TextMutedBrush", 12, FontWeights.Normal));
             stack.Children.Add(value);
+            stack.Children.Add(caption);
             card.Child = stack;
             return card;
         }
 
-        private Border BuildSideCard(out TextBlock title, out StackPanel host, out TextBlock empty, string heading)
+        private Border BuildSideCard(out TextBlock title, Panel host, out TextBlock empty, string heading)
         {
-            var card = new Border { Padding = new Thickness(18, 16, 18, 14) };
+            var card = new Border { Padding = new Thickness(18, 16, 18, 8) };
             card.SetResourceReference(FrameworkElement.StyleProperty, "CardIn");
             var outer = new DockPanel();
             title = MakeText(heading, "TextPrimaryBrush", 13, FontWeights.SemiBold);
@@ -296,7 +340,6 @@ namespace Attendance_Payroll
             outer.Children.Add(title);
             var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             var inner = new StackPanel();
-            host = new StackPanel();
             empty = MakeText("", "TextDimBrush", 12, FontWeights.Normal);
             empty.TextWrapping = TextWrapping.Wrap;
             inner.Children.Add(host);
@@ -305,6 +348,75 @@ namespace Attendance_Payroll
             outer.Children.Add(scroll);
             card.Child = outer;
             return card;
+        }
+
+        private FrameworkElement BuildLeaveActionRow()
+        {
+            var row = new Grid { Margin = new Thickness(0, 0, 0, 12) };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            _lvNewBtn = new Button { Content = "New leave request", Height = 38, Padding = new Thickness(18, 0, 18, 0), Margin = new Thickness(0, 0, 12, 0) };
+            _lvNewBtn.SetResourceReference(FrameworkElement.StyleProperty, "AccentButton");
+            _lvNewBtn.Click += (s, e) => OpenLeaveForm(LeaveFormMode.New, null);
+            row.Children.Add(_lvNewBtn);
+
+            _lvSelStrip = new Border { Padding = new Thickness(14, 4, 6, 4), CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), Visibility = Visibility.Collapsed };
+            _lvSelStrip.SetResourceReference(Border.BackgroundProperty, "GlassBrush");
+            _lvSelStrip.SetResourceReference(Border.BorderBrushProperty, "GlassEdgeBrush");
+            Grid.SetColumn(_lvSelStrip, 1);
+
+            var dock = new DockPanel();
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal };
+            DockPanel.SetDock(buttons, Dock.Right);
+
+            _lvEditBtn = LeaveStripButton("Edit");
+            _lvEditBtn.Click += (s, e) => OpenLeaveForm(LeaveFormMode.Edit, _lvGrid.SelectedItem as LeaveRequestRow);
+            _lvCancelBtn = LeaveStripButton("Withdraw request");
+            _lvCancelBtn.Click += LeaveCancel_Click;
+
+            _lvActionDivider = new Border { Width = 1, Height = 22, Margin = new Thickness(6, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+            _lvActionDivider.SetResourceReference(Border.BackgroundProperty, "LineBrush");
+
+            _lvApproveBtn = LeaveStripButton("Approve");
+            _lvApproveBtn.SetResourceReference(Control.BackgroundProperty, "OkBgBrush");
+            _lvApproveBtn.SetResourceReference(Control.BorderBrushProperty, "OkFgBrush");
+            _lvApproveBtn.SetResourceReference(Control.ForegroundProperty, "OkFgBrush");
+            _lvApproveBtn.Click += (s, e) =>
+            {
+                var sel = _lvGrid.SelectedItem as LeaveRequestRow;
+                if (sel != null && sel.IsPending && _lvCanManage) ApproveLeave(sel);
+            };
+            _lvRejectBtn = LeaveStripButton("Reject");
+            _lvRejectBtn.SetResourceReference(FrameworkElement.StyleProperty, "AccentButton");
+            _lvRejectBtn.Click += (s, e) =>
+            {
+                var sel = _lvGrid.SelectedItem as LeaveRequestRow;
+                if (sel != null && sel.IsPending && _lvCanManage) OpenLeaveForm(LeaveFormMode.Reject, sel);
+            };
+
+            buttons.Children.Add(_lvEditBtn);
+            buttons.Children.Add(_lvCancelBtn);
+            buttons.Children.Add(_lvActionDivider);
+            buttons.Children.Add(_lvApproveBtn);
+            buttons.Children.Add(_lvRejectBtn);
+            dock.Children.Add(buttons);
+
+            _lvSelText = MakeText("", "TextSecondaryBrush", 12, FontWeights.Normal);
+            _lvSelText.VerticalAlignment = VerticalAlignment.Center;
+            _lvSelText.TextTrimming = TextTrimming.CharacterEllipsis;
+            dock.Children.Add(_lvSelText);
+
+            _lvSelStrip.Child = dock;
+            row.Children.Add(_lvSelStrip);
+            return row;
+        }
+
+        private Button LeaveStripButton(string text)
+        {
+            var b = new Button { Content = text, Height = 32, Padding = new Thickness(14, 0, 14, 0), Margin = new Thickness(0, 0, 6, 0), FontSize = 12 };
+            b.SetResourceReference(FrameworkElement.StyleProperty, "GlassButton");
+            return b;
         }
 
         private FrameworkElement BuildLeaveFilterBar()
@@ -325,11 +437,22 @@ namespace Attendance_Payroll
             }
             wrap.Children.Add(chips);
 
-            _lvSearch = new TextBox { Width = 210, Height = 36, VerticalContentAlignment = VerticalAlignment.Center, ToolTip = "Search by employee name or ID" };
+            var searchHost = new Grid { Width = 230, Margin = new Thickness(0, 0, 14, 6) };
+            _lvSearch = new TextBox { Height = 36, VerticalContentAlignment = VerticalAlignment.Center };
             if (TryFindResource("FormInputStyle") is Style inputStyle) _lvSearch.Style = inputStyle;
-            _lvSearch.TextChanged += (s, e) => RefreshLeaveRequests();
-            _lvSearch.Margin = new Thickness(0, 0, 10, 6);
-            wrap.Children.Add(_lvSearch);
+            _lvSearch.Height = 36;
+            _lvSearchHint = MakeText("Search employee name or ID", "TextDimBrush", 12, FontWeights.Normal);
+            _lvSearchHint.Margin = new Thickness(12, 0, 0, 0);
+            _lvSearchHint.VerticalAlignment = VerticalAlignment.Center;
+            _lvSearchHint.IsHitTestVisible = false;
+            _lvSearch.TextChanged += (s, e) =>
+            {
+                _lvSearchHint.Visibility = _lvSearch.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+                RefreshLeaveRequests();
+            };
+            searchHost.Children.Add(_lvSearch);
+            searchHost.Children.Add(_lvSearchHint);
+            wrap.Children.Add(searchHost);
 
             wrap.Children.Add(MakeBarLabel("FROM"));
             _lvFrom = new DatePicker { Width = 140, Height = 36, Margin = new Thickness(0, 0, 10, 6) };
@@ -350,41 +473,6 @@ namespace Attendance_Payroll
                 RefreshLeaveRequests();
             };
             wrap.Children.Add(clear);
-
-            _lvNewBtn = LeaveButton("New leave request");
-            _lvNewBtn.Click += (s, e) => OpenLeaveForm(LeaveFormMode.New, null);
-            _lvEditBtn = LeaveButton("Edit");
-            _lvEditBtn.Click += (s, e) => OpenLeaveForm(LeaveFormMode.Edit, _lvGrid.SelectedItem as LeaveRequestRow);
-            _lvCancelBtn = LeaveButton("Cancel request");
-            _lvCancelBtn.Click += LeaveCancel_Click;
-            wrap.Children.Add(_lvNewBtn);
-            wrap.Children.Add(_lvEditBtn);
-            wrap.Children.Add(_lvCancelBtn);
-
-            _lvActionDivider = new Border { Visibility = Visibility.Collapsed, Width = 1, Height = 24, Margin = new Thickness(4, 0, 12, 6), VerticalAlignment = VerticalAlignment.Center };
-            _lvActionDivider.SetResourceReference(Border.BackgroundProperty, "LineBrush");
-            wrap.Children.Add(_lvActionDivider);
-
-            _lvApproveBtn = LeaveButton("Approve");
-            _lvApproveBtn.Visibility = Visibility.Collapsed;
-            _lvApproveBtn.SetResourceReference(Control.BackgroundProperty, "OkBgBrush");
-            _lvApproveBtn.SetResourceReference(Control.BorderBrushProperty, "OkFgBrush");
-            _lvApproveBtn.SetResourceReference(Control.ForegroundProperty, "OkFgBrush");
-            _lvApproveBtn.Click += (s, e) =>
-            {
-                var row = _lvGrid.SelectedItem as LeaveRequestRow;
-                if (row != null && row.IsPending && _lvCanManage) ApproveLeave(row);
-            };
-            _lvRejectBtn = LeaveButton("Reject");
-            _lvRejectBtn.Visibility = Visibility.Collapsed;
-            _lvRejectBtn.SetResourceReference(FrameworkElement.StyleProperty, "AccentButton");
-            _lvRejectBtn.Click += (s, e) =>
-            {
-                var row = _lvGrid.SelectedItem as LeaveRequestRow;
-                if (row != null && row.IsPending && _lvCanManage) OpenLeaveForm(LeaveFormMode.Reject, row);
-            };
-            wrap.Children.Add(_lvApproveBtn);
-            wrap.Children.Add(_lvRejectBtn);
             return wrap;
         }
 
@@ -432,23 +520,23 @@ namespace Attendance_Payroll
             if (TryFindResource("FadeInRow") is Style rowStyle) grid.RowStyle = rowStyle;
             var cellText = TryFindResource("EmpCellText") as Style;
 
-            grid.Columns.Add(new DataGridTextColumn { Header = "EMPLOYEE", Binding = new System.Windows.Data.Binding("EmployeeName"), Width = new DataGridLength(1.2, DataGridLengthUnitType.Star), MinWidth = 110, ElementStyle = cellText });
-            grid.Columns.Add(new DataGridTextColumn { Header = "TYPE", Binding = new System.Windows.Data.Binding("LeaveName"), Width = 80, MinWidth = 80, ElementStyle = cellText });
-            grid.Columns.Add(new DataGridTextColumn { Header = "DATES", Binding = new System.Windows.Data.Binding("DatesText"), Width = 130, MinWidth = 130, ElementStyle = cellText });
-            grid.Columns.Add(new DataGridTextColumn { Header = "DAYS", Binding = new System.Windows.Data.Binding("DaysText"), Width = 50, MinWidth = 50 });
+            grid.Columns.Add(new DataGridTextColumn { Header = "EMPLOYEE", Binding = new System.Windows.Data.Binding("EmployeeName"), Width = new DataGridLength(1.3, DataGridLengthUnitType.Star), MinWidth = 130, ElementStyle = cellText });
+            grid.Columns.Add(new DataGridTextColumn { Header = "TYPE", Binding = new System.Windows.Data.Binding("LeaveName"), Width = 130, MinWidth = 130, ElementStyle = cellText });
+            grid.Columns.Add(new DataGridTextColumn { Header = "DATES", Binding = new System.Windows.Data.Binding("DatesText"), Width = 170, MinWidth = 170, ElementStyle = cellText });
+            grid.Columns.Add(new DataGridTextColumn { Header = "DAYS", Binding = new System.Windows.Data.Binding("DaysText"), Width = 64, MinWidth = 64 });
             grid.Columns.Add(new DataGridTemplateColumn
             {
                 Header = "REASON",
                 Width = new DataGridLength(1, DataGridLengthUnitType.Star),
-                MinWidth = 70,
+                MinWidth = 90,
                 CellTemplate = LeaveTemplate(
                     "<TextBlock Text=\"{Binding ReasonText}\" ToolTip=\"{Binding ReasonTip}\" TextTrimming=\"CharacterEllipsis\" VerticalAlignment=\"Center\" Foreground=\"{DynamicResource TextMutedBrush}\"/>")
             });
             grid.Columns.Add(new DataGridTemplateColumn
             {
                 Header = "STATUS",
-                Width = 90,
-                MinWidth = 90,
+                Width = 125,
+                MinWidth = 125,
                 CellTemplate = LeaveTemplate(
                     "<Border x:Name=\"Pill\" CornerRadius=\"11\" Padding=\"10,2\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Center\" Background=\"{DynamicResource CardAltBgBrush}\">" +
                     "<TextBlock x:Name=\"Label\" Text=\"{Binding Status}\" FontSize=\"11\" FontWeight=\"SemiBold\" Foreground=\"{DynamicResource TextMutedBrush}\"/></Border>" +
@@ -458,7 +546,7 @@ namespace Attendance_Payroll
                     "<DataTrigger Binding=\"{Binding Status}\" Value=\"Rejected\"><Setter TargetName=\"Pill\" Property=\"Background\" Value=\"{DynamicResource DangerBgBrush}\"/><Setter TargetName=\"Label\" Property=\"Foreground\" Value=\"{DynamicResource AccentTextBrush}\"/></DataTrigger>" +
                     "</DataTemplate.Triggers>")
             });
-            grid.Columns.Add(new DataGridTextColumn { Header = "FILED", Binding = new System.Windows.Data.Binding("FiledText"), Width = 80, MinWidth = 80 });
+            grid.Columns.Add(new DataGridTextColumn { Header = "FILED", Binding = new System.Windows.Data.Binding("FiledText"), Width = 115, MinWidth = 115 });
 
             grid.SelectionChanged += (s, e) =>
             {
@@ -496,8 +584,8 @@ namespace Attendance_Payroll
             var row = _lvGrid.SelectedItem as LeaveRequestRow;
             if (row == null || !row.IsPending) return;
             var ask = MessageBox.Show(this,
-                "Cancel " + row.EmployeeName + "'s " + row.LeaveName.ToLowerInvariant() + " leave request for " + row.DatesText + "?",
-                "Cancel leave request", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                "Withdraw " + row.EmployeeName + "'s " + row.LeaveName.ToLowerInvariant() + " leave request for " + row.DatesText + "?",
+                "Withdraw leave request", MessageBoxButton.YesNo, MessageBoxImage.Question);
             if (ask != MessageBoxResult.Yes) return;
             try
             {
@@ -508,7 +596,7 @@ namespace Attendance_Payroll
             catch (Exception ex)
             {
                 Logger.Warn("Could not cancel leave request " + row.LeaveId, ex);
-                MessageBox.Show(this, "Could not cancel the request: " + ex.Message, "Leave", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(this, "Could not withdraw the request: " + ex.Message, "Leave", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             CloseLeaveForm();
             RefreshLeaveAll();
