@@ -374,74 +374,70 @@ namespace Attendance_Payroll
             for (int i = 0; i < 6; i++)
                 root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            var title = new TextBlock
-            {
-                Text = "System Reports",
-                Foreground = ThemeManager.GetBrush("TextPrimaryBrush"),
-                FontSize = 22,
-                FontWeight = FontWeights.Bold
-            };
-            Grid.SetRow(title, 0);
-            root.Children.Add(title);
-
             var subtitle = new TextBlock
             {
                 Text = "Review attendance, payroll, leave, and activity trends for the selected period.",
-                Foreground = ThemeManager.GetBrush("TextDimBrush"),
                 FontSize = 12,
-                Margin = new Thickness(0, 4, 0, 18)
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, ReportSpacing)
             };
+            subtitle.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
             Grid.SetRow(subtitle, 1);
             root.Children.Add(subtitle);
 
             var toolbar = new Border
             {
-                Background = ThemeManager.GetBrush("CardBgBrush"),
-                BorderBrush = ThemeManager.GetBrush("BorderBrush"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(16, 14, 16, 14)
+                CornerRadius = new CornerRadius(ReportCardRadius),
+                Padding = new Thickness(16, 14, 16, 6)
             };
+            toolbar.SetResourceReference(Border.BackgroundProperty, "GlassBrush");
+            toolbar.SetResourceReference(Border.BorderBrushProperty, "GlassEdgeBrush");
             Grid.SetRow(toolbar, 2);
 
             var wrap = new WrapPanel { Orientation = Orientation.Horizontal };
             _repTypeCombo = MakeCombo(210, "Report Type");
             ApplyReportComboTheme(_repTypeCombo);
+            _repTypeCombo.Height = ReportControlHeight;
             foreach (var type in new[] { "Overview", "Attendance", "Attendance Exceptions", "Payroll", "Contributions and Tax", "Activity Logs", "Leave" })
                 _repTypeCombo.Items.Add(type);
             _repTypeCombo.SelectedIndex = 0;
             _repTypeCombo.SelectionChanged += (s, e) => { if (_reportsPanelBuilt) LoadReportsData(); };
 
-            _repDateFrom = new DatePicker { Width = 150, Height = 36, SelectedDateFormat = DatePickerFormat.Short };
-            _repDateTo = new DatePicker { Width = 150, Height = 36, SelectedDateFormat = DatePickerFormat.Short };
+            _repDateFrom = new DatePicker { Width = 150, Height = ReportControlHeight, SelectedDateFormat = DatePickerFormat.Short };
+            _repDateTo = new DatePicker { Width = 150, Height = ReportControlHeight, SelectedDateFormat = DatePickerFormat.Short };
             ApplyReportInputTheme(_repDateFrom);
             ApplyReportInputTheme(_repDateTo);
+            RoundReportControl(_repDateFrom);
+            RoundReportControl(_repDateTo);
             _repDateFrom.SelectedDateChanged += (s, e) => { if (_reportsPanelBuilt) LoadReportsData(); };
             _repDateTo.SelectedDateChanged += (s, e) => { if (_reportsPanelBuilt) LoadReportsData(); };
 
-            var refresh = MakeReportButton("Refresh", 110, ThemeManager.GetBrush("InputBgBrush"), ThemeManager.GetBrush("TextSecondaryBrush"));
+            var refresh = MakeReportButton("Refresh", 110, "GlassButton");
             refresh.Click += (s, e) => LoadReportsData();
-            var export = MakeReportButton("Export CSV", 120, new SolidColorBrush(Color.FromRgb(0x2D, 0x6C, 0xCC)), Brushes.White);
+            var export = MakeReportButton("Export CSV", 120, "AccentButton");
             export.Click += ExportCurrentReport_Click;
 
-            wrap.Children.Add(WrapControl(_repTypeCombo, "Report Type", new Thickness(0, 0, 12, 0)));
-            wrap.Children.Add(WrapControl(_repDateFrom, "From", new Thickness(0, 0, 12, 0)));
-            wrap.Children.Add(WrapControl(_repDateTo, "To", new Thickness(0, 0, 12, 0)));
+            wrap.Children.Add(WrapControl(_repTypeCombo, "Report Type", new Thickness(0, 0, 12, 8)));
+            wrap.Children.Add(WrapControl(_repDateFrom, "From", new Thickness(0, 0, 12, 8)));
+            wrap.Children.Add(WrapControl(_repDateTo, "To", new Thickness(0, 0, 12, 8)));
             wrap.Children.Add(refresh);
             wrap.Children.Add(export);
             toolbar.Child = wrap;
             root.Children.Add(toolbar);
 
-            var cards = new UniformGrid { Rows = 1, Margin = new Thickness(0, 16, 0, 16) };
+            double half = ReportSpacing / 2;
+            var cards = new UniformGrid { Columns = 4, Margin = new Thickness(-half, half, -half, half) };
             Grid.SetRow(cards, 3);
-            _repMetricEmployees = new TextBlock { Text = "0", FontSize = 22, FontWeight = FontWeights.Bold, Foreground = ThemeManager.GetBrush("TextPrimaryBrush") };
-            _repMetricAttendance = new TextBlock { Text = "0", FontSize = 22, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(0x1D, 0xB9, 0x54)) };
-            _repMetricPayroll = new TextBlock { Text = "₱0.00", FontSize = 22, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(0x4F, 0x83, 0xF7)) };
-            _repMetricLeaves = new TextBlock { Text = "0", FontSize = 22, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(0xE0, 0x52, 0x52)) };
-            cards.Children.Add(MakeSummaryCard("ACTIVE EMPLOYEES", _repMetricEmployees, new Thickness(0, 0, 8, 0)));
-            cards.Children.Add(MakeSummaryCard("PUNCH LOGS (ALL TYPES)", _repMetricAttendance, new Thickness(4, 0, 4, 0)));
-            cards.Children.Add(MakeSummaryCard("NET PAY", _repMetricPayroll, new Thickness(4, 0, 4, 0)));
-            cards.Children.Add(MakeSummaryCard("LEAVE REQUESTS (ALL)", _repMetricLeaves, new Thickness(8, 0, 0, 0)));
+            _repMetricEmployees = MakeReportMetricValue("0");
+            _repMetricAttendance = MakeReportMetricValue("0");
+            _repMetricPayroll = MakeReportMetricValue("₱0.00");
+            _repMetricLeaves = MakeReportMetricValue("0");
+            cards.Children.Add(MakeReportMetricCard("ACTIVE EMPLOYEES", _repMetricEmployees));
+            cards.Children.Add(MakeReportMetricCard("PUNCH LOGS (ALL TYPES)", _repMetricAttendance));
+            cards.Children.Add(MakeReportMetricCard("NET PAY", _repMetricPayroll));
+            cards.Children.Add(MakeReportMetricCard("LEAVE REQUESTS (ALL)", _repMetricLeaves));
+            root.SizeChanged += (s, e) => cards.Columns = e.NewSize.Width < 760 ? 2 : 4;
             root.Children.Add(cards);
 
             _repGrid = new DataGrid
@@ -459,19 +455,21 @@ namespace Attendance_Payroll
                 HorizontalGridLinesBrush = ThemeManager.GetBrush("GridLineBrush"),
                 HeadersVisibility = DataGridHeadersVisibility.Column,
                 ColumnHeaderHeight = 38,
-                RowHeight = 40,
+                MinRowHeight = 40,
                 CanUserAddRows = false,
                 CanUserDeleteRows = false,
                 CanUserReorderColumns = false,
-                RowStyle = (Style)FindResource("EmpRowStyle")
+                RowStyle = MakeReportRowStyle()
             };
             _repGrid.Sorting += ReportGrid_Sorting;
             _repGrid.MouseDoubleClick += ReportGrid_MouseDoubleClick;
             var reportCellStyle = new Style(typeof(DataGridCell), (Style)FindResource(typeof(DataGridCell)));
-            var alertTrigger = new DataTrigger { Binding = new Binding("IsAlert"), Value = true };
-            alertTrigger.Setters.Add(new Setter(Control.ForegroundProperty, new SolidColorBrush(Color.FromRgb(0xE0, 0x52, 0x52))));
-            reportCellStyle.Triggers.Add(alertTrigger);
             _repGrid.CellStyle = reportCellStyle;
+            _repAlertCellStyle = new Style(typeof(DataGridCell), reportCellStyle);
+            var alertTrigger = new DataTrigger { Binding = new Binding("IsAlert"), Value = true };
+            alertTrigger.Setters.Add(new Setter(Control.ForegroundProperty, new DynamicResourceExtension("AccentTextBrush")));
+            alertTrigger.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.Bold));
+            _repAlertCellStyle.Triggers.Add(alertTrigger);
             var totalTrigger = new DataTrigger { Binding = new Binding("IsTotal"), Value = true };
             totalTrigger.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.Bold));
             reportCellStyle.Triggers.Add(totalTrigger);
@@ -502,49 +500,137 @@ namespace Attendance_Payroll
             var gridHost = new Grid();
             gridHost.Children.Add(_repGrid);
             gridHost.Children.Add(_repEmptyState);
-            var gridCard = new Border
+            var gridCard = new ContentControl
             {
-                Background = ThemeManager.GetBrush("CardBgBrush"),
-                BorderBrush = ThemeManager.GetBrush("BorderBrush"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
-                Child = gridHost
+                Style = (Style)FindResource("TableCard"),
+                Content = gridHost
             };
             Grid.SetRow(gridCard, 4);
             root.Children.Add(gridCard);
 
             _repStatusBar = new TextBlock
             {
-                Foreground = ThemeManager.GetBrush("TextDimBrush"),
-                FontSize = 12,
-                Margin = new Thickness(0, 10, 0, 0)
+                FontSize = 11,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(2, 12, 0, 0)
             };
+            _repStatusBar.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
             Grid.SetRow(_repStatusBar, 5);
             root.Children.Add(_repStatusBar);
 
             ReportsHost.Children.Add(root);
         }
 
-        private Button MakeReportButton(string text, double width, Brush background, Brush foreground)
+        private const double ReportCardRadius = 14;
+        private const double ReportControlRadius = 10;
+        private const double ReportControlHeight = 38;
+        private const double ReportSpacing = 16;
+        private Style _repAlertCellStyle;
+
+        private Button MakeReportButton(string text, double width, string styleKey)
         {
             var btn = new Button
             {
                 Content = text,
                 Width = width,
-                Height = 36,
-                Margin = new Thickness(0, 16, 8, 0),
+                Style = (Style)FindResource(styleKey),
+                Height = ReportControlHeight,
+                Margin = new Thickness(0, 0, 8, 8),
                 Padding = new Thickness(14, 0, 14, 0),
-                Background = background,
-                Foreground = foreground,
                 FontSize = 12,
-                FontWeight = FontWeights.SemiBold,
-                BorderThickness = new Thickness(0),
-                Cursor = Cursors.Hand
+                VerticalAlignment = VerticalAlignment.Bottom
             };
-            btn.Style = (Style)FindResource("EmpActionBtn");
-            btn.Background = background;
-            btn.Foreground = foreground;
+            RoundReportControl(btn);
             return btn;
+        }
+
+        private static void RoundReportControl(Control control)
+        {
+            control.Loaded += (s, e) =>
+            {
+                control.ApplyTemplate();
+                if (control.Template == null) return;
+                bool isDate = control is DatePicker;
+                var outer = control.Template.FindName(isDate ? "Bd" : "Root", control) as Border;
+                if (outer != null) outer.CornerRadius = new CornerRadius(ReportControlRadius);
+                var inner = control.Template.FindName(isDate ? "Hv" : "HoverLayer", control) as Border;
+                if (inner != null)
+                    inner.CornerRadius = isDate
+                        ? new CornerRadius(0, ReportControlRadius - 1, ReportControlRadius - 1, 0)
+                        : new CornerRadius(ReportControlRadius - 1);
+            };
+        }
+
+        private static TextBlock MakeReportMetricValue(string text)
+        {
+            var value = new TextBlock
+            {
+                Text = text,
+                FontSize = 22,
+                FontWeight = FontWeights.Bold,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                Margin = new Thickness(0, 4, 0, 0)
+            };
+            value.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+            return value;
+        }
+
+        private static Border MakeReportMetricCard(string title, TextBlock valueBlock)
+        {
+            var label = new TextBlock
+            {
+                Text = title,
+                FontSize = 10,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                ToolTip = title
+            };
+            label.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
+            var sp = new StackPanel();
+            sp.Children.Add(label);
+            sp.Children.Add(valueBlock);
+
+            var card = new Border
+            {
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(ReportCardRadius),
+                Margin = new Thickness(ReportSpacing / 2),
+                Padding = new Thickness(16, 12, 16, 12),
+                Child = sp
+            };
+            card.SetResourceReference(Border.BackgroundProperty, "GlassBrush");
+            card.SetResourceReference(Border.BorderBrushProperty, "GlassEdgeBrush");
+            return card;
+        }
+
+        private Style MakeReportRowStyle()
+        {
+            var rowStyle = new Style(typeof(DataGridRow), (Style)FindResource("EmpRowStyle"));
+            var alertRow = new DataTrigger { Binding = new Binding("IsAlert"), Value = true };
+            alertRow.Setters.Add(new Setter(Control.BackgroundProperty, new DynamicResourceExtension("DangerBgBrush")));
+            rowStyle.Triggers.Add(alertRow);
+            return rowStyle;
+        }
+
+        private static int ReportAlertColumn(ReportTable report)
+        {
+            for (int i = 0; i < report.Columns.Count; i++)
+                if (string.Equals(report.Columns[i].Header, "Value", StringComparison.OrdinalIgnoreCase)) return i;
+            for (int i = 0; i < report.Columns.Count; i++)
+                if (report.Columns[i].Header.IndexOf("Net Pay", StringComparison.OrdinalIgnoreCase) >= 0) return i;
+            for (int i = report.Columns.Count - 1; i >= 0; i--)
+                if (report.Columns[i].IsNumeric) return i;
+            return -1;
+        }
+
+        private Style MakeReportWrapTextStyle()
+        {
+            var style = new Style(typeof(TextBlock));
+            style.Setters.Add(new Setter(TextBlock.TextWrappingProperty, TextWrapping.Wrap));
+            style.Setters.Add(new Setter(TextBlock.VerticalAlignmentProperty, VerticalAlignment.Center));
+            style.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(0, 8, 0, 8)));
+            style.Setters.Add(new Setter(FrameworkElement.ToolTipProperty,
+                new Binding("Text") { RelativeSource = RelativeSource.Self }));
+            return style;
         }
 
         private static void ApplyReportInputTheme(Control control)
@@ -581,7 +667,8 @@ namespace Attendance_Payroll
                 <ControlTemplate TargetType=""ToggleButton"">
                     <Border Background=""{DynamicResource InputBgBrush}""
                             BorderBrush=""{DynamicResource BorderLightBrush}""
-                            BorderThickness=""1"">
+                            BorderThickness=""1""
+                            CornerRadius=""10"">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width=""*""/>
@@ -608,9 +695,11 @@ namespace Attendance_Payroll
                AllowsTransparency=""True""
                Focusable=""False""
                IsOpen=""{TemplateBinding IsDropDownOpen}"">
-            <Border Background=""{DynamicResource InputBgBrush}""
+            <Border Background=""{DynamicResource PopupBgBrush}""
                     BorderBrush=""{DynamicResource BorderLightBrush}""
                     BorderThickness=""1""
+                    CornerRadius=""10""
+                    Padding=""4""
                     MinWidth=""{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"">
                 <ScrollViewer MaxHeight=""220"">
                     <ItemsPresenter/>
@@ -674,18 +763,22 @@ namespace Attendance_Payroll
             _currentReport = report;
             _repGrid.ItemsSource = null;
             _repGrid.Columns.Clear();
+            int alertColumn = ReportAlertColumn(report);
             for (int i = 0; i < report.Columns.Count; i++)
             {
                 var column = report.Columns[i];
+                bool wraps = column.Width <= 0 && !column.IsNumeric;
                 var gridColumn = new DataGridTextColumn
                 {
                     Header = column.Header.ToUpperInvariant(),
                     Binding = new Binding($"Cells[{i}]"),
                     SortMemberPath = $"Cells[{i}]",
                     Width = column.Width > 0 ? new DataGridLength(column.Width) : new DataGridLength(1, DataGridLengthUnitType.Star),
-                    MinWidth = 90,
-                    ElementStyle = (Style)FindResource(column.IsNumeric ? "EmpCellTextRight" : "EmpCellText")
+                    MinWidth = wraps ? 200 : 90,
+                    ElementStyle = wraps ? MakeReportWrapTextStyle() : (Style)FindResource(column.IsNumeric ? "EmpCellTextRight" : "EmpCellText")
                 };
+                if (i == alertColumn && _repAlertCellStyle != null)
+                    gridColumn.CellStyle = _repAlertCellStyle;
                 if (column.IsNumeric)
                     gridColumn.HeaderStyle = (Style)FindResource("EmpHeaderRight");
                 _repGrid.Columns.Add(gridColumn);
@@ -767,9 +860,8 @@ namespace Attendance_Payroll
                 _repMetricAttendance.Text = ReportInt(conn, "SELECT COUNT(*) FROM attendance_logs WHERE DATE(log_time) BETWEEN @from AND @to", from, to).ToString();
                 decimal netTotal = ReportDecimal(conn, "SELECT COALESCE(SUM(pc.net_pay),0) " + PayrollRangeSql, from, to);
                 _repMetricPayroll.Text = $"₱{netTotal:N2}";
-                _repMetricPayroll.Foreground = netTotal < 0m
-                    ? new SolidColorBrush(Color.FromRgb(0xE0, 0x52, 0x52))
-                    : new SolidColorBrush(Color.FromRgb(0x4F, 0x83, 0xF7));
+                _repMetricPayroll.SetResourceReference(TextBlock.ForegroundProperty,
+                    netTotal < 0m ? "AccentTextBrush" : "TextPrimaryBrush");
                 _repMetricLeaves.Text = ReportInt(conn, "SELECT COUNT(*) FROM leave_applications WHERE start_date <= @to AND end_date >= @from", from, to).ToString();
             }
         }
