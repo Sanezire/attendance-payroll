@@ -65,6 +65,7 @@ namespace Attendance_Payroll
         public string[] Cells { get; }
         public bool IsAlert { get; set; }
         public bool IsTotal { get; set; }
+        public object Tag { get; set; }
 
         public ReportRow(object[] values, string[] cells)
         {

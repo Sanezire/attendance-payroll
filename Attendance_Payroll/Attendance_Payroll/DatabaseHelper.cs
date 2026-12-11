@@ -1930,7 +1930,8 @@ namespace Attendance_Payroll
             catch { return false; }
         }
 
-        internal static List<AttendanceReportRecord> GetAttendanceReport(DateTime from, DateTime to)
+        internal static List<AttendanceReportRecord> GetAttendanceReport(
+            DateTime from, DateTime to, List<AttendanceException> exceptionsOut = null)
         {
             var sched = GetDefaultSchedule()
                 ?? throw new Exception("No default work schedule is configured.");
@@ -2011,6 +2012,7 @@ namespace Attendance_Payroll
                 if (!emp.IsActive && days.Count == 0) continue;
 
                 leaves.TryGetValue(id, out List<Tuple<DateTime, DateTime, bool>> ownLeaves);
+                var found = exceptionsOut != null ? new List<AttendanceException>() : null;
 
                 var totals = ComputeAttendance(
                     from, to, sched, emp.DateHired, days,
@@ -2021,12 +2023,33 @@ namespace Attendance_Payroll
                         paid = leave != null && leave.Item3;
                         return leave != null;
                     },
-                    0m, null, null);
+                    0m, null, null, found);
+
+                if (found != null)
+                {
+                    foreach (var item in found)
+                    {
+                        item.EmployeeId = emp.EmployeeId;
+                        item.FullName = emp.FullName;
+                        exceptionsOut.Add(item);
+                    }
+                }
 
                 records.Add(new AttendanceReportRecord { EmployeeId = emp.EmployeeId, FullName = emp.FullName, Totals = totals });
             }
 
             return records.OrderBy(r => r.FullName, StringComparer.CurrentCultureIgnoreCase).ToList();
+        }
+
+        internal static List<AttendanceException> GetAttendanceExceptions(DateTime from, DateTime to)
+        {
+            var found = new List<AttendanceException>();
+            GetAttendanceReport(from, to, found);
+            return found
+                .OrderBy(x => x.Date)
+                .ThenBy(x => x.FullName, StringComparer.CurrentCultureIgnoreCase)
+                .ThenBy(x => x.Kind, StringComparer.Ordinal)
+                .ToList();
         }
 
         internal static AttendanceTotals ComputeAttendance(
@@ -2038,7 +2061,8 @@ namespace Attendance_Payroll
             LeaveLookup leaveLookup,
             decimal monthlyRate,
             PayrollRules rules,
-            List<DateTime> incompleteDays)
+            List<DateTime> incompleteDays,
+            List<AttendanceException> exceptions = null)
         {
             decimal unpaidLeaveDays = 0m;
             int futureWorkDays = 0;
@@ -2156,6 +2180,7 @@ namespace Attendance_Payroll
                 if (!hasIn && !hasOut)
                 {
                     daysAbsent++;
+                    exceptions?.Add(new AttendanceException(d, "Absent", null, null, null));
                     continue;
                 }
 
@@ -2163,6 +2188,8 @@ namespace Attendance_Payroll
                 {
                     daysPresent++;
                     regularHours += sched.StandardHoursPerDay;
+                    exceptions?.Add(new AttendanceException(
+                        d, hasIn ? "Missing clock-out" : "Missing clock-in", row.TimeIn, row.TimeOut, null));
                     if (incompleteDays != null) incompleteDays.Add(d);
                     continue;
                 }
@@ -2191,14 +2218,23 @@ namespace Attendance_Payroll
                     int late = (int)(row.TimeIn.Value - expectedIn).TotalMinutes
                              - ScheduledBreakMinutes(d, expectedIn, row.TimeIn.Value, sched);
                     lateMinutes += late;
-                    if (late > 0) lateDays++;
+                    if (late > 0)
+                    {
+                        lateDays++;
+                        exceptions?.Add(new AttendanceException(d, "Late", row.TimeIn, row.TimeOut, late));
+                    }
                 }
 
                 // Early departure: left before shift_end
                 var expectedOut = d + sched.ShiftEnd;
                 if (row.TimeOut.Value < expectedOut)
-                    earlyDeptMinutes += (int)(expectedOut - row.TimeOut.Value).TotalMinutes
-                                      - ScheduledBreakMinutes(d, row.TimeOut.Value, expectedOut, sched);
+                {
+                    int early = (int)(expectedOut - row.TimeOut.Value).TotalMinutes
+                              - ScheduledBreakMinutes(d, row.TimeOut.Value, expectedOut, sched);
+                    earlyDeptMinutes += early;
+                    if (early > 0)
+                        exceptions?.Add(new AttendanceException(d, "Undertime", row.TimeIn, row.TimeOut, early));
+                }
             }
 
             decimal nightDifferential = PayrollCalculator.NightDifferential(hourlyRate, nightMinutes / 60m, rules);
@@ -2643,6 +2679,26 @@ namespace Attendance_Payroll
         public decimal SpecialHolidayOtPay { get; set; }
         public int LateDays { get; set; }
         public int MissingOutDays { get; set; }
+    }
+
+    internal class AttendanceException
+    {
+        public DateTime Date { get; set; }
+        public string Kind { get; set; }
+        public DateTime? TimeIn { get; set; }
+        public DateTime? TimeOut { get; set; }
+        public int? Minutes { get; set; }
+        public string EmployeeId { get; set; }
+        public string FullName { get; set; }
+
+        public AttendanceException(DateTime date, string kind, DateTime? timeIn, DateTime? timeOut, int? minutes)
+        {
+            Date = date.Date;
+            Kind = kind;
+            TimeIn = timeIn;
+            TimeOut = timeOut;
+            Minutes = minutes;
+        }
     }
 
     internal class AttendanceReportRecord

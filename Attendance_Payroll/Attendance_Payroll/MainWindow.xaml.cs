@@ -407,7 +407,7 @@ namespace Attendance_Payroll
             var wrap = new WrapPanel { Orientation = Orientation.Horizontal };
             _repTypeCombo = MakeCombo(210, "Report Type");
             ApplyReportComboTheme(_repTypeCombo);
-            foreach (var type in new[] { "Overview", "Attendance", "Payroll", "Activity Logs", "Leave" })
+            foreach (var type in new[] { "Overview", "Attendance", "Attendance Exceptions", "Payroll", "Activity Logs", "Leave" })
                 _repTypeCombo.Items.Add(type);
             _repTypeCombo.SelectedIndex = 0;
             _repTypeCombo.SelectionChanged += (s, e) => { if (_reportsPanelBuilt) LoadReportsData(); };
@@ -466,6 +466,7 @@ namespace Attendance_Payroll
                 RowStyle = (Style)FindResource("EmpRowStyle")
             };
             _repGrid.Sorting += ReportGrid_Sorting;
+            _repGrid.MouseDoubleClick += ReportGrid_MouseDoubleClick;
             var reportCellStyle = new Style(typeof(DataGridCell), (Style)FindResource(typeof(DataGridCell)));
             var alertTrigger = new DataTrigger { Binding = new Binding("IsAlert"), Value = true };
             alertTrigger.Setters.Add(new Setter(Control.ForegroundProperty, new SolidColorBrush(Color.FromRgb(0xE0, 0x52, 0x52))));
@@ -706,6 +707,36 @@ namespace Attendance_Payroll
             _repGrid.ItemsSource = _currentReport.Rows;
         }
 
+        private void ReportGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
+        {
+            var source = e.OriginalSource as DependencyObject;
+            if (source == null) return;
+            var container = ItemsControl.ContainerFromElement(_repGrid, source) as DataGridRow;
+            var target = (container?.Item as ReportRow)?.Tag as Tuple<string, DateTime>;
+            if (target == null) return;
+            OpenAttendanceFor(target.Item1, target.Item2);
+        }
+
+        private void OpenAttendanceFor(string employeeId, DateTime date)
+        {
+            _attRangeSync = true;
+            try
+            {
+                ClearAttRangeChips();
+                attDateFrom.SelectedDate = date.Date;
+                attDateTo.SelectedDate = date.Date;
+                cmbAttLogType.SelectedIndex = 0;
+                cmbAttMethod.SelectedIndex = 0;
+                txtAttSearch.Text = employeeId;
+            }
+            finally
+            {
+                _attRangeSync = false;
+            }
+            _attPage = 1;
+            NavigateTo("Attendance");
+        }
+
         private void UpdateReportEmptyState()
         {
             if (_repEmptyState == null) return;
@@ -718,6 +749,7 @@ namespace Attendance_Payroll
             switch (reportType)
             {
                 case "Attendance": return BuildAttendanceReport(from, to);
+                case "Attendance Exceptions": return BuildAttendanceExceptionsReport(from, to);
                 case "Payroll": return BuildPayrollReport(from, to);
                 case "Activity Logs": return BuildActivityReport(from, to);
                 case "Leave": return BuildLeaveReport(from, to);
@@ -804,6 +836,29 @@ namespace Attendance_Payroll
                     records.Sum(r => r.Totals.OvertimeHours),
                     records.Sum(r => r.Totals.MissingOutDays)).IsTotal = true;
             }
+            return report;
+        }
+
+        private ReportTable BuildAttendanceExceptionsReport(DateTime from, DateTime to)
+        {
+            var found = DatabaseHelper.GetAttendanceExceptions(from, to);
+            var report = new ReportTable(
+                new ReportColumn("Date", ReportKind.Date, 120),
+                new ReportColumn("Employee", ReportKind.Text, 0),
+                new ReportColumn("Exception", ReportKind.Text, 150),
+                new ReportColumn("Time In", ReportKind.Text, 100),
+                new ReportColumn("Time Out", ReportKind.Text, 100),
+                new ReportColumn("Minutes", ReportKind.Count, 100));
+            foreach (var item in found)
+            {
+                var row = report.Add(item.Date, item.FullName, item.Kind,
+                    item.TimeIn.HasValue ? item.TimeIn.Value.ToString("HH:mm") : "",
+                    item.TimeOut.HasValue ? item.TimeOut.Value.ToString("HH:mm") : "",
+                    item.Minutes.HasValue ? (object)item.Minutes.Value : null);
+                row.Tag = Tuple.Create(item.EmployeeId, item.Date);
+            }
+            if (found.Count > 0)
+                _repNotice = "Double-click a row to open that day in the Attendance tab.";
             return report;
         }
 
