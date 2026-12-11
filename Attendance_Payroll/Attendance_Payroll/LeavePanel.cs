@@ -34,6 +34,7 @@ namespace Attendance_Payroll
         private DataGrid _lvGrid;
         private TextBlock _lvEmpty;
         private Button _lvNewBtn, _lvEditBtn, _lvCancelBtn, _lvApproveBtn, _lvRejectBtn;
+        private Border _lvActionDivider;
         private StackPanel _lvBalanceHost, _lvOutHost;
         private TextBlock _lvBalanceTitle, _lvBalanceEmpty, _lvOutEmpty;
 
@@ -199,8 +200,10 @@ namespace Attendance_Payroll
             bool pending = row != null && row.IsPending && _lvCanManage;
             _lvEditBtn.IsEnabled = pending;
             _lvCancelBtn.IsEnabled = pending;
-            _lvApproveBtn.IsEnabled = pending;
-            _lvRejectBtn.IsEnabled = pending;
+            var show = pending ? Visibility.Visible : Visibility.Collapsed;
+            _lvApproveBtn.Visibility = show;
+            _lvRejectBtn.Visibility = show;
+            _lvActionDivider.Visibility = show;
         }
 
         private void BuildLeavePanel()
@@ -358,17 +361,23 @@ namespace Attendance_Payroll
             wrap.Children.Add(_lvEditBtn);
             wrap.Children.Add(_lvCancelBtn);
 
-            var divider = new Border { Width = 1, Height = 24, Margin = new Thickness(4, 0, 12, 6), VerticalAlignment = VerticalAlignment.Center };
-            divider.SetResourceReference(Border.BackgroundProperty, "LineBrush");
-            wrap.Children.Add(divider);
+            _lvActionDivider = new Border { Visibility = Visibility.Collapsed, Width = 1, Height = 24, Margin = new Thickness(4, 0, 12, 6), VerticalAlignment = VerticalAlignment.Center };
+            _lvActionDivider.SetResourceReference(Border.BackgroundProperty, "LineBrush");
+            wrap.Children.Add(_lvActionDivider);
 
             _lvApproveBtn = LeaveButton("Approve");
+            _lvApproveBtn.Visibility = Visibility.Collapsed;
+            _lvApproveBtn.SetResourceReference(Control.BackgroundProperty, "OkBgBrush");
+            _lvApproveBtn.SetResourceReference(Control.BorderBrushProperty, "OkFgBrush");
+            _lvApproveBtn.SetResourceReference(Control.ForegroundProperty, "OkFgBrush");
             _lvApproveBtn.Click += (s, e) =>
             {
                 var row = _lvGrid.SelectedItem as LeaveRequestRow;
                 if (row != null && row.IsPending && _lvCanManage) ApproveLeave(row);
             };
             _lvRejectBtn = LeaveButton("Reject");
+            _lvRejectBtn.Visibility = Visibility.Collapsed;
+            _lvRejectBtn.SetResourceReference(FrameworkElement.StyleProperty, "AccentButton");
             _lvRejectBtn.Click += (s, e) =>
             {
                 var row = _lvGrid.SelectedItem as LeaveRequestRow;
