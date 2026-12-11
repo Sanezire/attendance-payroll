@@ -21,11 +21,12 @@ namespace Attendance_Payroll
         public string DecisionReason { get; set; }
 
         public bool IsPending => Status == "Pending";
+        private string YearSuffix => EndDate.Year == DateTime.Today.Year ? "" : ", yyyy";
         public string DatesText => StartDate.Date == EndDate.Date
-            ? StartDate.ToString("MMM d, yyyy")
-            : StartDate.ToString("MMM d") + " - " + EndDate.ToString("MMM d, yyyy");
+            ? StartDate.ToString("MMM d" + YearSuffix)
+            : StartDate.ToString("MMM d") + " - " + EndDate.ToString("MMM d" + YearSuffix);
         public string DaysText => TotalDays.ToString("0.##");
-        public string FiledText => Filed.HasValue ? Filed.Value.ToString("MMM d, yyyy") : "";
+        public string FiledText => Filed.HasValue ? Filed.Value.ToString(Filed.Value.Year == DateTime.Today.Year ? "MMM d" : "MMM d, yyyy") : "";
         public string ReasonText => string.IsNullOrWhiteSpace(Reason) ? "" : Reason.Trim();
         public string ReasonTip => string.IsNullOrWhiteSpace(DecisionReason)
             ? ReasonText
