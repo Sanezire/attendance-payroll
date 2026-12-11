@@ -2357,6 +2357,9 @@
             <Grid x:Name="PayrollPanel" Grid.Row="1" Visibility="Collapsed"
                   Background="{DynamicResource ContentBgBrush}"/>
 
+            <Grid x:Name="LeavePanel" Grid.Row="1" Visibility="Collapsed"
+                  Background="{DynamicResource ContentBgBrush}"/>
+
             <ScrollViewer x:Name="ReportsPanel" Grid.Row="1" Visibility="Collapsed"
                           VerticalScrollBarVisibility="Auto"
                           Background="{DynamicResource ContentBgBrush}">

@@ -271,6 +271,7 @@ namespace Attendance_Payroll
             EmployeePanel.Visibility = Visibility.Collapsed;
             AttendancePanel.Visibility = Visibility.Collapsed;
             PayrollPanel.Visibility = Visibility.Collapsed;
+            LeavePanel.Visibility = Visibility.Collapsed;
             ReportsPanel.Visibility = Visibility.Collapsed;
             SettingsPanel.Visibility = Visibility.Collapsed;
             PlaceholderPanel.Visibility = Visibility.Collapsed;
@@ -312,7 +313,9 @@ namespace Attendance_Payroll
 
                 case "Leave":
                     btnLeave.Style = active;
-                    ShowPlaceholder("Leave Management", "", "Leave applications and approvals - coming soon.");
+                    PageTitle.Text = "Leave";
+                    LeavePanel.Visibility = Visibility.Visible;
+                    LoadLeavePanel();
                     break;
 
                 case "Reports":

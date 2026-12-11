@@ -141,6 +141,8 @@
     <Compile Include="PayrollRulesPanel.cs" />
     <Compile Include="HolidayRepository.cs" />
     <Compile Include="HolidaysPanel.cs" />
+    <Compile Include="LeavePanel.cs" />
+    <Compile Include="LeaveRepository.cs" />
     <Compile Include="PayrollWorkflow.cs" />
     <Compile Include="PayrollWorkflowPanel.cs" />
     <Compile Include="PayslipWindow.cs" />
