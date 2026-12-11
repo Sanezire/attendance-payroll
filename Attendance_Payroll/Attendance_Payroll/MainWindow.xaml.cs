@@ -654,7 +654,9 @@ namespace Attendance_Payroll
             _repNotice = null;
             try
             {
-                ShowReport(BuildReport(reportType, from, to));
+                var report = BuildReport(reportType, from, to);
+                report.FileName = $"Report - {reportType} - {from:yyyy-MM-dd} to {to:yyyy-MM-dd}.csv";
+                ShowReport(report);
                 LoadReportMetrics(from, to);
                 int count = _currentReport.DataRowCount;
                 _repStatusBar.Text = $"{reportType} report: {count} row{(count == 1 ? "" : "s")} for {from:MMM d, yyyy} - {to:MMM d, yyyy}. Payroll figures use pay periods that overlap these dates." + (string.IsNullOrEmpty(_repNotice) ? "" : " " + _repNotice);
@@ -827,7 +829,7 @@ namespace Attendance_Payroll
 
             foreach (var r in records)
             {
-                var values = new List<object> { r.EmployeeName, new ReportPeriod(r.PayPeriod, r.StartDate, r.EndDate) };
+                var values = new List<object> { r.EmployeeName, new ReportPeriod(r.PeriodName, r.PayPeriod, r.StartDate, r.EndDate) };
                 values.AddRange(money.Select(c => (object)c.Item2(r)));
                 report.Add(values.ToArray()).IsAlert = r.NetPay < 0m;
             }
@@ -934,7 +936,7 @@ namespace Attendance_Payroll
                 Filter = "CSV File (*.csv)|*.csv",
                 DefaultExt = ".csv",
                 AddExtension = true,
-                FileName = $"Report - {_repTypeCombo.SelectedItem} - {DateTime.Now:yyyyMMdd}.csv"
+                FileName = _currentReport.FileName
             };
 
             if (dialog.ShowDialog(this) != true) return;

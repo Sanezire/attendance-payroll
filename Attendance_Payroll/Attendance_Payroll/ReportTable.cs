@@ -36,17 +36,18 @@ namespace Attendance_Payroll
 
     public sealed class ReportPeriod : IComparable
     {
+        public string Name { get; }
         public string Label { get; }
         public DateTime? Start { get; }
         public DateTime? End { get; }
 
-        public ReportPeriod(string label, DateTime? start, DateTime? end)
+        public ReportPeriod(string name, string label, DateTime? start, DateTime? end)
         {
+            Name = name ?? "";
             Label = label ?? "";
             Start = start;
             End = end;
         }
-
         public int CompareTo(object obj)
         {
             var other = obj as ReportPeriod;
@@ -82,6 +83,8 @@ namespace Attendance_Payroll
             Columns = columns;
         }
 
+        public string FileName { get; set; }
+
         public int DataRowCount => Rows.Count(r => !r.IsTotal);
 
         public ReportRow Add(params object[] values)
@@ -110,12 +113,35 @@ namespace Attendance_Payroll
         public string ToCsv()
         {
             var sb = new StringBuilder();
-            sb.AppendLine(string.Join(",", Columns.Select(c => Escape(c.Header))));
+            sb.AppendLine(string.Join(",", Columns.Select(c => Escape(ExportHeader(c)))));
             foreach (var row in Rows)
-                sb.AppendLine(string.Join(",", row.Cells.Select(Escape)));
+                sb.AppendLine(string.Join(",", row.Values.Select((v, i) => Escape(Export(v, Columns[i].Kind)))));
             return sb.ToString();
         }
 
+        private static string ExportHeader(ReportColumn column)
+        {
+            if (column.Kind == ReportKind.Money) return column.Header + " (PHP)";
+            if (column.Kind == ReportKind.Mixed) return column.Header + " (money in PHP)";
+            return column.Header;
+        }
+
+        private static string Export(object value, ReportKind kind)
+        {
+            var culture = CultureInfo.InvariantCulture;
+            if (value == null) return "";
+            if (value is string text) return text;
+            if (value is ReportPeriod period)
+                return period.Start.HasValue && period.End.HasValue
+                    ? string.Format(culture, "{0} ({1:yyyy-MM-dd} - {2:yyyy-MM-dd})", period.Name, period.Start.Value, period.End.Value)
+                    : period.Name;
+
+            if (value is DateTime date)
+                return date.ToString(kind == ReportKind.DateTime ? "yyyy-MM-dd HH:mm:ss" : "yyyy-MM-dd", culture);
+            if (value is decimal number)
+                return number.ToString(kind == ReportKind.Days ? "0.##" : "0.00", culture);
+            return Convert.ToString(value, culture);
+        }
         private static int Compare(object a, object b)
         {
             if (a == null || b == null) return a == null ? (b == null ? 0 : -1) : 1;
