@@ -407,7 +407,7 @@ namespace Attendance_Payroll
             var wrap = new WrapPanel { Orientation = Orientation.Horizontal };
             _repTypeCombo = MakeCombo(210, "Report Type");
             ApplyReportComboTheme(_repTypeCombo);
-            foreach (var type in new[] { "Overview", "Attendance", "Attendance Exceptions", "Payroll", "Activity Logs", "Leave" })
+            foreach (var type in new[] { "Overview", "Attendance", "Attendance Exceptions", "Payroll", "Contributions and Tax", "Activity Logs", "Leave" })
                 _repTypeCombo.Items.Add(type);
             _repTypeCombo.SelectedIndex = 0;
             _repTypeCombo.SelectionChanged += (s, e) => { if (_reportsPanelBuilt) LoadReportsData(); };
@@ -751,6 +751,7 @@ namespace Attendance_Payroll
                 case "Attendance": return BuildAttendanceReport(from, to);
                 case "Attendance Exceptions": return BuildAttendanceExceptionsReport(from, to);
                 case "Payroll": return BuildPayrollReport(from, to);
+                case "Contributions and Tax": return BuildContributionsReport(from, to);
                 case "Activity Logs": return BuildActivityReport(from, to);
                 case "Leave": return BuildLeaveReport(from, to);
                 default: return BuildOverviewReport(from, to);
@@ -780,25 +781,104 @@ namespace Attendance_Payroll
                 new ReportColumn("Item", ReportKind.Text, 240),
                 new ReportColumn("Value", ReportKind.Mixed, 170),
                 new ReportColumn("Detail", ReportKind.Text, 0));
+
+            int present = 0, absent = 0, lateMinutes = 0;
+            string attendanceProblem = null;
+            try
+            {
+                var records = DatabaseHelper.GetAttendanceReport(from, to);
+                present = records.Sum(r => r.Totals.DaysPresent);
+                absent = records.Sum(r => r.Totals.DaysAbsent);
+                lateMinutes = records.Sum(r => r.Totals.LateMinutes);
+            }
+            catch (Exception ex)
+            {
+                attendanceProblem = ex.Message;
+            }
+
+            decimal gross, deductions, netTotal;
+            int negativeRows, pendingLeave;
             using (var conn = DatabaseHelper.GetConnection())
             {
                 conn.Open();
-                const string logSql = "SELECT COUNT(*) FROM attendance_logs WHERE DATE(log_time) BETWEEN @from AND @to";
-                decimal netTotal = ReportDecimal(conn, "SELECT COALESCE(SUM(pc.net_pay),0) " + PayrollRangeSql, from, to);
-                int negativeRows = ReportInt(conn, "SELECT COUNT(*) " + PayrollRangeSql + " AND pc.net_pay < 0", from, to);
+                gross = ReportDecimal(conn, "SELECT COALESCE(SUM(pc.gross_pay),0) " + PayrollRangeSql, from, to);
+                deductions = ReportDecimal(conn, "SELECT COALESCE(SUM(pc.total_deductions),0) " + PayrollRangeSql, from, to);
+                netTotal = ReportDecimal(conn, "SELECT COALESCE(SUM(pc.net_pay),0) " + PayrollRangeSql, from, to);
+                negativeRows = ReportInt(conn, "SELECT COUNT(*) " + PayrollRangeSql + " AND pc.net_pay < 0", from, to);
+                pendingLeave = ReportInt(conn, "SELECT COUNT(*) FROM leave_applications WHERE status='Pending' AND start_date <= @to AND end_date >= @from", from, to);
+            }
 
-                report.Add("Employees", "Active Employees (current)", ReportInt(conn, "SELECT COUNT(*) FROM employee_infos WHERE is_active = 1"), "Not filtered by date");
-                report.Add("Attendance", "Punch Logs (all types)", ReportInt(conn, logSql, from, to), "Every log in the range");
-                report.Add("Attendance", "Clock In Logs", ReportInt(conn, logSql + " AND log_type='IN'", from, to), "Employee clock-ins");
-                report.Add("Attendance", "Clock Out Logs", ReportInt(conn, logSql + " AND log_type='OUT'", from, to), "Employee clock-outs");
-                report.Add("Attendance", "Break Start Logs", ReportInt(conn, logSql + " AND log_type='BREAK_START'", from, to), "Employee break starts");
-                report.Add("Attendance", "Break End Logs", ReportInt(conn, logSql + " AND log_type='BREAK_END'", from, to), "Employee break ends");
-                report.Add("Attendance", "Late Logs", ReportInt(conn, logSql + " AND log_type='LATE'", from, to), "Late flags recorded");
-                report.Add("Payroll", "Payroll Runs", ReportInt(conn, "SELECT COUNT(*) " + PayrollRangeSql, from, to), "Saved payroll calculations");
-                report.Add("Payroll", "Total Net Pay", netTotal, netTotal < 0m ? "Total is negative" : "Total net pay").IsAlert = netTotal < 0m;
-                report.Add("Payroll", "Negative Net Pay Rows", negativeRows, negativeRows > 0 ? "Rows with net pay below zero. Review these in the Payroll report" : "Rows with net pay below zero").IsAlert = negativeRows > 0;
-                report.Add("Leave", "Leave Requests (all)", ReportInt(conn, "SELECT COUNT(*) FROM leave_applications WHERE start_date <= @to AND end_date >= @from", from, to), "All statuses");
-                report.Add("Leave", "Pending Leave", ReportInt(conn, "SELECT COUNT(*) FROM leave_applications WHERE status='Pending' AND start_date <= @to AND end_date >= @from", from, to), "Awaiting approval");
+            int workingDays = present + absent;
+            const string attendanceBasis = "Selected dates, working days only";
+            if (attendanceProblem != null)
+            {
+                report.Add("Attendance", "Attendance Rate", "Unavailable", attendanceProblem);
+                report.Add("Attendance", "Total Late Minutes", "Unavailable", attendanceProblem);
+                report.Add("Attendance", "Absent Days", "Unavailable", attendanceProblem);
+            }
+            else
+            {
+                string rate = workingDays > 0
+                    ? (100m * present / workingDays).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + "%"
+                    : "n/a";
+                report.Add("Attendance", "Attendance Rate", rate,
+                    workingDays > 0
+                        ? $"{present} of {workingDays} working days present. Leave, holidays and Sundays are not counted"
+                        : "No working days with attendance data in this range");
+                report.Add("Attendance", "Total Late Minutes", lateMinutes, attendanceBasis + ", after the grace period");
+                report.Add("Attendance", "Absent Days", absent, attendanceBasis);
+            }
+
+            const string payrollBasis = "Pay periods that overlap the selected dates";
+            report.Add("Payroll", "Payroll Gross", gross, payrollBasis);
+            report.Add("Payroll", "Total Deductions", deductions, payrollBasis);
+            report.Add("Payroll", "Net Pay", netTotal, netTotal < 0m ? "Total is negative. " + payrollBasis : payrollBasis).IsAlert = netTotal < 0m;
+            report.Add("Payroll", "Negative Net Pay Rows", negativeRows,
+                negativeRows > 0 ? "Review these in the Payroll report. " + payrollBasis : payrollBasis).IsAlert = negativeRows > 0;
+            report.Add("Leave", "Pending Leave", pendingLeave, "Requests awaiting approval that overlap the selected dates");
+            return report;
+        }
+
+        private ReportTable BuildContributionsReport(DateTime from, DateTime to)
+        {
+            var records = DatabaseHelper.GetPayrollExportRecords()
+                .Where(r => (!r.StartDate.HasValue || r.StartDate.Value.Date <= to.Date) &&
+                            (!r.EndDate.HasValue || r.EndDate.Value.Date >= from.Date))
+                .ToList();
+
+            var report = new ReportTable(
+                new ReportColumn("Employee", ReportKind.Text, 0),
+                new ReportColumn("Employee ID", ReportKind.Text, 130),
+                new ReportColumn("SSS", ReportKind.Money, 130),
+                new ReportColumn("PhilHealth", ReportKind.Money, 130),
+                new ReportColumn("Pag-IBIG", ReportKind.Money, 130),
+                new ReportColumn("Withholding Tax", ReportKind.Money, 170));
+
+            var perEmployee = records
+                .GroupBy(r => r.EmployeeId ?? "", StringComparer.OrdinalIgnoreCase)
+                .Select(g => new
+                {
+                    Id = g.Key,
+                    Name = g.First().EmployeeName,
+                    Sss = g.Sum(r => r.SssDeduction),
+                    PhilHealth = g.Sum(r => r.PhilHealthDeduction),
+                    PagIbig = g.Sum(r => r.PagIbigDeduction),
+                    Tax = g.Sum(r => r.TaxDeduction)
+                })
+                .OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+
+            foreach (var x in perEmployee)
+                report.Add(x.Name, x.Id, x.Sss, x.PhilHealth, x.PagIbig, x.Tax);
+
+            if (perEmployee.Count > 0)
+            {
+                report.Add("TOTAL", "",
+                    perEmployee.Sum(x => x.Sss),
+                    perEmployee.Sum(x => x.PhilHealth),
+                    perEmployee.Sum(x => x.PagIbig),
+                    perEmployee.Sum(x => x.Tax)).IsTotal = true;
+                _repNotice = "Employee share only, as saved in payroll calculations.";
             }
             return report;
         }
