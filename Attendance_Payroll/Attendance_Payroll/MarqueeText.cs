@@ -75,7 +75,8 @@ namespace Attendance_Payroll
             }
 
             var line = VisualTreeHelper.GetParent(this) as StackPanel;
-            return line != null ? line : this;
+            if (line != null) return line;
+            return this;
         }
 
         private void AttachScope()
