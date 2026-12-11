@@ -1709,6 +1709,7 @@ namespace Attendance_Payroll
                            pc.bonus,
                            pc.cash_advance,
                            pc.loan_deductions,
+                           pc.total_deductions,
                            pc.net_pay
                     FROM   payroll_calculations pc
                     LEFT JOIN employee_infos ei ON pc.employee_id = ei.employee_id
@@ -1745,6 +1746,7 @@ namespace Attendance_Payroll
                                 Bonus = GetDecimalOrZero(r, "bonus"),
                                 CashAdvance = GetDecimalOrZero(r, "cash_advance"),
                                 LoanDeductions = GetDecimalOrZero(r, "loan_deductions"),
+                                TotalDeductions = GetDecimalOrZero(r, "total_deductions"),
                                 NetPay = GetDecimalOrZero(r, "net_pay")
                             });
                         }
@@ -2508,6 +2510,7 @@ namespace Attendance_Payroll
         public decimal Bonus { get; set; }
         public decimal CashAdvance { get; set; }
         public decimal LoanDeductions { get; set; }
+        public decimal TotalDeductions { get; set; }
         public decimal NetPay { get; set; }
     }
 }

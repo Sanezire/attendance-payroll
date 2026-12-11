@@ -136,6 +136,7 @@
     <Compile Include="PayrollCalculator.cs" />
     <Compile Include="ShiftPairing.cs" />
     <Compile Include="PayrollExportService.cs" />
+    <Compile Include="ReportTable.cs" />
     <Compile Include="PayrollRules.cs" />
     <Compile Include="PayrollRulesRepository.cs" />
     <Compile Include="PayrollRulesPanel.cs" />

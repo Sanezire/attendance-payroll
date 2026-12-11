@@ -88,7 +88,7 @@ namespace Attendance_Payroll
         private TextBlock _repMetricAttendance;
         private TextBlock _repMetricPayroll;
         private TextBlock _repMetricLeaves;
-        private List<ReportRow> _currentReportRows = new List<ReportRow>();
+        private ReportTable _currentReport = new ReportTable();
         private string _repNotice;
         private StackPanel _repEmptyState;
 
@@ -461,29 +461,18 @@ namespace Attendance_Payroll
                 RowHeight = 40,
                 CanUserAddRows = false,
                 CanUserDeleteRows = false,
+                CanUserReorderColumns = false,
                 RowStyle = (Style)FindResource("EmpRowStyle")
             };
+            _repGrid.Sorting += ReportGrid_Sorting;
             var reportCellStyle = new Style(typeof(DataGridCell), (Style)FindResource(typeof(DataGridCell)));
             var alertTrigger = new DataTrigger { Binding = new Binding("IsAlert"), Value = true };
             alertTrigger.Setters.Add(new Setter(Control.ForegroundProperty, new SolidColorBrush(Color.FromRgb(0xE0, 0x52, 0x52))));
             reportCellStyle.Triggers.Add(alertTrigger);
             _repGrid.CellStyle = reportCellStyle;
-            foreach (var col in new[]
-            {
-                new { Header = "CATEGORY", Path = "Category", Width = 150.0 },
-                new { Header = "ITEM", Path = "Item", Width = 220.0 },
-                new { Header = "VALUE", Path = "Value", Width = 160.0 },
-                new { Header = "DETAIL", Path = "Detail", Width = 260.0 },
-                new { Header = "NOTES", Path = "Notes", Width = 360.0 }
-            })
-            {
-                _repGrid.Columns.Add(new DataGridTextColumn
-                {
-                    Header = col.Header,
-                    Binding = new System.Windows.Data.Binding(col.Path),
-                    Width = col.Width
-                });
-            }
+            var totalTrigger = new DataTrigger { Binding = new Binding("IsTotal"), Value = true };
+            totalTrigger.Setters.Add(new Setter(Control.FontWeightProperty, FontWeights.Bold));
+            reportCellStyle.Triggers.Add(totalTrigger);
             _repEmptyState = new StackPanel
             {
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -664,30 +653,64 @@ namespace Attendance_Payroll
             _repNotice = null;
             try
             {
-                _currentReportRows = BuildReportRows(reportType, from, to);
-                _repGrid.ItemsSource = _currentReportRows;
-                UpdateReportEmptyState();
+                ShowReport(BuildReport(reportType, from, to));
                 LoadReportMetrics(from, to);
-                _repStatusBar.Text = $"{reportType} report: {_currentReportRows.Count} row{(_currentReportRows.Count == 1 ? "" : "s")} for {from:MMM d, yyyy} - {to:MMM d, yyyy}." + (string.IsNullOrEmpty(_repNotice) ? "" : " " + _repNotice);
+                int count = _currentReport.DataRowCount;
+                _repStatusBar.Text = $"{reportType} report: {count} row{(count == 1 ? "" : "s")} for {from:MMM d, yyyy} - {to:MMM d, yyyy}." + (string.IsNullOrEmpty(_repNotice) ? "" : " " + _repNotice);
             }
             catch (Exception ex)
             {
-                _currentReportRows = new List<ReportRow>();
-                _repGrid.ItemsSource = _currentReportRows;
-                UpdateReportEmptyState();
+                ShowReport(new ReportTable());
                 _repStatusBar.Text = "Error loading report: " + ex.Message;
             }
+        }
+
+        private void ShowReport(ReportTable report)
+        {
+            _currentReport = report;
+            _repGrid.ItemsSource = null;
+            _repGrid.Columns.Clear();
+            for (int i = 0; i < report.Columns.Count; i++)
+            {
+                var column = report.Columns[i];
+                var gridColumn = new DataGridTextColumn
+                {
+                    Header = column.Header.ToUpperInvariant(),
+                    Binding = new Binding($"Cells[{i}]"),
+                    SortMemberPath = $"Cells[{i}]",
+                    Width = column.Width > 0 ? new DataGridLength(column.Width) : new DataGridLength(1, DataGridLengthUnitType.Star),
+                    MinWidth = 90,
+                    ElementStyle = (Style)FindResource(column.IsNumeric ? "EmpCellTextRight" : "EmpCellText")
+                };
+                if (column.IsNumeric)
+                    gridColumn.HeaderStyle = (Style)FindResource("EmpHeaderRight");
+                _repGrid.Columns.Add(gridColumn);
+            }
+            _repGrid.ItemsSource = report.Rows;
+            UpdateReportEmptyState();
+        }
+
+        private void ReportGrid_Sorting(object sender, DataGridSortingEventArgs e)
+        {
+            e.Handled = true;
+            bool ascending = e.Column.SortDirection != System.ComponentModel.ListSortDirection.Ascending;
+            _currentReport.Sort(_repGrid.Columns.IndexOf(e.Column), ascending);
+            foreach (var column in _repGrid.Columns)
+                column.SortDirection = null;
+            e.Column.SortDirection = ascending
+                ? System.ComponentModel.ListSortDirection.Ascending
+                : System.ComponentModel.ListSortDirection.Descending;
+            _repGrid.ItemsSource = _currentReport.Rows;
         }
 
         private void UpdateReportEmptyState()
         {
             if (_repEmptyState == null) return;
-            _repEmptyState.Visibility = _currentReportRows == null || _currentReportRows.Count == 0
+            _repEmptyState.Visibility = _currentReport.Rows.Count == 0
                 ? Visibility.Visible
                 : Visibility.Collapsed;
         }
-
-        private List<ReportRow> BuildReportRows(string reportType, DateTime from, DateTime to)
+        private ReportTable BuildReport(string reportType, DateTime from, DateTime to)
         {
             switch (reportType)
             {
@@ -715,9 +738,13 @@ namespace Attendance_Payroll
             }
         }
 
-        private List<ReportRow> BuildOverviewReport(DateTime from, DateTime to)
+        private ReportTable BuildOverviewReport(DateTime from, DateTime to)
         {
-            var rows = new List<ReportRow>();
+            var report = new ReportTable(
+                new ReportColumn("Category", ReportKind.Text, 150),
+                new ReportColumn("Item", ReportKind.Text, 240),
+                new ReportColumn("Value", ReportKind.Mixed, 170),
+                new ReportColumn("Detail", ReportKind.Text, 0));
             using (var conn = DatabaseHelper.GetConnection())
             {
                 conn.Open();
@@ -726,23 +753,23 @@ namespace Attendance_Payroll
                 decimal netTotal = ReportDecimal(conn, "SELECT COALESCE(SUM(net_pay),0) " + payrollSql, from, to);
                 int negativeRows = ReportInt(conn, "SELECT COUNT(*) " + payrollSql + " AND net_pay < 0", from, to);
 
-                rows.Add(new ReportRow("Employees", "Active Employees (current)", ReportInt(conn, "SELECT COUNT(*) FROM employee_infos WHERE is_active = 1").ToString(), "Not filtered by date", ""));
-                rows.Add(new ReportRow("Attendance", "Punch Logs (all types)", ReportInt(conn, logSql, from, to).ToString(), "Every log in the range", ""));
-                rows.Add(new ReportRow("Attendance", "Clock In Logs", ReportInt(conn, logSql + " AND log_type='IN'", from, to).ToString(), "Employee clock-ins", ""));
-                rows.Add(new ReportRow("Attendance", "Clock Out Logs", ReportInt(conn, logSql + " AND log_type='OUT'", from, to).ToString(), "Employee clock-outs", ""));
-                rows.Add(new ReportRow("Attendance", "Break Start Logs", ReportInt(conn, logSql + " AND log_type='BREAK_START'", from, to).ToString(), "Employee break starts", ""));
-                rows.Add(new ReportRow("Attendance", "Break End Logs", ReportInt(conn, logSql + " AND log_type='BREAK_END'", from, to).ToString(), "Employee break ends", ""));
-                rows.Add(new ReportRow("Attendance", "Late Logs", ReportInt(conn, logSql + " AND log_type='LATE'", from, to).ToString(), "Late flags recorded", ""));
-                rows.Add(new ReportRow("Payroll", "Payroll Runs", ReportInt(conn, "SELECT COUNT(*) " + payrollSql, from, to).ToString(), "Saved payroll calculations", ""));
-                rows.Add(new ReportRow("Payroll", "Total Net Pay", $"₱{netTotal:N2}", netTotal < 0m ? "Total is negative" : "Total net pay", "") { IsAlert = netTotal < 0m });
-                rows.Add(new ReportRow("Payroll", "Negative Net Pay Rows", negativeRows.ToString(), "Rows with net pay below zero", negativeRows > 0 ? "Review these in the Payroll report" : "") { IsAlert = negativeRows > 0 });
-                rows.Add(new ReportRow("Leave", "Leave Requests (all)", ReportInt(conn, "SELECT COUNT(*) FROM leave_applications WHERE start_date <= @to AND end_date >= @from", from, to).ToString(), "All statuses", ""));
-                rows.Add(new ReportRow("Leave", "Pending Leave", ReportInt(conn, "SELECT COUNT(*) FROM leave_applications WHERE status='Pending' AND start_date <= @to AND end_date >= @from", from, to).ToString(), "Awaiting approval", ""));
+                report.Add("Employees", "Active Employees (current)", ReportInt(conn, "SELECT COUNT(*) FROM employee_infos WHERE is_active = 1"), "Not filtered by date");
+                report.Add("Attendance", "Punch Logs (all types)", ReportInt(conn, logSql, from, to), "Every log in the range");
+                report.Add("Attendance", "Clock In Logs", ReportInt(conn, logSql + " AND log_type='IN'", from, to), "Employee clock-ins");
+                report.Add("Attendance", "Clock Out Logs", ReportInt(conn, logSql + " AND log_type='OUT'", from, to), "Employee clock-outs");
+                report.Add("Attendance", "Break Start Logs", ReportInt(conn, logSql + " AND log_type='BREAK_START'", from, to), "Employee break starts");
+                report.Add("Attendance", "Break End Logs", ReportInt(conn, logSql + " AND log_type='BREAK_END'", from, to), "Employee break ends");
+                report.Add("Attendance", "Late Logs", ReportInt(conn, logSql + " AND log_type='LATE'", from, to), "Late flags recorded");
+                report.Add("Payroll", "Payroll Runs", ReportInt(conn, "SELECT COUNT(*) " + payrollSql, from, to), "Saved payroll calculations");
+                report.Add("Payroll", "Total Net Pay", netTotal, netTotal < 0m ? "Total is negative" : "Total net pay").IsAlert = netTotal < 0m;
+                report.Add("Payroll", "Negative Net Pay Rows", negativeRows, negativeRows > 0 ? "Rows with net pay below zero. Review these in the Payroll report" : "Rows with net pay below zero").IsAlert = negativeRows > 0;
+                report.Add("Leave", "Leave Requests (all)", ReportInt(conn, "SELECT COUNT(*) FROM leave_applications WHERE start_date <= @to AND end_date >= @from", from, to), "All statuses");
+                report.Add("Leave", "Pending Leave", ReportInt(conn, "SELECT COUNT(*) FROM leave_applications WHERE status='Pending' AND start_date <= @to AND end_date >= @from", from, to), "Awaiting approval");
             }
-            return rows;
+            return report;
         }
 
-        private List<ReportRow> BuildAttendanceReport(DateTime from, DateTime to)
+        private ReportTable BuildAttendanceReport(DateTime from, DateTime to)
         {
             var logs = DatabaseHelper.GetAttendanceLogs(from, to, limit: 1001);
             if (logs.Count > 1000)
@@ -750,34 +777,44 @@ namespace Attendance_Payroll
                 logs = logs.Take(1000).ToList();
                 _repNotice = "Showing the first 1,000 logs. Narrow the date range to see the rest.";
             }
-            return logs
-                .GroupBy(l => new { l.EmployeeId, l.EmployeeName })
-                .OrderBy(g => g.Key.EmployeeName)
-                .Select(g => new ReportRow(
-                    "Attendance",
+            var report = new ReportTable(
+                new ReportColumn("Employee", ReportKind.Text, 0),
+                new ReportColumn("Employee ID", ReportKind.Text, 160),
+                new ReportColumn("Punches", ReportKind.Count, 120),
+                new ReportColumn("IN", ReportKind.Count, 100),
+                new ReportColumn("OUT", ReportKind.Count, 100));
+            foreach (var g in logs.GroupBy(l => new { l.EmployeeId, l.EmployeeName }).OrderBy(g => g.Key.EmployeeName))
+            {
+                report.Add(
                     string.IsNullOrWhiteSpace(g.Key.EmployeeName) ? g.Key.EmployeeId : g.Key.EmployeeName,
-                    g.Count().ToString(),
-                    $"IN: {g.Count(l => l.LogType == "IN")} | OUT: {g.Count(l => l.LogType == "OUT")}",
-                    g.Key.EmployeeId))
-                .ToList();
+                    g.Key.EmployeeId,
+                    g.Count(),
+                    g.Count(l => l.LogType == "IN"),
+                    g.Count(l => l.LogType == "OUT"));
+            }
+            return report;
         }
 
-        private List<ReportRow> BuildPayrollReport(DateTime from, DateTime to)
+        private ReportTable BuildPayrollReport(DateTime from, DateTime to)
         {
-            return DatabaseHelper.GetPayrollExportRecords()
+            var report = new ReportTable(
+                new ReportColumn("Employee", ReportKind.Text, 0),
+                new ReportColumn("Pay Period", ReportKind.Text, 300),
+                new ReportColumn("Basic", ReportKind.Money, 130),
+                new ReportColumn("Bonus", ReportKind.Money, 120),
+                new ReportColumn("Deductions", ReportKind.Money, 130),
+                new ReportColumn("Net Pay", ReportKind.Money, 130));
+            var records = DatabaseHelper.GetPayrollExportRecords()
                 .Where(r => (!r.StartDate.HasValue || r.StartDate.Value.Date <= to.Date) &&
-                            (!r.EndDate.HasValue || r.EndDate.Value.Date >= from.Date))
-                .Select(r =>
-                {
-                    bool negative = r.NetPay < 0;
-                    string notes = $"Basic: ₱{r.BasicSalary:N2} | Bonus: ₱{r.Bonus:N2} | Ded: ₱{(r.CashAdvance + r.LoanDeductions):N2}";
-                    if (negative) notes += " | NEGATIVE NET PAY";
-                    return new ReportRow("Payroll", r.EmployeeName, $"₱{r.NetPay:N2}", r.PayPeriod, notes) { IsAlert = negative };
-                })
-                .ToList();
+                            (!r.EndDate.HasValue || r.EndDate.Value.Date >= from.Date));
+            foreach (var r in records)
+            {
+                report.Add(r.EmployeeName, new ReportPeriod(r.PayPeriod, r.StartDate, r.EndDate),
+                    r.BasicSalary, r.Bonus, r.TotalDeductions, r.NetPay).IsAlert = r.NetPay < 0;
+            }
+            return report;
         }
-
-        private List<ReportRow> BuildActivityReport(DateTime from, DateTime to)
+        private ReportTable BuildActivityReport(DateTime from, DateTime to)
         {
             var entries = DatabaseHelper.GetActivityLogs(from, to, limit: 501);
             if (entries.Count > 500)
@@ -786,14 +823,25 @@ namespace Attendance_Payroll
                 _repNotice = "Showing the first 500 activity entries. Narrow the date range to see the rest.";
             }
 
-            return entries
-                .Select(r => new ReportRow("Activity", r.ActivityType, r.Username, r.ActivityTime.ToString("MMM d, yyyy h:mm tt"), r.Description))
-                .ToList();
+            var report = new ReportTable(
+                new ReportColumn("Time", ReportKind.DateTime, 190),
+                new ReportColumn("Type", ReportKind.Text, 190),
+                new ReportColumn("User", ReportKind.Text, 150),
+                new ReportColumn("Description", ReportKind.Text, 0));
+            foreach (var r in entries)
+                report.Add(r.ActivityTime, r.ActivityType, r.Username, r.Description);
+            return report;
         }
 
-        private List<ReportRow> BuildLeaveReport(DateTime from, DateTime to)
+        private ReportTable BuildLeaveReport(DateTime from, DateTime to)
         {
-            var rows = new List<ReportRow>();
+            var report = new ReportTable(
+                new ReportColumn("Employee", ReportKind.Text, 0),
+                new ReportColumn("Status", ReportKind.Text, 130),
+                new ReportColumn("From", ReportKind.Date, 140),
+                new ReportColumn("To", ReportKind.Date, 140),
+                new ReportColumn("Leave Type", ReportKind.Text, 200),
+                new ReportColumn("Days", ReportKind.Days, 100));
             const string sql = @"
                 SELECT la.leave_name, la.status, la.total_days, la.start_date, la.end_date,
                        CONCAT(ei.first_name,' ',ei.last_name) AS emp_name
@@ -811,12 +859,12 @@ namespace Attendance_Payroll
                     {
                         while (r.Read())
                         {
-                            rows.Add(new ReportRow("Leave", r.GetString("emp_name"), r.GetString("status"), $"{r.GetDateTime("start_date"):MMM d} - {r.GetDateTime("end_date"):MMM d, yyyy}", $"{r.GetString("leave_name")} | {r.GetDecimal("total_days"):N2} day(s)"));
+                            report.Add(r.GetString("emp_name"), r.GetString("status"), r.GetDateTime("start_date"), r.GetDateTime("end_date"), r.GetString("leave_name"), r.GetDecimal("total_days"));
                         }
                     }
                 }
             }
-            return rows;
+            return report;
         }
 
         private static int ReportInt(MySqlConnection conn, string sql, DateTime? from = null, DateTime? to = null)
@@ -846,7 +894,7 @@ namespace Attendance_Payroll
 
         private void ExportCurrentReport_Click(object sender, RoutedEventArgs e)
         {
-            if (_currentReportRows == null || _currentReportRows.Count == 0)
+            if (_currentReport.Rows.Count == 0)
             {
                 MessageBox.Show("There are no report rows to export.", "Nothing to Export", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
@@ -865,25 +913,13 @@ namespace Attendance_Payroll
 
             try
             {
-                var sb = new StringBuilder();
-                sb.AppendLine("Category,Item,Value,Detail,Notes");
-                foreach (var row in _currentReportRows)
-                    sb.AppendLine(string.Join(",", new[] { row.Category, row.Item, row.Value, row.Detail, row.Notes }.Select(EscapeReportCsv)));
-                File.WriteAllText(dialog.FileName, "\uFEFF" + sb, Encoding.UTF8);
+                File.WriteAllText(dialog.FileName, _currentReport.ToCsv(), new UTF8Encoding(true));
                 MessageBox.Show("Report exported successfully.", "Export Complete", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
                 MessageBox.Show("Error exporting report:\n\n" + ex.Message, "Export Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
-        }
-
-        private static string EscapeReportCsv(string value)
-        {
-            value = value ?? "";
-            return value.Contains(",") || value.Contains("\"") || value.Contains("\n")
-                ? "\"" + value.Replace("\"", "\"\"") + "\""
-                : value;
         }
 
         private void LoadSettingsPanel()
@@ -3546,24 +3582,5 @@ namespace Attendance_Payroll
         public string Description { get; set; }
         public string TimeStr { get; set; }
         public string Icon { get; set; }
-    }
-
-    public class ReportRow
-    {
-        public string Category { get; set; }
-        public string Item { get; set; }
-        public string Value { get; set; }
-        public string Detail { get; set; }
-        public string Notes { get; set; }
-        public bool IsAlert { get; set; }
-
-        public ReportRow(string category, string item, string value, string detail, string notes)
-        {
-            Category = category ?? "";
-            Item = item ?? "";
-            Value = value ?? "";
-            Detail = detail ?? "";
-            Notes = notes ?? "";
-        }
     }
 }
