@@ -773,26 +773,36 @@ namespace Attendance_Payroll
 
         private ReportTable BuildAttendanceReport(DateTime from, DateTime to)
         {
-            var logs = DatabaseHelper.GetAttendanceLogs(from, to, limit: 1001);
-            if (logs.Count > 1000)
-            {
-                logs = logs.Take(1000).ToList();
-                _repNotice = "Showing the first 1,000 logs. Narrow the date range to see the rest.";
-            }
+            var records = DatabaseHelper.GetAttendanceReport(from, to);
             var report = new ReportTable(
                 new ReportColumn("Employee", ReportKind.Text, 0),
-                new ReportColumn("Employee ID", ReportKind.Text, 160),
-                new ReportColumn("Punches", ReportKind.Count, 120),
-                new ReportColumn("IN", ReportKind.Count, 100),
-                new ReportColumn("OUT", ReportKind.Count, 100));
-            foreach (var g in logs.GroupBy(l => new { l.EmployeeId, l.EmployeeName }).OrderBy(g => g.Key.EmployeeName))
+                new ReportColumn("Employee ID", ReportKind.Text, 120),
+                new ReportColumn("Present", ReportKind.Count, 80),
+                new ReportColumn("Absent", ReportKind.Count, 80),
+                new ReportColumn("Leave Days", ReportKind.Days, 100),
+                new ReportColumn("Late Count", ReportKind.Count, 95),
+                new ReportColumn("Late Minutes", ReportKind.Count, 110),
+                new ReportColumn("Undertime Minutes", ReportKind.Count, 140),
+                new ReportColumn("OT Hours", ReportKind.Days, 90),
+                new ReportColumn("No Clock-Out", ReportKind.Count, 110));
+            foreach (var r in records)
             {
-                report.Add(
-                    string.IsNullOrWhiteSpace(g.Key.EmployeeName) ? g.Key.EmployeeId : g.Key.EmployeeName,
-                    g.Key.EmployeeId,
-                    g.Count(),
-                    g.Count(l => l.LogType == "IN"),
-                    g.Count(l => l.LogType == "OUT"));
+                var t = r.Totals;
+                report.Add(r.FullName, r.EmployeeId, t.DaysPresent, t.DaysAbsent,
+                    t.LeaveDays + t.UnpaidLeaveDays, t.LateDays, t.LateMinutes,
+                    t.EarlyDeptMinutes, t.OvertimeHours, t.MissingOutDays);
+            }
+            if (records.Count > 0)
+            {
+                report.Add("TOTAL", "",
+                    records.Sum(r => r.Totals.DaysPresent),
+                    records.Sum(r => r.Totals.DaysAbsent),
+                    records.Sum(r => r.Totals.LeaveDays + r.Totals.UnpaidLeaveDays),
+                    records.Sum(r => r.Totals.LateDays),
+                    records.Sum(r => r.Totals.LateMinutes),
+                    records.Sum(r => r.Totals.EarlyDeptMinutes),
+                    records.Sum(r => r.Totals.OvertimeHours),
+                    records.Sum(r => r.Totals.MissingOutDays)).IsTotal = true;
             }
             return report;
         }

@@ -1930,21 +1930,116 @@ namespace Attendance_Payroll
             catch { return false; }
         }
 
-        /// <summary>
-        /// Aggregates raw attendance_logs for one employee + period into
-        /// attendance_summary.  Returns true if saved successfully.
-        /// </summary>
-        public static bool BuildAttendanceSummary(
-            string empId, int periodId,
+        internal static List<AttendanceReportRecord> GetAttendanceReport(DateTime from, DateTime to)
+        {
+            var sched = GetDefaultSchedule()
+                ?? throw new Exception("No default work schedule is configured.");
+
+            var punches = new Dictionary<string, List<Punch>>(StringComparer.OrdinalIgnoreCase);
+            var leaves = new Dictionary<string, List<Tuple<DateTime, DateTime, bool>>>(StringComparer.OrdinalIgnoreCase);
+            var holidayTypes = new Dictionary<DateTime, string>();
+
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+
+                const string punchSql = @"
+                    SELECT employee_id, log_time, log_type
+                    FROM   attendance_logs
+                    WHERE  is_verified = 1
+                      AND  log_time >= @from AND log_time < @to
+                    ORDER  BY employee_id, log_time, log_id";
+                using (var cmd = new MySqlCommand(punchSql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@from", from.Date.AddDays(-1));
+                    cmd.Parameters.AddWithValue("@to", to.Date.AddDays(2));
+                    using (var r = cmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                        {
+                            if (r.IsDBNull(0) || r.IsDBNull(1)) continue;
+                            if (!Punch.TryParseKind(r.GetString(2), out PunchKind kind)) continue;
+                            string id = r.GetString(0).Trim();
+                            if (!punches.TryGetValue(id, out List<Punch> list))
+                                punches[id] = list = new List<Punch>();
+                            list.Add(new Punch(r.GetDateTime(1), kind));
+                        }
+                    }
+                }
+
+                const string leaveSql = @"
+                    SELECT employee_id, start_date, end_date, is_paid
+                    FROM   leave_applications
+                    WHERE  status = 'Approved'
+                      AND  start_date <= @to AND end_date >= @from";
+                using (var cmd = new MySqlCommand(leaveSql, conn))
+                {
+                    cmd.Parameters.AddWithValue("@from", from.Date);
+                    cmd.Parameters.AddWithValue("@to", to.Date);
+                    using (var r = cmd.ExecuteReader())
+                    {
+                        while (r.Read())
+                        {
+                            string id = r.GetString(0).Trim();
+                            if (!leaves.TryGetValue(id, out List<Tuple<DateTime, DateTime, bool>> list))
+                                leaves[id] = list = new List<Tuple<DateTime, DateTime, bool>>();
+                            list.Add(Tuple.Create(r.GetDateTime(1).Date, r.GetDateTime(2).Date,
+                                                  !r.IsDBNull(3) && Convert.ToBoolean(r.GetValue(3))));
+                        }
+                    }
+                }
+
+                for (var d = from.Date; d <= to.Date; d = d.AddDays(1))
+                {
+                    var holiday = HolidayRepository.Find(conn, d);
+                    if (holiday != null) holidayTypes[d] = holiday.Type;
+                }
+            }
+
+            var records = new List<AttendanceReportRecord>();
+            foreach (var emp in GetAllEmployees())
+            {
+                string id = emp.EmployeeId.Trim();
+                bool hasPunches = punches.TryGetValue(id, out List<Punch> own);
+                var days = hasPunches
+                    ? ShiftPairing.Pair(own)
+                        .Where(shift => shift.LogDate >= from.Date && shift.LogDate <= to.Date)
+                        .ToList()
+                    : new List<DailyAttendanceRow>();
+
+                if (emp.DateHired.HasValue && emp.DateHired.Value.Date > to.Date) continue;
+                if (!emp.IsActive && days.Count == 0) continue;
+
+                leaves.TryGetValue(id, out List<Tuple<DateTime, DateTime, bool>> ownLeaves);
+
+                var totals = ComputeAttendance(
+                    from, to, sched, emp.DateHired, days,
+                    (DateTime date, out string type) => holidayTypes.TryGetValue(date, out type),
+                    (DateTime date, out bool paid) =>
+                    {
+                        var leave = ownLeaves?.FirstOrDefault(l => date >= l.Item1 && date <= l.Item2);
+                        paid = leave != null && leave.Item3;
+                        return leave != null;
+                    },
+                    0m, null, null);
+
+                records.Add(new AttendanceReportRecord { EmployeeId = emp.EmployeeId, FullName = emp.FullName, Totals = totals });
+            }
+
+            return records.OrderBy(r => r.FullName, StringComparer.CurrentCultureIgnoreCase).ToList();
+        }
+
+        internal static AttendanceTotals ComputeAttendance(
             DateTime start, DateTime end,
             WorkSchedule sched,
-            DateTime? hireDate = null,
-            List<DateTime> incompleteDays = null,
-            decimal monthlyRate = 0m,
-            PayrollRules rules = null,
-            AttendanceSummaryData extras = null)
+            DateTime? hireDate,
+            List<DailyAttendanceRow> days,
+            HolidayLookup holidayLookup,
+            LeaveLookup leaveLookup,
+            decimal monthlyRate,
+            PayrollRules rules,
+            List<DateTime> incompleteDays)
         {
-            var days = GetDailyAttendanceBreakdown(empId, start, end);
             decimal unpaidLeaveDays = 0m;
             int futureWorkDays = 0;
             int coveredRegularHolidays = 0;
@@ -1973,6 +2068,8 @@ namespace Attendance_Payroll
             decimal overtimeHours = 0m;
             decimal leaveDays = 0m;
             int holidays = 0;
+            int lateDays = 0;
+            int missingOutDays = 0;
 
             for (var d = start.Date; d <= end.Date; d = d.AddDays(1))
             {
@@ -1980,12 +2077,14 @@ namespace Attendance_Payroll
 
                 bool isRestDay = d.DayOfWeek == DayOfWeek.Sunday;
 
-                bool isHoliday = IsHoliday(d, out string holidayType);
-                bool isLeave = HasApprovedLeave(empId, d, out bool leavePaid);
+                bool isHoliday = holidayLookup(d, out string holidayType);
+                bool isLeave = leaveLookup(d, out bool leavePaid);
 
                 var row = days.FirstOrDefault(r => r.LogDate.Date == d);
                 bool hasIn = row != null && row.TimeIn != null;
                 bool hasOut = row != null && row.TimeOut != null;
+                
+                if (hasIn && !hasOut && (isHoliday || isRestDay || (!isLeave && d <= today))) missingOutDays++;
 
                 if (isHoliday)
                 {
@@ -2088,8 +2187,12 @@ namespace Attendance_Payroll
                 var expectedIn = d + sched.ShiftStart
                                + TimeSpan.FromMinutes(sched.GracePeriodMinutes);
                 if (!ShiftPairing.IsNightShift(row, sched.ShiftEnd) && row.TimeIn.Value > expectedIn)
-                    lateMinutes += (int)(row.TimeIn.Value - expectedIn).TotalMinutes
-                                 - ScheduledBreakMinutes(d, expectedIn, row.TimeIn.Value, sched);
+                {
+                    int late = (int)(row.TimeIn.Value - expectedIn).TotalMinutes
+                             - ScheduledBreakMinutes(d, expectedIn, row.TimeIn.Value, sched);
+                    lateMinutes += late;
+                    if (late > 0) lateDays++;
+                }
 
                 // Early departure: left before shift_end
                 var expectedOut = d + sched.ShiftEnd;
@@ -2100,12 +2203,61 @@ namespace Attendance_Payroll
 
             decimal nightDifferential = PayrollCalculator.NightDifferential(hourlyRate, nightMinutes / 60m, rules);
 
+            return new AttendanceTotals
+            {
+                UnpaidLeaveDays = unpaidLeaveDays,
+                FutureWorkDays = futureWorkDays,
+                CoveredRegularHolidays = coveredRegularHolidays,
+                CoveredSpecialHolidays = coveredSpecialHolidays,
+                TotalWorkDays = totalWorkDays,
+                DaysPresent = daysPresent,
+                DaysAbsent = daysAbsent,
+                LateMinutes = lateMinutes,
+                EarlyDeptMinutes = earlyDeptMinutes,
+                OtMinutes = otMinutes,
+                RegularHours = regularHours,
+                OvertimeHours = overtimeHours,
+                LeaveDays = leaveDays,
+                Holidays = holidays,
+                RegularHolidayPay = regularHolidayPay,
+                SpecialHolidayPay = specialHolidayPay,
+                NightDifferential = nightDifferential,
+                RestDayPay = restDayPay,
+                RestDayOtPay = restDayOtPay,
+                RegularHolidayOtPay = regularHolidayOtPay,
+                SpecialHolidayOtPay = specialHolidayOtPay,
+                LateDays = lateDays,
+                MissingOutDays = missingOutDays,
+            };
+        }
+
+        /// <summary>
+        /// Aggregates raw attendance_logs for one employee + period into
+        /// attendance_summary.  Returns true if saved successfully.
+        /// </summary>
+        public static bool BuildAttendanceSummary(
+            string empId, int periodId,
+            DateTime start, DateTime end,
+            WorkSchedule sched,
+            DateTime? hireDate = null,
+            List<DateTime> incompleteDays = null,
+            decimal monthlyRate = 0m,
+            PayrollRules rules = null,
+            AttendanceSummaryData extras = null)
+        {
+            var days = GetDailyAttendanceBreakdown(empId, start, end);
+            var totals = ComputeAttendance(
+                start, end, sched, hireDate, days,
+                IsHoliday,
+                (DateTime date, out bool paid) => HasApprovedLeave(empId, date, out paid),
+                monthlyRate, rules, incompleteDays);
+
             if (extras != null)
             {
-                extras.UnpaidLeaveDays = unpaidLeaveDays;
-                extras.FutureWorkDays = futureWorkDays;
-                extras.SalaryCoveredRegularHolidays = coveredRegularHolidays;
-                extras.SalaryCoveredSpecialHolidays = coveredSpecialHolidays;
+                extras.UnpaidLeaveDays = totals.UnpaidLeaveDays;
+                extras.FutureWorkDays = totals.FutureWorkDays;
+                extras.SalaryCoveredRegularHolidays = totals.CoveredRegularHolidays;
+                extras.SalaryCoveredSpecialHolidays = totals.CoveredSpecialHolidays;
             }
 
             using (var conn = GetConnection())
@@ -2145,23 +2297,23 @@ namespace Attendance_Payroll
                 {
                     cmd.Parameters.AddWithValue("@eid", empId);
                     cmd.Parameters.AddWithValue("@pid", periodId);
-                    cmd.Parameters.AddWithValue("@twd", totalWorkDays);
-                    cmd.Parameters.AddWithValue("@dp", daysPresent);
-                    cmd.Parameters.AddWithValue("@da", daysAbsent);
-                    cmd.Parameters.AddWithValue("@lm", lateMinutes);
-                    cmd.Parameters.AddWithValue("@ed", earlyDeptMinutes);
-                    cmd.Parameters.AddWithValue("@otm", otMinutes);
-                    cmd.Parameters.AddWithValue("@rh", regularHours);
-                    cmd.Parameters.AddWithValue("@oh", overtimeHours);
-                    cmd.Parameters.AddWithValue("@ld", leaveDays);
-                    cmd.Parameters.AddWithValue("@h", holidays);
-                    cmd.Parameters.AddWithValue("@rhp", Math.Round(regularHolidayPay, 2));
-                    cmd.Parameters.AddWithValue("@shp", Math.Round(specialHolidayPay, 2));
-                    cmd.Parameters.AddWithValue("@nd", Math.Round(nightDifferential, 2));
-                    cmd.Parameters.AddWithValue("@rdp", Math.Round(restDayPay, 2));
-                    cmd.Parameters.AddWithValue("@rdo", Math.Round(restDayOtPay, 2));
-                    cmd.Parameters.AddWithValue("@rho", Math.Round(regularHolidayOtPay, 2));
-                    cmd.Parameters.AddWithValue("@sho", Math.Round(specialHolidayOtPay, 2));
+                    cmd.Parameters.AddWithValue("@twd", totals.TotalWorkDays);
+                    cmd.Parameters.AddWithValue("@dp", totals.DaysPresent);
+                    cmd.Parameters.AddWithValue("@da", totals.DaysAbsent);
+                    cmd.Parameters.AddWithValue("@lm", totals.LateMinutes);
+                    cmd.Parameters.AddWithValue("@ed", totals.EarlyDeptMinutes);
+                    cmd.Parameters.AddWithValue("@otm", totals.OtMinutes);
+                    cmd.Parameters.AddWithValue("@rh", totals.RegularHours);
+                    cmd.Parameters.AddWithValue("@oh", totals.OvertimeHours);
+                    cmd.Parameters.AddWithValue("@ld", totals.LeaveDays);
+                    cmd.Parameters.AddWithValue("@h", totals.Holidays);
+                    cmd.Parameters.AddWithValue("@rhp", Math.Round(totals.RegularHolidayPay, 2));
+                    cmd.Parameters.AddWithValue("@shp", Math.Round(totals.SpecialHolidayPay, 2));
+                    cmd.Parameters.AddWithValue("@nd", Math.Round(totals.NightDifferential, 2));
+                    cmd.Parameters.AddWithValue("@rdp", Math.Round(totals.RestDayPay, 2));
+                    cmd.Parameters.AddWithValue("@rdo", Math.Round(totals.RestDayOtPay, 2));
+                    cmd.Parameters.AddWithValue("@rho", Math.Round(totals.RegularHolidayOtPay, 2));
+                    cmd.Parameters.AddWithValue("@sho", Math.Round(totals.SpecialHolidayOtPay, 2));
                     return cmd.ExecuteNonQuery() > 0;
                 }
             }
@@ -2460,6 +2612,44 @@ namespace Attendance_Payroll
 
             return result;
         }
+    }
+
+    internal delegate bool HolidayLookup(DateTime date, out string holidayType);
+
+    internal delegate bool LeaveLookup(DateTime date, out bool isPaid);
+
+    internal class AttendanceTotals
+    {
+        public decimal UnpaidLeaveDays { get; set; }
+        public int FutureWorkDays { get; set; }
+        public int CoveredRegularHolidays { get; set; }
+        public int CoveredSpecialHolidays { get; set; }
+        public int TotalWorkDays { get; set; }
+        public int DaysPresent { get; set; }
+        public int DaysAbsent { get; set; }
+        public int LateMinutes { get; set; }
+        public int EarlyDeptMinutes { get; set; }
+        public int OtMinutes { get; set; }
+        public decimal RegularHours { get; set; }
+        public decimal OvertimeHours { get; set; }
+        public decimal LeaveDays { get; set; }
+        public int Holidays { get; set; }
+        public decimal RegularHolidayPay { get; set; }
+        public decimal SpecialHolidayPay { get; set; }
+        public decimal NightDifferential { get; set; }
+        public decimal RestDayPay { get; set; }
+        public decimal RestDayOtPay { get; set; }
+        public decimal RegularHolidayOtPay { get; set; }
+        public decimal SpecialHolidayOtPay { get; set; }
+        public int LateDays { get; set; }
+        public int MissingOutDays { get; set; }
+    }
+
+    internal class AttendanceReportRecord
+    {
+        public string EmployeeId { get; set; }
+        public string FullName { get; set; }
+        public AttendanceTotals Totals { get; set; }
     }
 
     // ─────────────────────────────────────────────────────────────────
