@@ -6,4 +6,6 @@ public sealed class AttendanceDashboardStats
     public int PresentToday { get; set; }
     public int EnrolledFingerprints { get; set; }
     public int LogsToday { get; set; }
+    public int LateToday { get; set; }
+    public int OnBreakNow { get; set; }
 }

@@ -40,7 +40,19 @@ public sealed class AttendanceDataService
             ActiveEmployees = ExecuteInt(conn, "SELECT COUNT(*) FROM employee_infos WHERE is_active = 1"),
             PresentToday = ExecuteInt(conn, "SELECT COUNT(DISTINCT employee_id) FROM attendance_logs WHERE log_type = 'IN' AND DATE(log_time) = CURDATE()"),
             EnrolledFingerprints = ExecuteInt(conn, "SELECT COUNT(DISTINCT employee_id) FROM biometric_templates WHERE is_active = 1"),
-            LogsToday = ExecuteInt(conn, "SELECT COUNT(*) FROM attendance_logs WHERE DATE(log_time) = CURDATE()")
+            LogsToday = ExecuteInt(conn, "SELECT COUNT(*) FROM attendance_logs WHERE DATE(log_time) = CURDATE()"),
+            LateToday = ExecuteInt(conn, "SELECT COUNT(DISTINCT employee_id) FROM attendance_logs WHERE log_type = 'LATE' AND DATE(log_time) = CURDATE()"),
+            OnBreakNow = ExecuteInt(conn, @"
+                SELECT COUNT(*) FROM (
+                    SELECT al.employee_id
+                    FROM attendance_logs al
+                    JOIN (SELECT employee_id, MAX(log_time) AS last_time
+                          FROM attendance_logs
+                          WHERE DATE(log_time) = CURDATE()
+                          GROUP BY employee_id) last_log
+                      ON last_log.employee_id = al.employee_id AND last_log.last_time = al.log_time
+                    WHERE al.log_type = 'BREAK_START'
+                    GROUP BY al.employee_id) on_break")
         };
     }
 

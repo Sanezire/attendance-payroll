@@ -317,6 +317,20 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
         set => SetProperty(ref _logsToday, value);
     }
 
+    private int _lateToday;
+    public int LateToday
+    {
+        get => _lateToday;
+        set => SetProperty(ref _lateToday, value);
+    }
+
+    private int _onBreakNow;
+    public int OnBreakNow
+    {
+        get => _onBreakNow;
+        set => SetProperty(ref _onBreakNow, value);
+    }
+
     public void Refresh()
     {
         try
@@ -326,6 +340,8 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
             PresentToday = stats.PresentToday;
             EnrolledFingerprints = stats.EnrolledFingerprints;
             LogsToday = stats.LogsToday;
+            LateToday = stats.LateToday;
+            OnBreakNow = stats.OnBreakNow;
 
             Replace(Logs, _dataService.GetAttendanceLogs(FilterFrom, FilterTo, FilterLogType, SearchText));
             var selectedManualId = SelectedManualEmployee?.EmployeeId;

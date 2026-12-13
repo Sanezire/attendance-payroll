@@ -20,6 +20,19 @@ public sealed class AttendanceLog
     public string LogTimeStr => LogTime.ToString("HH:mm:ss");
     public string LogDateTimeStr => LogTime.ToString("yyyy-MM-dd HH:mm");
     public string DisplayName => string.IsNullOrWhiteSpace(EmployeeName) ? EmployeeId : EmployeeName;
+    public string Initials
+    {
+        get
+        {
+            var parts = (DisplayName ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0) return "?";
+            var first = parts[0][..1];
+            var last = parts.Length > 1 ? parts[^1][..1] : "";
+            return (first + last).ToUpperInvariant();
+        }
+    }
+    public string LogDateShort => LogTime.ToString("MMM d, yyyy");
+    public string LogTimeShort => LogTime.ToString("h:mm tt").ToLowerInvariant();
     public string LogTypeDisplay => LogType switch
     {
         "IN" => "Clock In",

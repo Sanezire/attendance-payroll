@@ -157,6 +157,45 @@
             </Style.Triggers>
         </Style>
 
+        <Style x:Key="RailButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Width" Value="48"/>
+            <Setter Property="Height" Value="48"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="ToolTipService.Placement" Value="Right"/>
+            <Setter Property="ToolTipService.InitialShowDelay" Value="250"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Box" CornerRadius="14" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style x:Key="RailButtonActive" TargetType="Button" BasedOn="{StaticResource RailButton}">
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource DangerBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+        <Style x:Key="CountCard" TargetType="Border" BasedOn="{StaticResource GlassCard}">
+            <Setter Property="Padding" Value="18,12"/>
+        </Style>
+
         <Style x:Key="StartButton" TargetType="Button" BasedOn="{StaticResource AccentButton}">
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsSessionRunning}" Value="True">
@@ -274,71 +313,44 @@
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="264"/>
+                <ColumnDefinition Width="96"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- Navigation pane -->
-            <Border Grid.Column="0" Style="{StaticResource GlassCard}" CornerRadius="20" Margin="16" Padding="14">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
-
-                    <Grid Grid.Row="0" Margin="6,6,6,22">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Border Width="56" Height="40" CornerRadius="10" Background="White">
-                            <Image Source="/TTP.png" Stretch="Uniform" Margin="4"
-                                   RenderOptions.BitmapScalingMode="HighQuality"/>
-                        </Border>
-                        <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="TTP Attendance" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                            <TextBlock Text="Standalone console" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
-                        </StackPanel>
-                    </Grid>
-
-                    <Border Grid.Row="1" Height="40" CornerRadius="8" Background="{DynamicResource NavActiveBgBrush}">
-                        <Grid>
-                            <Border Width="3" Height="16" CornerRadius="2" HorizontalAlignment="Left" VerticalAlignment="Center"
-                                    Background="{DynamicResource AccentBrush}"/>
-                            <StackPanel Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Center">
-                                <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconAttendance}" Width="18" Height="18"
-                                                Margin="0,0,12,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="Attendance" FontWeight="SemiBold" VerticalAlignment="Center"
-                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
-                            </StackPanel>
-                        </Grid>
+            <!-- Navigation rail -->
+            <Border Grid.Column="0" Style="{StaticResource GlassCard}" CornerRadius="22" Margin="16,16,8,16" Padding="0,14">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Width="52" Height="38" CornerRadius="11" Background="White" Margin="0,2,0,22"
+                            HorizontalAlignment="Center" ToolTip="TTP Attendance">
+                        <Image Source="/TTP.png" Stretch="Uniform" Margin="4" RenderOptions.BitmapScalingMode="HighQuality"/>
                     </Border>
-
-                    <StackPanel Grid.Row="3">
-                        <Border Background="{DynamicResource HoverBrush}" CornerRadius="12" Padding="14" Margin="0,0,0,10">
-                            <StackPanel>
-                                <TextBlock Text="{Binding ClockText}" FontSize="13" FontWeight="SemiBold"
-                                           Foreground="{DynamicResource TextPrimaryBrush}"/>
-                                <TextBlock Text="{Binding StatusMessage}" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"
-                                           Foreground="{DynamicResource TextMutedBrush}"/>
-                            </StackPanel>
-                        </Border>
-                        <Button Command="{Binding ToggleThemeCommand}" Style="{StaticResource QuietButton}" Height="40">
-                            <StackPanel Orientation="Horizontal" Margin="4,0,0,0">
-                                <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconMoon}" Width="18" Height="18"
-                                                Margin="0,0,12,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="{Binding ThemeToggleText}" FontWeight="Normal" VerticalAlignment="Center"/>
-                            </StackPanel>
+                    <Button DockPanel.Dock="Bottom" Style="{StaticResource RailButton}" Command="{Binding ToggleThemeCommand}"
+                            ToolTip="{Binding ThemeToggleText}">
+                        <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconMoon}" Width="19" Height="19"
+                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                    </Button>
+                    <Border DockPanel.Dock="Bottom" Height="1" Width="40" Margin="0,4,0,10" Background="{DynamicResource LineBrush}"/>
+                    <StackPanel>
+                        <Button Style="{StaticResource RailButtonActive}" ToolTip="Attendance">
+                            <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconAttendance}" Width="19" Height="19"
+                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        </Button>
+                        <Button Style="{StaticResource RailButton}" ToolTip="Manual log" Click="ManualLogButton_Click">
+                            <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconEdit}" Width="19" Height="19"
+                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        </Button>
+                        <Button Style="{StaticResource RailButton}" ToolTip="Fingerprints" Click="FingerprintsButton_Click">
+                            <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconFingerprint}" Width="19" Height="19"
+                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
                         </Button>
                     </StackPanel>
-                </Grid>
+                </DockPanel>
             </Border>
 
             <!-- Content -->
-            <Grid Grid.Column="1" Margin="4,16,24,16">
+            <Grid Grid.Column="1" Margin="12,16,24,16">
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
@@ -349,54 +361,79 @@
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
-                    <StackPanel VerticalAlignment="Bottom">
-                        <TextBlock Text="Attendance" FontSize="28" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                        <TextBlock Text="Manual logs, fingerprint enrollment, and live clock in and out"
-                                   FontSize="13" Margin="0,2,0,0" Foreground="{DynamicResource TextMutedBrush}"/>
+                    <StackPanel VerticalAlignment="Bottom" Margin="4,0,0,0">
+                        <TextBlock Text="Attendance" FontSize="30" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        <TextBlock Text="{Binding StatusMessage}" FontSize="12.5" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource TextMutedBrush}"/>
                     </StackPanel>
-                    <WrapPanel Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="16,0,0,0">
-                        <Button Command="{Binding RefreshCommand}" Margin="8,4,0,0">
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="16,0,0,0">
+                        <Button Command="{Binding RefreshCommand}" Height="40" Margin="0,0,8,0">
                             <StackPanel Orientation="Horizontal">
                                 <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconRefresh}" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                 <TextBlock Text="Refresh" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
-                        <Button Click="ManualLogButton_Click" Margin="8,4,0,0">
-                            <StackPanel Orientation="Horizontal">
-                                <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconEdit}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="Manual log" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                        <Button Click="FingerprintsButton_Click" Margin="8,4,0,0">
-                            <StackPanel Orientation="Horizontal">
-                                <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconFingerprint}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                <TextBlock Text="Fingerprints" VerticalAlignment="Center"/>
-                            </StackPanel>
-                        </Button>
-                        <Button Command="{Binding StartSessionCommand}" Style="{StaticResource StartButton}" Padding="16,0" Margin="8,4,0,0">
+                        <Button Command="{Binding StartSessionCommand}" Style="{StaticResource StartButton}" Height="40" Padding="16,0" Margin="0,0,8,0">
                             <StackPanel Orientation="Horizontal">
                                 <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconPlay}" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                 <TextBlock Text="Start session" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
-                        <Button Command="{Binding StopSessionCommand}" Style="{StaticResource StopButton}" Padding="16,0" Margin="8,4,0,0">
+                        <Button Command="{Binding StopSessionCommand}" Style="{StaticResource StopButton}" Height="40" Padding="16,0" Margin="0,0,8,0">
                             <StackPanel Orientation="Horizontal">
                                 <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconStop}" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                 <TextBlock Text="Stop session" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
-                    </WrapPanel>
+                        <Border Background="{DynamicResource GlassBrush}" BorderBrush="{DynamicResource GlassEdgeBrush}" BorderThickness="1"
+                                CornerRadius="12" Padding="14,0" Height="40">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse Width="7" Height="7" Fill="{DynamicResource OkFgBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="{Binding ClockText}" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
                 </Grid>
 
+                <!-- Today's counts -->
+                <UniformGrid Grid.Row="1" Rows="1" Columns="4" Margin="0,18,0,0">
+                    <Border Style="{StaticResource CountCard}" Margin="0,0,8,0">
+                        <StackPanel>
+                            <TextBlock Text="Clocked in today" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                            <TextBlock FontSize="24" FontWeight="Bold" Margin="0,2,0,0" Foreground="{DynamicResource TextPrimaryBrush}">
+                                <Run Text="{Binding PresentToday, Mode=OneWay}"/><Run Text=" of " FontSize="14" FontWeight="Normal" Foreground="{DynamicResource TextMutedBrush}"/><Run Text="{Binding ActiveEmployees, Mode=OneWay}" FontSize="14" FontWeight="Normal" Foreground="{DynamicResource TextMutedBrush}"/>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource CountCard}" Margin="8,0,8,0">
+                        <StackPanel>
+                            <TextBlock Text="Late today" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                            <TextBlock Text="{Binding LateToday}" FontSize="24" FontWeight="Bold" Margin="0,2,0,0" Foreground="{DynamicResource WarnFgBrush}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource CountCard}" Margin="8,0,8,0">
+                        <StackPanel>
+                            <TextBlock Text="On break now" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                            <TextBlock Text="{Binding OnBreakNow}" FontSize="24" FontWeight="Bold" Margin="0,2,0,0" Foreground="{DynamicResource InfoFgBrush}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource CountCard}" Margin="8,0,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Scans this session" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                            <TextBlock Text="{Binding LiveLogs.Count}" FontSize="24" FontWeight="Bold" Margin="0,2,0,0" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+
                 <!-- Logs and live session -->
-                <Grid Grid.Row="1" Margin="0,20,0,0">
+                <Grid Grid.Row="2" Margin="0,16,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="1.5*"/>
                         <ColumnDefinition Width="1*"/>
                     </Grid.ColumnDefinitions>
 
                     <!-- Live session -->
-                    <Border Grid.Column="0" Style="{StaticResource GlassCardFlat}" CornerRadius="22" Margin="0,0,20,0" Padding="20">
+                    <Border Grid.Column="0" Style="{StaticResource GlassCardFlat}" CornerRadius="18" Margin="0,0,16,0" Padding="20">
                         <Grid>
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
@@ -467,10 +504,10 @@
                                                         <ColumnDefinition Width="*"/>
                                                         <ColumnDefinition Width="Auto"/>
                                                     </Grid.ColumnDefinitions>
-                                                    <Border Width="32" Height="32" CornerRadius="16" Background="{DynamicResource HoverBrush}" VerticalAlignment="Center">
-                                                        <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconUsers}" Width="16" Height="16"
-                                                                        Foreground="{DynamicResource TextMutedBrush}"
-                                                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    <Border Width="32" Height="32" CornerRadius="10" Background="{DynamicResource DangerBgBrush}"
+                                                            BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Initials}" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentTextBrush}"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                     </Border>
                                                     <StackPanel Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center">
                                                         <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
@@ -546,11 +583,27 @@
                                       HeadersVisibility="Column" GridLinesVisibility="None"
                                       SelectionMode="Single" SelectionUnit="FullRow"
                                       Background="Transparent" BorderThickness="0"
-                                      RowHeight="46" ColumnHeaderHeight="40"
+                                      RowHeight="52" ColumnHeaderHeight="40"
                                       HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
                                 <DataGrid.Columns>
                                     <DataGridTextColumn Header="ID" Binding="{Binding LogId}" Width="70" Visibility="Collapsed" ElementStyle="{StaticResource MutedCell}"/>
-                                    <DataGridTextColumn Header="Employee" Binding="{Binding DisplayName}" Width="*" MinWidth="90" ElementStyle="{StaticResource StrongCell}"/>
+                                    <DataGridTemplateColumn Header="Employee" Width="*" MinWidth="150">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                    <Border Width="30" Height="30" CornerRadius="9" Margin="0,0,10,0" Background="{DynamicResource DangerBgBrush}">
+                                                        <TextBlock Text="{Binding Initials}" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource AccentTextBrush}"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                                        <TextBlock Text="{Binding LogDateShort}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
                                     <DataGridTemplateColumn Header="Type" Width="104">
                                         <DataGridTemplateColumn.CellTemplate>
                                             <DataTemplate>
@@ -560,8 +613,7 @@
                                             </DataTemplate>
                                         </DataGridTemplateColumn.CellTemplate>
                                     </DataGridTemplateColumn>
-                                    <DataGridTextColumn Header="Date" Binding="{Binding LogDateStr}" Width="92"/>
-                                    <DataGridTextColumn Header="Time" Binding="{Binding LogTimeStr}" Width="60"/>
+                                    <DataGridTextColumn Header="Time" Binding="{Binding LogTimeShort}" Width="80"/>
                                     <DataGridTextColumn Header="Method" Binding="{Binding VerificationMethod}" Width="120" Visibility="Collapsed"/>
                                     <DataGridTextColumn Header="Notes" Binding="{Binding Notes}" Width="*" MinWidth="140" Visibility="Collapsed" ElementStyle="{StaticResource MutedCell}"/>
                                 </DataGrid.Columns>
@@ -569,11 +621,12 @@
                         </Border>
 
                         <Grid Grid.Row="2" Margin="0,12,0,0">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto"/>
-                                <RowDefinition Height="Auto"/>
-                            </Grid.RowDefinitions>
-                            <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Left">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Orientation="Horizontal">
                                 <Button Click="EditSelectedButton_Click" Height="34" Margin="0,0,8,0">
                                     <StackPanel Orientation="Horizontal">
                                         <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconEdit}" Margin="0,0,8,0" VerticalAlignment="Center"/>
@@ -587,8 +640,7 @@
                                     </StackPanel>
                                 </Button>
                             </StackPanel>
-                            <Button Grid.Row="1" Command="{Binding DeleteAllLogsCommand}" Style="{StaticResource QuietDangerButton}" Height="34"
-                                    HorizontalAlignment="Left" Margin="0,8,0,0">
+                            <Button Grid.Column="2" Command="{Binding DeleteAllLogsCommand}" Style="{StaticResource QuietDangerButton}" Height="34">
                                 <StackPanel Orientation="Horizontal">
                                     <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconTrash}" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                     <TextBlock Text="Delete all logs" VerticalAlignment="Center"/>
