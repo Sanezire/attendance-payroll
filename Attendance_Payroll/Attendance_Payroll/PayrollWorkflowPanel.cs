@@ -241,6 +241,7 @@ namespace Attendance_Payroll
         {
             _payProcessAllBtn = PayToolbarButton("\uE8C7", "Process all", "EmpActionBtn", new Thickness(8, 16, 0, 0));
             _payProcessAllBtn.Click += PayProcessAllBtn_Click;
+            return _payProcessAllBtn;
         }
 
         // Processes every active employee that has no saved payroll in the selected period.
