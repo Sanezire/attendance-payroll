@@ -25,8 +25,11 @@ namespace Attendance_Payroll
         private readonly List<Button> _navButtons = new List<Button>();
         private WorkSchedule _schedule;
         private Button _themeButton;
-        private Path _themeIcon;
-        private TextBlock _themeLabel;
+        private TextBlock _themeIcon;
+        private TextBlock _pageTitle;
+        private Border _leaveBadge;
+        private TextBlock _leaveBadgeText;
+        private static readonly string[] PageNames = { "My dashboard", "My attendance", "My payslips", "My leave", "Holidays" };
         private List<LeaveTypeItem> _types = new List<LeaveTypeItem>();
 
         private ComboBox _lvType;
@@ -74,49 +77,44 @@ namespace Attendance_Payroll
             layout.Children.Add(BuildTitleBar());
 
             var shell = new Grid();
-            shell.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(230) });
+            shell.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(96) });
             shell.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             Grid.SetRow(shell, 1);
             layout.Children.Add(shell);
 
             shell.Children.Add(BuildSidebar());
 
-            var main = new Grid { Margin = new Thickness(28, 22, 28, 24) };
-            main.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var main = new Grid { Margin = new Thickness(12, 16, 24, 16) };
+            main.RowDefinitions.Add(new RowDefinition { Height = new GridLength(64) });
             main.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             Grid.SetColumn(main, 1);
             shell.Children.Add(main);
 
-            var header = new Grid { Margin = new Thickness(0, 0, 0, 18) };
+            var header = new Grid { Margin = new Thickness(4, 0, 4, 4) };
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            var hello = new StackPanel();
-            hello.Children.Add(Text(Greeting() + ", " + FirstName(_name), "TextPrimaryBrush", 28, FontWeights.Bold));
-            hello.Children.Add(Text("Here's your attendance, pay and leave at a glance.", "TextMutedBrush", 13, FontWeights.Normal));
-            header.Children.Add(hello);
+            _pageTitle = Text("My dashboard", "TextPrimaryBrush", 30, FontWeights.Bold);
+            _pageTitle.VerticalAlignment = VerticalAlignment.Bottom;
+            header.Children.Add(_pageTitle);
 
-            var chips = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            var clockPill = new Border { CornerRadius = new CornerRadius(16), Padding = new Thickness(14, 6, 14, 6), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 10, 0) };
+            var chips = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 2) };
+            var clockPill = new Border { CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 0, 14, 0), Height = 40, BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 10, 0) };
             clockPill.SetResourceReference(Border.BackgroundProperty, "GlassBrush");
             clockPill.SetResourceReference(Border.BorderBrushProperty, "GlassEdgeBrush");
-            var clockRow = new StackPanel { Orientation = Orientation.Horizontal };
+            var clockRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
             var dot = new Ellipse { Width = 8, Height = 8, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
             dot.SetResourceReference(Shape.FillProperty, "OkFgBrush");
             _clockText = Text("", "TextSecondaryBrush", 13, FontWeights.Normal);
             clockRow.Children.Add(dot);
             clockRow.Children.Add(_clockText);
             clockPill.Child = clockRow;
-            var rolePill = new Border { CornerRadius = new CornerRadius(16), Padding = new Thickness(14, 6, 14, 6) };
-            rolePill.SetResourceReference(Border.BackgroundProperty, "AccentBrush");
-            rolePill.Child = new TextBlock { Text = "Employee", FontSize = 13, FontWeight = FontWeights.Bold, Foreground = Brushes.White };
-            chips.Children.Add(BuildThemeButton());
             chips.Children.Add(clockPill);
-            chips.Children.Add(rolePill);
+            chips.Children.Add(BuildUserChip());
             Grid.SetColumn(chips, 1);
             header.Children.Add(chips);
             main.Children.Add(header);
 
-            _page = new ContentControl();
+            _page = new ContentControl { Margin = new Thickness(4, 18, 4, 0) };
             Grid.SetRow(_page, 1);
             main.Children.Add(_page);
 
@@ -144,38 +142,51 @@ namespace Attendance_Payroll
             };
         }
 
-        private Button BuildThemeButton()
+        private void ToggleTheme()
         {
-            _themeButton = new Button { Height = 32, Padding = new Thickness(12, 0, 14, 0), Margin = new Thickness(0, 0, 10, 0), FontSize = 12 };
-            _themeButton.SetResourceReference(StyleProperty, "GlassButton");
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
-            _themeIcon = new Path { Width = 14, Height = 14, Stretch = Stretch.Uniform, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
-            _themeIcon.SetResourceReference(Shape.FillProperty, "TextSecondaryBrush");
-            _themeLabel = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
-            row.Children.Add(_themeIcon);
-            row.Children.Add(_themeLabel);
-            _themeButton.Content = row;
-            _themeButton.Click += (s, e) =>
-            {
-                string target = ThemeManager.IsDark ? ThemeManager.Light : ThemeManager.Dark;
-                ThemeManager.ApplyTheme(target, persist: false, logActivity: false);
-                EmployeeThemeStore.Save(_empId, target);
-                ThemeManager.ApplyToWindow(this);
-                UpdateThemeButton();
-                ShowPage(_currentPage);
-            };
+            string target = ThemeManager.IsDark ? ThemeManager.Light : ThemeManager.Dark;
+            ThemeManager.ApplyTheme(target, persist: false, logActivity: false);
+            EmployeeThemeStore.Save(_empId, target);
+            ThemeManager.ApplyToWindow(this);
             UpdateThemeButton();
-            return _themeButton;
+            ShowPage(_currentPage);
         }
 
         private void UpdateThemeButton()
         {
+            if (_themeButton == null) return;
             bool dark = ThemeManager.IsDark;
-            _themeIcon.Data = Geometry.Parse(dark
-                ? "M12,2 A10,10 0 1 0 22,12 A7.5,7.5 0 1 1 12,2 Z"
-                : "M12,7 A5,5 0 1 1 11.99,7 Z M11,0 H13 V4 H11 Z M11,20 H13 V24 H11 Z M0,11 H4 V13 H0 Z M20,11 H24 V13 H20 Z");
-            _themeLabel.Text = dark ? "Light mode" : "Dark mode";
+            _themeIcon.Text = dark ? "\uE706" : "\uE708";
             _themeButton.ToolTip = dark ? "Switch to light mode" : "Switch to dark mode";
+        }
+
+        private Border BuildUserChip()
+        {
+            var chip = new Border { CornerRadius = new CornerRadius(14), Padding = new Thickness(5, 0, 14, 0), Height = 44, BorderThickness = new Thickness(1) };
+            chip.SetResourceReference(Border.BackgroundProperty, "GlassBrush");
+            chip.SetResourceReference(Border.BorderBrushProperty, "GlassEdgeBrush");
+            var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            var avatar = new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 10, 0) };
+            avatar.SetResourceReference(Border.BackgroundProperty, "DangerBgBrush");
+            avatar.SetResourceReference(Border.BorderBrushProperty, "AccentBrush");
+            var initials = Text(Initials(_name), "AccentTextBrush", 12, FontWeights.Bold);
+            initials.HorizontalAlignment = HorizontalAlignment.Center;
+            initials.VerticalAlignment = VerticalAlignment.Center;
+            avatar.Child = initials;
+            row.Children.Add(avatar);
+            var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, MaxWidth = 200 };
+            var nameText = Text(_name, "TextPrimaryBrush", 13, FontWeights.SemiBold);
+            nameText.TextTrimming = TextTrimming.CharacterEllipsis;
+            text.Children.Add(nameText);
+            string position = "";
+            try { position = EmployeePortalRepository.GetPosition(_empId); }
+            catch (Exception ex) { Logger.Warn("Could not load the employee's position", ex); }
+            var sub = Text(_empId + (position.Length > 0 ? "  \u00B7  " + position : ""), "TextMutedBrush", 11, FontWeights.Normal);
+            sub.TextTrimming = TextTrimming.CharacterEllipsis;
+            text.Children.Add(sub);
+            row.Children.Add(text);
+            chip.Child = row;
+            return chip;
         }
 
         private static string Greeting()
@@ -230,74 +241,134 @@ namespace Attendance_Payroll
             return b;
         }
 
+        private static Style _railStyle;
+
+        private static Style RailStyle()
+        {
+            if (_railStyle != null) return _railStyle;
+            _railStyle = (Style)System.Windows.Markup.XamlReader.Parse(@"
+<Style xmlns=""http://schemas.microsoft.com/winfx/2006/xaml/presentation"" xmlns:x=""http://schemas.microsoft.com/winfx/2006/xaml"" TargetType=""Button"">
+    <Setter Property=""Foreground"" Value=""{DynamicResource TextMutedBrush}""/>
+    <Setter Property=""Background"" Value=""Transparent""/>
+    <Setter Property=""BorderBrush"" Value=""Transparent""/>
+    <Setter Property=""BorderThickness"" Value=""1""/>
+    <Setter Property=""Width"" Value=""48""/>
+    <Setter Property=""Height"" Value=""48""/>
+    <Setter Property=""Margin"" Value=""0,0,0,6""/>
+    <Setter Property=""Cursor"" Value=""Hand""/>
+    <Setter Property=""FocusVisualStyle"" Value=""{x:Null}""/>
+    <Setter Property=""ToolTipService.Placement"" Value=""Right""/>
+    <Setter Property=""ToolTipService.InitialShowDelay"" Value=""250""/>
+    <Setter Property=""Template"">
+        <Setter.Value>
+            <ControlTemplate TargetType=""Button"">
+                <Border x:Name=""Box"" CornerRadius=""14"" Background=""{TemplateBinding Background}""
+                        BorderBrush=""{TemplateBinding BorderBrush}"" BorderThickness=""{TemplateBinding BorderThickness}"">
+                    <ContentPresenter HorizontalAlignment=""Center"" VerticalAlignment=""Center""/>
+                </Border>
+                <ControlTemplate.Triggers>
+                    <Trigger Property=""IsMouseOver"" Value=""True"">
+                        <Setter TargetName=""Box"" Property=""Background"" Value=""{DynamicResource HoverBrush}""/>
+                        <Setter Property=""Foreground"" Value=""{DynamicResource TextPrimaryBrush}""/>
+                    </Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate>
+        </Setter.Value>
+    </Setter>
+</Style>");
+            return _railStyle;
+        }
+
+        private Button RailButton(string glyph, string tip, out TextBlock icon)
+        {
+            var b = new Button { Style = RailStyle(), ToolTip = tip, HorizontalAlignment = HorizontalAlignment.Center };
+            var grid = new Grid { Width = 48, Height = 48 };
+            icon = new TextBlock
+            {
+                Text = glyph,
+                FontFamily = new FontFamily("Segoe MDL2 Assets"),
+                FontSize = 18,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            icon.SetBinding(TextBlock.ForegroundProperty, new Binding("Foreground") { RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor, typeof(Button), 1) });
+            grid.Children.Add(icon);
+            b.Content = grid;
+            return b;
+        }
+
         private Border BuildSidebar()
         {
-            var side = new Border { BorderThickness = new Thickness(0, 0, 1, 0), Padding = new Thickness(14, 22, 14, 18) };
-            side.SetResourceReference(Border.BackgroundProperty, "SidebarBgBrush");
-            side.SetResourceReference(Border.BorderBrushProperty, "LineBrush");
+            var side = new Border { CornerRadius = new CornerRadius(22), Margin = new Thickness(16, 16, 8, 16), Padding = new Thickness(0, 14, 0, 14) };
+            side.SetResourceReference(StyleProperty, "GlassCard");
+            side.CornerRadius = new CornerRadius(22);
+            side.Margin = new Thickness(16, 16, 8, 16);
+            side.Padding = new Thickness(0, 14, 0, 14);
             var dock = new DockPanel();
 
-            var who = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 0, 18) };
-            var avatar = new Border { Width = 38, Height = 38, CornerRadius = new CornerRadius(19), Margin = new Thickness(0, 0, 10, 0) };
-            avatar.SetResourceReference(Border.BackgroundProperty, "DangerBgBrush");
-            var initials = Text(Initials(_name), "AccentTextBrush", 14, FontWeights.Bold);
-            initials.HorizontalAlignment = HorizontalAlignment.Center;
-            initials.VerticalAlignment = VerticalAlignment.Center;
-            avatar.Child = initials;
-            who.Children.Add(avatar);
-            var whoText = new StackPanel { VerticalAlignment = VerticalAlignment.Center, MaxWidth = 140 };
-            var nameText = Text(_name, "TextPrimaryBrush", 13, FontWeights.SemiBold);
-            nameText.TextTrimming = TextTrimming.CharacterEllipsis;
-            whoText.Children.Add(nameText);
-            string position = "";
-            try { position = EmployeePortalRepository.GetPosition(_empId); }
-            catch (Exception ex) { Logger.Warn("Could not load the employee's position", ex); }
-            var idText = Text(_empId + (position.Length > 0 ? "  ·  " + position : ""), "TextMutedBrush", 11, FontWeights.Normal);
-            idText.TextTrimming = TextTrimming.CharacterEllipsis;
-            whoText.Children.Add(idText);
-            who.Children.Add(whoText);
-            DockPanel.SetDock(who, Dock.Top);
-            dock.Children.Add(who);
+            var logoHost = new Border { Width = 52, Height = 38, CornerRadius = new CornerRadius(11), Background = Brushes.White, Margin = new Thickness(0, 2, 0, 22), HorizontalAlignment = HorizontalAlignment.Center, ToolTip = "TTP Attendance & Payroll" };
+            var logo = new Image { Source = new BitmapImage(new Uri("pack://application:,,,/TTP.png")), Stretch = Stretch.Uniform, Margin = new Thickness(4) };
+            RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
+            logoHost.Child = logo;
+            DockPanel.SetDock(logoHost, Dock.Top);
+            dock.Children.Add(logoHost);
 
-            var divider = new Border { Height = 1, Margin = new Thickness(0, 0, 0, 12) };
-            divider.SetResourceReference(Border.BackgroundProperty, "LineBrush");
-            DockPanel.SetDock(divider, Dock.Top);
-            dock.Children.Add(divider);
-
-            var logout = NavButton("Log out", -1);
+            TextBlock ignored;
+            var logout = RailButton("\uE7E8", "Log out", out ignored);
             logout.Click += Logout_Click;
             DockPanel.SetDock(logout, Dock.Bottom);
             dock.Children.Add(logout);
 
+            _themeButton = RailButton("\uE706", "Switch theme", out _themeIcon);
+            _themeButton.Click += (s, e) => ToggleTheme();
+            DockPanel.SetDock(_themeButton, Dock.Bottom);
+            dock.Children.Add(_themeButton);
+
+            var divider = new Border { Height = 1, Width = 40, Margin = new Thickness(0, 4, 0, 10) };
+            divider.SetResourceReference(Border.BackgroundProperty, "LineBrush");
+            DockPanel.SetDock(divider, Dock.Bottom);
+            dock.Children.Add(divider);
+
             var nav = new StackPanel();
-            string[] pages = { "My dashboard", "My attendance", "My payslips", "My leave", "Holidays" };
-            for (int i = 0; i < pages.Length; i++)
+            string[] glyphs = { "\uE80F", "\uE823", "\uE8C7", "\uE787", "\uE734" };
+            for (int i = 0; i < PageNames.Length; i++)
             {
                 int index = i;
-                var b = NavButton(pages[i], i);
+                TextBlock icon;
+                var b = RailButton(glyphs[i], PageNames[i], out icon);
+                if (i == 3)
+                {
+                    _leaveBadgeText = new TextBlock { FontSize = 10, FontWeight = FontWeights.Bold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                    _leaveBadge = new Border { MinWidth = 16, Height = 16, CornerRadius = new CornerRadius(8), Padding = new Thickness(4, 0, 4, 0), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 5, 5, 0), Visibility = Visibility.Collapsed, Child = _leaveBadgeText };
+                    _leaveBadge.SetResourceReference(Border.BackgroundProperty, "AccentBrush");
+                    ((Grid)b.Content).Children.Add(_leaveBadge);
+                }
                 b.Click += (s, e) => ShowPage(index);
                 _navButtons.Add(b);
                 nav.Children.Add(b);
             }
             dock.Children.Add(nav);
             side.Child = dock;
+            UpdateThemeButton();
             return side;
         }
 
-        private Button NavButton(string text, int index)
+        private void UpdateLeaveBadge()
         {
-            var b = new Button
+            if (_leaveBadge == null) return;
+            try
             {
-                Content = text,
-                Height = 40,
-                Margin = new Thickness(0, 0, 0, 4),
-                HorizontalContentAlignment = HorizontalAlignment.Left,
-                Padding = new Thickness(14, 0, 14, 0),
-                Tag = index,
-                FontWeight = FontWeights.Normal
-            };
-            b.SetResourceReference(StyleProperty, "QuietButton");
-            return b;
+                int pending = LeaveRepository.GetRequests("Pending", "", null, null)
+                    .Count(r => string.Equals(r.EmployeeId, _empId, StringComparison.OrdinalIgnoreCase));
+                _leaveBadgeText.Text = pending > 9 ? "9+" : pending.ToString();
+                _leaveBadge.Visibility = pending > 0 ? Visibility.Visible : Visibility.Collapsed;
+                _leaveBadge.ToolTip = pending + " pending request(s)";
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn("Could not count pending leave for the badge", ex);
+                _leaveBadge.Visibility = Visibility.Collapsed;
+            }
         }
 
         private static string Initials(string name)
@@ -318,20 +389,21 @@ namespace Attendance_Payroll
             {
                 var b = _navButtons[i];
                 bool on = i == index;
-                b.FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal;
                 if (on)
                 {
-                    b.SetResourceReference(Control.BackgroundProperty, "NavActiveBgBrush");
+                    b.SetResourceReference(Control.BackgroundProperty, "DangerBgBrush");
                     b.SetResourceReference(Control.BorderBrushProperty, "AccentBrush");
-                    b.BorderThickness = new Thickness(3, 0, 0, 0);
+                    b.SetResourceReference(Control.ForegroundProperty, "AccentTextBrush");
                 }
                 else
                 {
                     b.ClearValue(Control.BackgroundProperty);
                     b.ClearValue(Control.BorderBrushProperty);
-                    b.ClearValue(Control.BorderThicknessProperty);
+                    b.ClearValue(Control.ForegroundProperty);
                 }
             }
+            if (_pageTitle != null && index >= 0 && index < PageNames.Length) _pageTitle.Text = PageNames[index];
+            UpdateLeaveBadge();
 
             FrameworkElement content;
             switch (index)
@@ -350,6 +422,13 @@ namespace Attendance_Payroll
             var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
             var root = new StackPanel();
             scroll.Content = root;
+
+            var hello = new StackPanel { Margin = new Thickness(0, 0, 0, 16) };
+            hello.Children.Add(Text(Greeting() + ", " + FirstName(_name), "TextPrimaryBrush", 20, FontWeights.SemiBold));
+            var helloSub = Text("Here's your attendance, pay and leave at a glance.", "TextMutedBrush", 13, FontWeights.Normal);
+            helloSub.Margin = new Thickness(0, 3, 0, 0);
+            hello.Children.Add(helloSub);
+            root.Children.Add(hello);
 
             DateTime cutStart, cutEnd;
             EmployeePortalRepository.CutOff(DateTime.Today, out cutStart, out cutEnd);
@@ -470,12 +549,19 @@ namespace Attendance_Payroll
             pill.Margin = new Thickness(10, 0, 0, 0);
             head.Children.Add(pill);
 
-            var slots = new UniformGrid { Rows = 1, Columns = 4 };
-            slots.Children.Add(Slot("Time in", row?.TimeIn, new Thickness(0, 0, 5, 0)));
-            slots.Children.Add(Slot("Break start", row?.BreakStart, new Thickness(5, 0, 5, 0)));
-            slots.Children.Add(Slot("Break end", row?.BreakEnd, new Thickness(5, 0, 5, 0)));
-            slots.Children.Add(Slot("Time out", row?.TimeOut, new Thickness(5, 0, 0, 0)));
-            body.Children.Add(slots);
+            var slots = new UniformGrid { Rows = 2, Columns = 2, VerticalAlignment = VerticalAlignment.Center };
+            slots.Children.Add(Slot("Time in", row?.TimeIn, new Thickness(0, 0, 5, 5)));
+            slots.Children.Add(Slot("Break start", row?.BreakStart, new Thickness(5, 0, 0, 5)));
+            slots.Children.Add(Slot("Break end", row?.BreakEnd, new Thickness(0, 5, 5, 0)));
+            slots.Children.Add(Slot("Time out", row?.TimeOut, new Thickness(5, 5, 0, 0)));
+            var todayRow = new Grid();
+            todayRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            todayRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var ringHost = new Grid { Width = 128, Height = 128, Margin = new Thickness(0, 0, 20, 0), VerticalAlignment = VerticalAlignment.Center };
+            todayRow.Children.Add(ringHost);
+            Grid.SetColumn(slots, 1);
+            todayRow.Children.Add(slots);
+            body.Children.Add(todayRow);
 
             double shiftHours = _schedule == null ? 8 : Math.Max(1, _schedule.StandardHoursPerDay);
             double worked = 0;
@@ -492,11 +578,49 @@ namespace Attendance_Payroll
             }
             string shiftText = _schedule == null ? "" : " (" + DateTime.Today.Add(_schedule.ShiftStart).ToString("h:mm tt").ToLowerInvariant() + " - " + DateTime.Today.Add(_schedule.ShiftEnd).ToString("h:mm tt").ToLowerInvariant() + ")";
             int wh = (int)worked, wm = (int)((worked - wh) * 60);
-            var hours = Text(wh + "h " + wm + "m worked of a " + shiftHours.ToString("0.#") + "h shift" + shiftText, "TextMutedBrush", 12, FontWeights.Normal);
-            hours.Margin = new Thickness(0, 14, 0, 0);
+            BuildHoursRing(ringHost, Math.Min(1.0, worked / shiftHours), wh + "h " + wm + "m", "of a " + shiftHours.ToString("0.#") + "h shift");
+            var hours = Text("Shift" + (shiftText.Length > 0 ? shiftText.Trim() : ": default schedule"), "TextMutedBrush", 12, FontWeights.Normal);
+            hours.Margin = new Thickness(0, 12, 0, 0);
             body.Children.Add(hours);
-            body.Children.Add(ProgressLine(Math.Min(1.0, worked / shiftHours), "InfoFgBrush"));
             return card;
+        }
+
+        private static void BuildHoursRing(Grid host, double fraction, string value, string caption)
+        {
+            const double size = 128, stroke = 10;
+            double r = (size - stroke) / 2;
+            var track = new Ellipse { Width = size, Height = size, StrokeThickness = stroke };
+            track.SetResourceReference(Shape.StrokeProperty, "LineBrush");
+            host.Children.Add(track);
+            if (fraction > 0.001)
+            {
+                Shape arc;
+                if (fraction >= 0.999)
+                {
+                    arc = new Ellipse { Width = size, Height = size };
+                }
+                else
+                {
+                    double a0 = -Math.PI / 2, a1 = a0 + 2 * Math.PI * fraction;
+                    double c = size / 2;
+                    var fig = new PathFigure { StartPoint = new Point(c + r * Math.Cos(a0), c + r * Math.Sin(a0)), IsClosed = false, IsFilled = false };
+                    fig.Segments.Add(new ArcSegment(new Point(c + r * Math.Cos(a1), c + r * Math.Sin(a1)), new Size(r, r), 0, fraction > 0.5, SweepDirection.Clockwise, true));
+                    var geo = new PathGeometry();
+                    geo.Figures.Add(fig);
+                    arc = new Path { Data = geo, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round };
+                }
+                arc.StrokeThickness = stroke;
+                arc.SetResourceReference(Shape.StrokeProperty, "InfoFgBrush");
+                host.Children.Add(arc);
+            }
+            var center = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            var big = Text(value, "TextPrimaryBrush", 19, FontWeights.Bold);
+            big.HorizontalAlignment = HorizontalAlignment.Center;
+            var cap = Text(caption, "TextMutedBrush", 10.5, FontWeights.Normal);
+            cap.HorizontalAlignment = HorizontalAlignment.Center;
+            center.Children.Add(big);
+            center.Children.Add(cap);
+            host.Children.Add(center);
         }
 
         private Border Slot(string label, DateTime? value, Thickness margin)
