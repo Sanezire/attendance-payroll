@@ -21,6 +21,17 @@ namespace Attendance_Payroll
         public string DecisionReason { get; set; }
 
         public bool IsPending => Status == "Pending";
+        public string Initials
+        {
+            get
+            {
+                var parts = (EmployeeName ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length == 0) return "?";
+                string first = parts[0].Substring(0, 1);
+                string last = parts.Length > 1 ? parts[parts.Length - 1].Substring(0, 1) : "";
+                return (first + last).ToUpperInvariant();
+            }
+        }
         private string YearSuffix => EndDate.Year == DateTime.Today.Year ? "" : ", yyyy";
         public string DatesText => StartDate.Date == EndDate.Date
             ? StartDate.ToString("MMM d" + YearSuffix)

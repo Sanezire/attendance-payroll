@@ -91,6 +91,8 @@ namespace Attendance_Payroll
             {
                 var s = LeaveRepository.GetSummary();
                 _lvCardPending.Text = s.Pending.ToString();
+                _lvCardPending.SetResourceReference(TextBlock.ForegroundProperty, s.Pending > 0 ? "WarnFgBrush" : "TextPrimaryBrush");
+                _lvCardToday.SetResourceReference(TextBlock.ForegroundProperty, s.OnLeaveToday > 0 ? "InfoFgBrush" : "TextPrimaryBrush");
                 _lvCardApproved.Text = s.ApprovedThisMonth.ToString();
                 _lvCardToday.Text = s.OnLeaveToday.ToString();
                 _lvCardAvg.Text = s.AverageDays.ToString("0.0");
@@ -217,7 +219,7 @@ namespace Attendance_Payroll
             _lvFormColumn = new ColumnDefinition { Width = new GridLength(0) };
             LeavePanel.ColumnDefinitions.Add(_lvFormColumn);
 
-            var left = new Grid { Margin = new Thickness(28, 20, 16, 20) };
+            var left = new Grid { Margin = new Thickness(4, 18, 4, 4) };
             left.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             left.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             left.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -326,18 +328,36 @@ namespace Attendance_Payroll
             }
             wrap.Children.Add(chips);
 
-            _lvSearch = new TextBox { Width = 210, Height = 36, VerticalContentAlignment = VerticalAlignment.Center, ToolTip = "Search by employee name or ID" };
-            if (TryFindResource("FormInputStyle") is Style inputStyle) _lvSearch.Style = inputStyle;
-            _lvSearch.TextChanged += (s, e) => RefreshLeaveRequests();
-            _lvSearch.Margin = new Thickness(0, 0, 10, 6);
-            wrap.Children.Add(_lvSearch);
+            var searchBox = new Border { Width = 240, Height = 40, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 14, 6) };
+            searchBox.SetResourceReference(Border.BackgroundProperty, "GlassBrush");
+            searchBox.SetResourceReference(Border.BorderBrushProperty, "GlassEdgeBrush");
+            var searchGrid = new Grid();
+            var hint = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(14, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
+            var hintIcon = new TextBlock { Text = "\uE721", FontFamily = new System.Windows.Media.FontFamily("Segoe MDL2 Assets"), FontSize = 13, Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+            hintIcon.SetResourceReference(TextBlock.ForegroundProperty, "TextFaintBrush");
+            var hintText = new TextBlock { Text = "Search employee", FontSize = 12, VerticalAlignment = VerticalAlignment.Center };
+            hintText.SetResourceReference(TextBlock.ForegroundProperty, "TextFaintBrush");
+            hint.Children.Add(hintIcon);
+            hint.Children.Add(hintText);
+            _lvSearch = new TextBox { Height = 38, BorderThickness = new Thickness(0), Background = System.Windows.Media.Brushes.Transparent, Padding = new Thickness(12, 0, 12, 0), VerticalContentAlignment = VerticalAlignment.Center, ToolTip = "Search by employee name or ID" };
+            _lvSearch.SetResourceReference(Control.ForegroundProperty, "TextPrimaryBrush");
+            _lvSearch.SetResourceReference(TextBox.CaretBrushProperty, "TextPrimaryBrush");
+            _lvSearch.TextChanged += (s, e) =>
+            {
+                hint.Visibility = _lvSearch.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+                RefreshLeaveRequests();
+            };
+            searchGrid.Children.Add(hint);
+            searchGrid.Children.Add(_lvSearch);
+            searchBox.Child = searchGrid;
+            wrap.Children.Add(searchBox);
 
             wrap.Children.Add(MakeBarLabel("FROM"));
-            _lvFrom = new DatePicker { Width = 140, Height = 36, Margin = new Thickness(0, 0, 10, 6) };
+            _lvFrom = new DatePicker { Width = 140, Height = 40, Margin = new Thickness(0, 0, 10, 6) };
             _lvFrom.SelectedDateChanged += (s, e) => RefreshLeaveRequests();
             wrap.Children.Add(_lvFrom);
             wrap.Children.Add(MakeBarLabel("TO"));
-            _lvTo = new DatePicker { Width = 140, Height = 36, Margin = new Thickness(0, 0, 10, 6) };
+            _lvTo = new DatePicker { Width = 140, Height = 40, Margin = new Thickness(0, 0, 10, 6) };
             _lvTo.SelectedDateChanged += (s, e) => RefreshLeaveRequests();
             wrap.Children.Add(_lvTo);
 
@@ -353,6 +373,7 @@ namespace Attendance_Payroll
             wrap.Children.Add(clear);
 
             _lvNewBtn = LeaveButton("New leave request");
+            _lvNewBtn.SetResourceReference(FrameworkElement.StyleProperty, "AccentButton");
             _lvNewBtn.Click += (s, e) => OpenLeaveForm(LeaveFormMode.New, null);
             _lvEditBtn = LeaveButton("Edit");
             _lvEditBtn.Click += (s, e) => OpenLeaveForm(LeaveFormMode.Edit, _lvGrid.SelectedItem as LeaveRequestRow);
@@ -398,7 +419,7 @@ namespace Attendance_Payroll
 
         private Button LeaveButton(string text)
         {
-            var b = new Button { Content = text, Height = 36, Padding = new Thickness(14, 0, 14, 0), Margin = new Thickness(0, 0, 8, 6) };
+            var b = new Button { Content = text, Height = 38, Padding = new Thickness(14, 0, 14, 0), Margin = new Thickness(0, 0, 8, 6) };
             b.SetResourceReference(FrameworkElement.StyleProperty, "GlassButton");
             return b;
         }
@@ -440,8 +461,8 @@ namespace Attendance_Payroll
                 SelectionMode = DataGridSelectionMode.Single,
                 HeadersVisibility = DataGridHeadersVisibility.Column,
                 GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
-                ColumnHeaderHeight = 38,
-                RowHeight = 44,
+                ColumnHeaderHeight = 42,
+                RowHeight = 52,
                 BorderThickness = new Thickness(0),
                 VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Auto
@@ -453,7 +474,18 @@ namespace Attendance_Payroll
             grid.Background = System.Windows.Media.Brushes.Transparent;
             if (TryFindResource("FadeInRow") is Style rowStyle) grid.RowStyle = rowStyle;
 
-            grid.Columns.Add(MarqueeColumn("EMPLOYEE", "EmployeeName", new DataGridLength(1.2, DataGridLengthUnitType.Star), 110));
+            grid.Columns.Add(new DataGridTemplateColumn
+            {
+                Header = "EMPLOYEE",
+                Width = new DataGridLength(1.4, DataGridLengthUnitType.Star),
+                MinWidth = 160,
+                SortMemberPath = "EmployeeName",
+                CellTemplate = LeaveTemplate(
+                    "<Grid VerticalAlignment=\"Center\"><Grid.ColumnDefinitions><ColumnDefinition Width=\"Auto\"/><ColumnDefinition Width=\"*\"/></Grid.ColumnDefinitions>" +
+                    "<Border Width=\"28\" Height=\"28\" CornerRadius=\"9\" Margin=\"0,0,10,0\" Background=\"{DynamicResource DangerBgBrush}\">" +
+                    "<TextBlock Text=\"{Binding Initials}\" FontSize=\"10.5\" FontWeight=\"Bold\" Foreground=\"{DynamicResource AccentTextBrush}\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\"/></Border>" +
+                    "<local:MarqueeText Grid.Column=\"1\" Text=\"{Binding EmployeeName}\" VerticalAlignment=\"Center\" TextElement.FontWeight=\"SemiBold\" TextElement.Foreground=\"{DynamicResource TextPrimaryBrush}\"/></Grid>")
+            });
             grid.Columns.Add(MarqueeColumn("TYPE", "LeaveName", 80, 80));
             grid.Columns.Add(MarqueeColumn("DATES", "DatesText", 130, 130));
             grid.Columns.Add(new DataGridTextColumn { Header = "DAYS", Binding = new System.Windows.Data.Binding("DaysText"), Width = 50, MinWidth = 50 });
