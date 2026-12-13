@@ -1099,7 +1099,7 @@
                     <ColumnDefinition x:Name="FormColumn" Width="0"/>
                 </Grid.ColumnDefinitions>
 
-                <Grid Grid.Column="0" Margin="28,20,16,20">
+                <Grid Grid.Column="0" Margin="4,18,4,4">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
@@ -1113,11 +1113,11 @@
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
 
-                        <Border Grid.Column="0" Background="{DynamicResource CardAltBgBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                                BorderThickness="1" CornerRadius="4" Margin="0,0,12,0">
+                        <Border Grid.Column="0" Background="{DynamicResource GlassBrush}" BorderBrush="{DynamicResource GlassEdgeBrush}"
+                                BorderThickness="1" CornerRadius="12" Margin="0,0,12,0">
                             <Grid>
                                 <StackPanel x:Name="SearchPlaceholder" Orientation="Horizontal" VerticalAlignment="Center"
-                                            Margin="12,0" IsHitTestVisible="False">
+                                            Margin="14,0" IsHitTestVisible="False">
                                     <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="13"
                                                Foreground="{DynamicResource TextFaintBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                     <TextBlock Text="Search employees…  (Ctrl+F)" Foreground="{DynamicResource TextFaintBrush}"
@@ -1125,9 +1125,9 @@
                                 </StackPanel>
                                 <TextBox x:Name="txtSearch" Background="Transparent"
                                          Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12"
-                                         BorderThickness="0" Padding="12,0"
-                                         Height="36" VerticalContentAlignment="Center"
-                                         CaretBrush="White"
+                                         BorderThickness="0" Padding="14,0"
+                                         Height="40" VerticalContentAlignment="Center"
+                                         CaretBrush="{DynamicResource TextPrimaryBrush}"
                                          TextChanged="TxtSearch_TextChanged"
                                          GotFocus="TxtSearch_GotFocus"
                                          LostFocus="TxtSearch_LostFocus"/>
@@ -1153,24 +1153,26 @@
                                     <TextBlock Text="Export CSV" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
-                            <Button x:Name="btnAddEmp" Content="＋  Add Employee"
-                                    ToolTip="Add a new employee (Ctrl+N)"
-                                    Style="{StaticResource EmpActionBtn}"
-                                    Background="{DynamicResource AccentBrush}" Foreground="White"
-                                    Margin="0,0,8,0"
-                                    Click="BtnAddEmployee_Click"/>
-                            <Button x:Name="btnEditEmp" Content="✎  Edit"
+                            <Button x:Name="btnEditEmp" Content="Edit"
                                     ToolTip="Edit the selected employee (F2)"
                                     Style="{StaticResource EmpActionBtn}"
                                     Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextSecondaryBrush}"
                                     IsEnabled="False" Margin="0,0,8,0"
                                     Click="BtnEditEmployee_Click"/>
-                            <Button x:Name="btnToggleActive" Content="✕  Deactivate"
+                            <Button x:Name="btnToggleActive" Content="Deactivate"
                                     ToolTip="Activate or deactivate the selected employee (Delete)"
                                     Style="{StaticResource EmpActionBtn}"
                                     Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextSecondaryBrush}"
-                                    IsEnabled="False" MinWidth="108"
+                                    IsEnabled="False" MinWidth="108" Margin="0,0,8,0"
                                     Click="BtnToggleActive_Click"/>
+                            <Button x:Name="btnAddEmp" ToolTip="Add a new employee (Ctrl+N)"
+                                    Style="{StaticResource AccentButton}" Height="40" Padding="16,0"
+                                    Click="BtnAddEmployee_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBlock Text="Add employee" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
                         </StackPanel>
                     </Grid>
 
@@ -1237,8 +1239,8 @@
                               AlternatingRowBackground="{DynamicResource GridRowAltBgBrush}"
                               GridLinesVisibility="None"
                               HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
-                              ColumnHeaderHeight="38"
-                              RowHeight="40"
+                              ColumnHeaderHeight="42"
+                              RowHeight="54"
                               SelectionMode="Extended"
                               CanUserAddRows="False"
                               CanUserDeleteRows="False"
@@ -1261,10 +1263,26 @@
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTextColumn Header="EMPLOYEE ID"  Binding="{Binding EmployeeId}" Width="115" MinWidth="105"
-                                                SortMemberPath="employee_id"/>
-                            <DataGridTextColumn Header="NAME"         Binding="{Binding FullName}" Width="2*" MinWidth="190"
-                                                SortMemberPath="full_name" ElementStyle="{StaticResource EmpCellText}"/>
+                            <DataGridTemplateColumn Header="EMPLOYEE" Width="2.2*" MinWidth="220" SortMemberPath="full_name">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Width="32" Height="32" CornerRadius="10" Margin="0,0,12,0"
+                                                    Background="{DynamicResource DangerBgBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                                                <TextBlock Text="{Binding Initials}" FontSize="11" FontWeight="Bold"
+                                                           Foreground="{DynamicResource AccentTextBrush}"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding FullName}" FontSize="13" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding EmployeeId}" FontSize="11"
+                                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                             <DataGridTextColumn Header="POSITION"     Binding="{Binding Position}" Width="1.4*" MinWidth="150"
                                                 SortMemberPath="position" ElementStyle="{StaticResource EmpCellText}"/>
                             <DataGridTextColumn Header="GENDER"       Binding="{Binding Gender}" Width="95" MinWidth="90"
@@ -1328,7 +1346,7 @@
                                 Click="BtnEmpClearFilters_Click"/>
                     </StackPanel>
 
-                    <Border Grid.Row="1" Background="{DynamicResource GridHeaderBgBrush}" Padding="12,8">
+                    <Border Grid.Row="1" Background="Transparent" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="16,10">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -1374,8 +1392,10 @@
                                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
                                 Padding="20,14">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="👤" FontSize="16" Margin="0,0,10,0"
-                                           VerticalAlignment="Center"/>
+                                <Border Width="32" Height="32" CornerRadius="10" Margin="0,0,12,0" Background="{DynamicResource DangerBgBrush}">
+                                    <TextBlock Text="&#xE77B;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{DynamicResource AccentTextBrush}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
                                 <TextBlock x:Name="FormModeLabel" Text="Add Employee"
                                            Foreground="{DynamicResource TextPrimaryBrush}" FontSize="15" FontWeight="Bold"
                                            VerticalAlignment="Center"/>

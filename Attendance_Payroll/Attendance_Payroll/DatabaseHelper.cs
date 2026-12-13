@@ -32,6 +32,16 @@ namespace Attendance_Payroll
 
         public string FullName => $"{FirstName} {LastName}";
         public string StatusStr => IsActive ? "Active" : "Inactive";
+        public string Initials
+        {
+            get
+            {
+                string f = string.IsNullOrWhiteSpace(FirstName) ? "" : FirstName.Trim().Substring(0, 1);
+                string l = string.IsNullOrWhiteSpace(LastName) ? "" : LastName.Trim().Substring(0, 1);
+                string i = (f + l).ToUpperInvariant();
+                return i.Length == 0 ? "?" : i;
+            }
+        }
         public string DateHiredStr => DateHired?.ToString("yyyy-MM-dd") ?? "";
         public string DateHiredDisplay => DateHired?.ToString("MMM d, yyyy", System.Globalization.CultureInfo.InvariantCulture) ?? "";
         public string DateOfBirthStr => DateOfBirth?.ToString("yyyy-MM-dd") ?? "";
