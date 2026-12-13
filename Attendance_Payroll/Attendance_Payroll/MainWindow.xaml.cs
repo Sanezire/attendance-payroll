@@ -2069,6 +2069,9 @@ namespace Attendance_Payroll
             DatabaseHelper.ClearSession();
             RememberedLogin.Clear();
             _clockTimer.Stop();
+            CancelFingerprintRegistration();
+            DisposeCurrentFingerprintService();
+            FingerprintDeviceGate.ForceReleaseAll();
 
             var login = new LoginWindow();
             login.Show();
@@ -2407,8 +2410,9 @@ namespace Attendance_Payroll
 
         private void CloseAttForm()
         {
-            // Cancel any in-progress registration safely
+            bool registering = _regInProgress;
             CancelFingerprintRegistration();
+            if (!_sessionRunning && !registering) DisposeCurrentFingerprintService();
 
             AttFormColumn.Width = new GridLength(0);
             ManualAttScroll.Visibility = Visibility.Visible;
@@ -2872,13 +2876,7 @@ namespace Attendance_Payroll
                 chkShowEnrolled.IsEnabled = true;
                 if (_fpState == "scan") SetFpScanState("idle");
                 UpdateFingerprintRegisterButtonState();
-
-                // Unsubscribe registration-specific handlers
-                if (_fingerprintService != null)
-                {
-                    _fingerprintService.StatusChanged -= OnRegScannerStatus;
-                    _fingerprintService.ErrorOccurred -= OnRegScannerError;
-                }
+                if (!_sessionRunning) DisposeCurrentFingerprintService();
             }
         }
 
