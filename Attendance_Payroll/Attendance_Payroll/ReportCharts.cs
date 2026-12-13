@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using MySql.Data.MySqlClient;
@@ -728,7 +729,7 @@ namespace Attendance_Payroll
                         new ReportChartSeries { Name = "On time", BrushKey = "AccentBrush", Values = onTime },
                         new ReportChartSeries { Name = "Late", BrushKey = "WarnFgBrush", Values = late }
                     },
-                    Format = Count
+                    Format = ChartCount
                 });
             }
             catch (Exception ex) { ShowChartError(_repChartLeft, t1, ex); }
@@ -782,7 +783,7 @@ namespace Attendance_Payroll
                     Kind = ReportChartKind.Grouped,
                     Title = t1,
                     Labels = Enumerable.Range(0, weeks).Select(i => from.Date.AddDays(7 * i).ToString("MMM d")).ToArray(),
-                    Format = Count
+                    Format = ChartCount
                 };
                 for (int k = 0; k < top.Count; k++)
                 {
