@@ -331,6 +331,7 @@ namespace Attendance_Payroll
                     AttendancePanel.Visibility = Visibility.Visible;
                     CloseAttForm();
                     LoadAttendanceLogs();
+                    LoadAttendanceStats();
                     break;
 
                 case "Payroll":
@@ -2145,7 +2146,10 @@ namespace Attendance_Payroll
             => ReloadAttendanceFromFirstPage();
 
         private void BtnRefreshAtt_Click(object sender, RoutedEventArgs e)
-            => LoadAttendanceLogs();
+        {
+            LoadAttendanceLogs();
+            LoadAttendanceStats();
+        }
 
         private void TxtAttSearch_TextChanged(object sender, TextChangedEventArgs e)
         {

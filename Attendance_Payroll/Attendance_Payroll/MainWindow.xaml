@@ -1563,16 +1563,44 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- ── Left: list + toolbar ── -->
-                <Grid Grid.Column="0" Margin="28,20,16,20">
+                <Grid Grid.Column="0" Margin="4,18,4,4">
                     <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                         <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
 
+                    <UniformGrid Grid.Row="0" Rows="1" Columns="4" Margin="0,0,0,16">
+                        <Border Style="{StaticResource StatCardStyle}" Padding="20,14" Margin="0,0,8,0">
+                            <StackPanel>
+                                <TextBlock Text="Present today" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                                <TextBlock x:Name="AttStatPresent" Text="—" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource StatCardStyle}" Padding="20,14" Margin="8,0,8,0">
+                            <StackPanel>
+                                <TextBlock Text="Late today" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                                <TextBlock x:Name="AttStatLate" Text="—" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource WarnFgBrush}" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource StatCardStyle}" Padding="20,14" Margin="8,0,8,0">
+                            <StackPanel>
+                                <TextBlock Text="Absent today" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                                <TextBlock x:Name="AttStatAbsent" Text="—" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource StatCardStyle}" Padding="20,14" Margin="8,0,0,0">
+                            <StackPanel>
+                                <TextBlock Text="On leave today" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
+                                <TextBlock x:Name="AttStatOnLeave" Text="—" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource InfoFgBrush}" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+
                     <!-- Filter bar -->
-                    <StackPanel Grid.Row="0" Margin="0,0,0,10">
+                    <StackPanel Grid.Row="1" Margin="0,0,0,10">
                     <WrapPanel Margin="0,0,0,8">
                         <StackPanel Orientation="Horizontal" Margin="0,0,14,0">
 
@@ -1659,8 +1687,8 @@
                         </Grid.ColumnDefinitions>
 
                         <!-- Employee search -->
-                        <Border Grid.Column="0" Background="{DynamicResource CardAltBgBrush}" BorderBrush="{DynamicResource BorderBrush}"
-                                BorderThickness="1" CornerRadius="4" Margin="0,0,10,0">
+                        <Border Grid.Column="0" Background="{DynamicResource GlassBrush}" BorderBrush="{DynamicResource GlassEdgeBrush}"
+                                BorderThickness="1" CornerRadius="12" Margin="0,0,10,0">
                             <Grid>
                                 <StackPanel x:Name="AttSearchPlaceholder" Orientation="Horizontal" VerticalAlignment="Center"
                                             Margin="12,0" IsHitTestVisible="False">
@@ -1671,9 +1699,9 @@
                                 </StackPanel>
                                 <TextBox x:Name="txtAttSearch" Background="Transparent"
                                          Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12"
-                                         BorderThickness="0" Padding="10,0"
-                                         Height="36" VerticalContentAlignment="Center"
-                                         CaretBrush="White"
+                                         BorderThickness="0" Padding="12,0"
+                                         Height="40" VerticalContentAlignment="Center"
+                                         CaretBrush="{DynamicResource TextPrimaryBrush}"
                                          TextChanged="TxtAttSearch_TextChanged"
                                          GotFocus="TxtAttSearch_GotFocus"
                                          LostFocus="TxtAttSearch_LostFocus"/>
@@ -1682,7 +1710,7 @@
 
                         <!-- Log type filter -->
                         <ComboBox x:Name="cmbAttLogType" Grid.Column="1"
-                                  Height="36" Margin="0,0,10,0"
+                                  Height="40" Margin="0,0,10,0"
                                   Style="{StaticResource FormComboStyle}"
                                   SelectionChanged="AttFilter_SelectionChanged">
                             <ComboBoxItem Content="All Types" IsSelected="True"/>
@@ -1695,7 +1723,7 @@
 
                         <!-- Verification method filter -->
                         <ComboBox x:Name="cmbAttMethod" Grid.Column="2"
-                                  Height="36" Margin="0,0,10,0"
+                                  Height="40" Margin="0,0,10,0"
                                   Style="{StaticResource FormComboStyle}"
                                   SelectionChanged="AttFilter_SelectionChanged">
                             <ComboBoxItem Content="All Methods" IsSelected="True"/>
@@ -1703,31 +1731,40 @@
                             <ComboBoxItem Content="Manual"/>
                         </ComboBox>
 
-                        <Button Grid.Column="3" Content="↺  Refresh"
-                                Style="{StaticResource EmpActionBtn}"
-                                Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextMutedBrush}"
-                                Click="BtnRefreshAtt_Click"/>
+                        <Button Grid.Column="3" Style="{StaticResource EmpActionBtn}" Height="40"
+                                Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextSecondaryBrush}"
+                                Click="BtnRefreshAtt_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE72C;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBlock Text="Refresh" VerticalAlignment="Center"/>
+                                </StackPanel>
+                        </Button>
                     </Grid>
                     </StackPanel>
 
                     <!-- Action toolbar -->
-                    <WrapPanel Grid.Row="1" Margin="0,0,0,8">
-                        <Button x:Name="btnManualAtt" Content="✍  Manual Attendance"
-                                Style="{StaticResource EmpActionBtn}"
-                                Background="{DynamicResource AccentBrush}" Foreground="White"
-                                Margin="0,0,8,6"
-                                Click="BtnManualAttendance_Click"/>
-                        <Button x:Name="btnFingerprintReg" Content="🖐  Fingerprint Registration"
-                                Style="{StaticResource EmpActionBtn}"
-                                Background="{DynamicResource InfoBgBrush}" Foreground="{DynamicResource InfoFgBrush}"
-                                Margin="0,0,8,6"
-                                Click="BtnFingerprintRegistration_Click"/>
-                        <!-- Fix #4: Start Attendance opens overlay only — scanner does NOT auto-start -->
-                        <Button x:Name="btnStartAtt" Content="▶  Start Attendance"
-                                Style="{StaticResource EmpActionBtn}"
-                                Background="{DynamicResource OkBgBrush}" Foreground="{DynamicResource OkFgBrush}"
-                                Margin="0,0,20,6"
-                                Click="BtnStartAttendance_Click"/>
+                    <WrapPanel Grid.Row="2" Margin="0,0,0,8">
+                        <Button x:Name="btnStartAtt" Style="{StaticResource AccentButton}" Height="38" Padding="16,0"
+                                Margin="0,0,8,6" Click="BtnStartAttendance_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBlock Text="Start attendance" VerticalAlignment="Center"/>
+                                </StackPanel>
+                        </Button>
+                        <Button x:Name="btnFingerprintReg" Style="{StaticResource EmpActionBtn}"
+                                Margin="0,0,8,6" Click="BtnFingerprintRegistration_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE928;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBlock Text="Fingerprint registration" VerticalAlignment="Center"/>
+                                </StackPanel>
+                        </Button>
+                        <Button x:Name="btnManualAtt" Style="{StaticResource EmpActionBtn}"
+                                Margin="0,0,20,6" Click="BtnManualAttendance_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE70F;" FontFamily="Segoe MDL2 Assets" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                    <TextBlock Text="Manual attendance" VerticalAlignment="Center"/>
+                                </StackPanel>
+                        </Button>
 
                         <Rectangle Width="1" Height="24" Fill="{DynamicResource BorderBrush}" Margin="0,0,12,6"/>
 
@@ -1737,7 +1774,7 @@
                                 IsEnabled="False" Margin="0,0,8,6"
                                 Click="BtnEditLog_Click">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="✎" FontSize="13" VerticalAlignment="Center" Margin="0,1,6,0"/>
+                                <TextBlock Text="&#xE70F;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                 <TextBlock Text="Edit" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
@@ -1747,7 +1784,7 @@
                                 IsEnabled="False" Margin="0,0,8,6"
                                 Click="BtnDeleteLog_Click">
                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="✕" FontSize="13" VerticalAlignment="Center" Margin="0,1,6,0"/>
+                                <TextBlock Text="&#xE74D;" FontFamily="Segoe MDL2 Assets" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
                                 <TextBlock Text="Delete" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
@@ -1772,7 +1809,7 @@
                     </WrapPanel>
 
                     <!-- Attendance DataGrid -->
-                    <ContentControl Style="{StaticResource TableCard}" Grid.Row="2" Grid.RowSpan="2">
+                    <ContentControl Style="{StaticResource TableCard}" Grid.Row="3" Grid.RowSpan="2">
                     <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="*"/>
@@ -1787,8 +1824,8 @@
                               AlternatingRowBackground="{DynamicResource GridRowAltBgBrush}"
                               GridLinesVisibility="Horizontal"
                               HorizontalGridLinesBrush="{DynamicResource GridLineBrush}"
-                              ColumnHeaderHeight="38"
-                              RowHeight="40"
+                              ColumnHeaderHeight="42"
+                              RowHeight="52"
                               SelectionMode="Extended"
                               CanUserAddRows="False"
                               CanUserDeleteRows="False"
@@ -1811,8 +1848,25 @@
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
                             <DataGridTextColumn Header="LOG ID"       Binding="{Binding LogId}"              Width="70" Visibility="Collapsed" SortMemberPath="log_id"/>
-                            <DataGridTextColumn Header="EMPLOYEE ID"  Binding="{Binding EmployeeId}"         Width="115" SortMemberPath="employee_id"/>
-                            <DataGridTextColumn Header="NAME"         Binding="{Binding DisplayName}"        Width="*" MinWidth="150" SortMemberPath="full_name"/>
+                            <DataGridTemplateColumn Header="EMPLOYEE" Width="1.6*" MinWidth="200" SortMemberPath="full_name">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Border Width="30" Height="30" CornerRadius="9" Margin="0,0,10,0"
+                                                    Background="{DynamicResource DangerBgBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                                                <TextBlock Text="{Binding Initials}" FontSize="11" FontWeight="Bold"
+                                                           Foreground="{DynamicResource AccentTextBrush}"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding DisplayName}" FontSize="13" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Text="{Binding EmployeeId}" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                             <DataGridTemplateColumn Header="TYPE" Width="120" SortMemberPath="log_type">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
@@ -1894,7 +1948,7 @@
                     </StackPanel>
 
                     <!-- Status bar -->
-                    <Border Grid.Row="1" Background="{DynamicResource GridHeaderBgBrush}" Padding="12,8">
+                    <Border Grid.Row="1" Background="Transparent" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="16,10">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>

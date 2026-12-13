@@ -118,6 +118,17 @@ namespace Attendance_Payroll
         public string LogTimeStr => LogTime.ToString("HH:mm:ss");
         public string LogDateTimeStr => LogTime.ToString("yyyy-MM-dd HH:mm");
         public string DisplayName => !string.IsNullOrEmpty(EmployeeName) ? EmployeeName : EmployeeId;
+        public string Initials
+        {
+            get
+            {
+                var parts = (DisplayName ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length == 0) return "?";
+                string first = parts[0].Substring(0, 1);
+                string last = parts.Length > 1 ? parts[parts.Length - 1].Substring(0, 1) : "";
+                return (first + last).ToUpperInvariant();
+            }
+        }
 
         public string LogTypeDisplay
         {

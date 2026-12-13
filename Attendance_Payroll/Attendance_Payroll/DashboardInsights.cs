@@ -44,6 +44,23 @@ namespace Attendance_Payroll
         private int _ringLate;
         private int _ringActive;
 
+        private void LoadAttendanceStats()
+        {
+            DateTime today = DateTime.Today;
+            TimeSpan cutoff = ShiftCutoff();
+            Safe("Attendance page counts", () =>
+            {
+                using (var conn = DatabaseHelper.GetConnection())
+                {
+                    conn.Open();
+                    AttStatPresent.Text = PresentOn(conn, today).ToString(CultureInfo.InvariantCulture);
+                    AttStatLate.Text = LateOn(conn, today, cutoff).ToString(CultureInfo.InvariantCulture);
+                    AttStatAbsent.Text = AbsentOn(conn, today, true, cutoff).ToString(CultureInfo.InvariantCulture);
+                    AttStatOnLeave.Text = OnLeaveOn(conn, today).ToString(CultureInfo.InvariantCulture);
+                }
+            });
+        }
+
         private void UpdateAttendanceRing()
         {
             int active = Math.Max(0, _ringActive);
