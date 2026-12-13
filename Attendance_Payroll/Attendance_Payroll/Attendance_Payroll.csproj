@@ -156,6 +156,7 @@
     <Compile Include="PayrollWorkflow.cs" />
     <Compile Include="PayrollWorkflowPanel.cs" />
     <Compile Include="ReportCharts.cs" />
+    <Compile Include="ReportPdfExport.cs" />
     <Compile Include="PayslipWindow.cs" />
     <Compile Include="PrivacyPolicyWindow.xaml.cs">
       <DependentUpon>PrivacyPolicyWindow.xaml</DependentUpon>

@@ -440,7 +440,7 @@ namespace Attendance_Payroll
 
             var refresh = MakeReportButton("Refresh", 110, "GlassButton");
             refresh.Click += (s, e) => LoadReportsData();
-            var export = MakeReportButton("Export CSV", 120, "AccentButton");
+            var export = MakeReportButton("Export", 110, "AccentButton");
             export.Click += ExportCurrentReport_Click;
 
             var stack = new StackPanel();
@@ -1196,21 +1196,30 @@ namespace Attendance_Payroll
             var dialog = new SaveFileDialog
             {
                 Title = "Export Report",
-                Filter = "CSV File (*.csv)|*.csv",
-                DefaultExt = ".csv",
+                Filter = "PDF document with charts (*.pdf)|*.pdf|CSV file (*.csv)|*.csv",
+                FilterIndex = 1,
+                DefaultExt = ".pdf",
                 AddExtension = true,
-                FileName = _currentReport.FileName
+                FileName = Path.GetFileNameWithoutExtension(_currentReport.FileName ?? "Report")
             };
 
             if (dialog.ShowDialog(this) != true) return;
 
+            bool pdf = string.Equals(Path.GetExtension(dialog.FileName), ".pdf", StringComparison.OrdinalIgnoreCase);
             try
             {
-                File.WriteAllText(dialog.FileName, _currentReport.ToCsv(), new UTF8Encoding(true));
-                MessageBox.Show("Report exported successfully.", "Export Complete", MessageBoxButton.OK, MessageBoxImage.Information);
+                Mouse.OverrideCursor = Cursors.Wait;
+                if (pdf)
+                    ExportReportPdf(dialog.FileName);
+                else
+                    File.WriteAllText(dialog.FileName, _currentReport.ToCsv(), new UTF8Encoding(true));
+                Mouse.OverrideCursor = null;
+                MessageBox.Show("Report exported to " + Path.GetFileName(dialog.FileName) + ".", "Export Complete", MessageBoxButton.OK, MessageBoxImage.Information);
             }
             catch (Exception ex)
             {
+                Mouse.OverrideCursor = null;
+                Logger.Warn("Report export failed", ex);
                 MessageBox.Show("Error exporting report:\n\n" + ex.Message, "Export Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }

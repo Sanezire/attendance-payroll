@@ -41,6 +41,7 @@ namespace Attendance_Payroll
         private TextBlock[] _repCardLabels;
         private TextBlock[] _repCardValues;
         private TextBlock[] _repCardCaptions;
+        private readonly string[] _repCardValueBrushes = new string[4];
         private ReportChartHost _repChartLeft;
         private ReportChartHost _repChartRight;
         private StackPanel _repRangeChips;
@@ -227,6 +228,7 @@ namespace Attendance_Payroll
             _repCardLabels[index].Text = label;
             _repCardValues[index].Text = value;
             _repCardValues[index].SetResourceReference(TextBlock.ForegroundProperty, valueBrush);
+            _repCardValueBrushes[index] = valueBrush;
             _repCardCaptions[index].Text = caption ?? "";
         }
 
