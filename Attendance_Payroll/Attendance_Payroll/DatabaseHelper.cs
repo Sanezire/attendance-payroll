@@ -762,6 +762,48 @@ namespace Attendance_Payroll
             }
         }
 
+        public static int DeleteActivityLogs(IList<int> activityIds)
+        {
+            if (!IsCurrentUserAdmin())
+                throw new UnauthorizedAccessException("Only administrators can delete activity logs.");
+            if (activityIds == null || activityIds.Count == 0) return 0;
+
+            int deleted = 0;
+            using (var conn = GetConnection())
+            {
+                conn.Open();
+                using (var tx = conn.BeginTransaction())
+                {
+                    try
+                    {
+                        for (int start = 0; start < activityIds.Count; start += 200)
+                        {
+                            int count = Math.Min(200, activityIds.Count - start);
+                            var names = new List<string>();
+                            using (var cmd = new MySqlCommand { Connection = conn, Transaction = tx })
+                            {
+                                for (int i = 0; i < count; i++)
+                                {
+                                    string name = "@id" + i;
+                                    names.Add(name);
+                                    cmd.Parameters.AddWithValue(name, activityIds[start + i]);
+                                }
+                                cmd.CommandText = "DELETE FROM activity_logs WHERE activity_id IN (" + string.Join(",", names) + ")";
+                                deleted += cmd.ExecuteNonQuery();
+                            }
+                        }
+                        tx.Commit();
+                    }
+                    catch
+                    {
+                        tx.Rollback();
+                        throw;
+                    }
+                }
+            }
+            return deleted;
+        }
+
         public static int ClearAllActivityLogs()
         {
             if (!IsCurrentUserAdmin())

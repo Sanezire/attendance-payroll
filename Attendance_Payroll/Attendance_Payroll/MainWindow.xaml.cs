@@ -1270,10 +1270,11 @@ namespace Attendance_Payroll
             bool isAdmin = DatabaseHelper.IsCurrentUserAdmin();
             if (btnClearAllActivity != null)
             {
-                btnClearAllActivity.IsEnabled = isAdmin;
+                bool hasRows = (dgActivityLog?.ItemsSource as System.Collections.ICollection)?.Count > 0;
+                btnClearAllActivity.IsEnabled = isAdmin && hasRows;
                 btnClearAllActivity.ToolTip = isAdmin
-                    ? "Permanently delete all stored activity logs."
-                    : "Only administrators can clear all activity logs.";
+                    ? "Permanently delete the activity log entries currently shown, using the dates, type and search above."
+                    : "Only administrators can delete activity logs.";
             }
         }
 
@@ -1326,6 +1327,11 @@ namespace Attendance_Payroll
                 dgActivityLog.ItemsSource = logs;
                 ActivityLogCountLabel.Text =
                     $"{logs.Count} record{(logs.Count == 1 ? "" : "s")} shown (most recent first)";
+                if (btnClearAllActivity != null)
+                {
+                    btnClearAllActivity.Content = logs.Count == 0 ? "Delete shown" : $"Delete {logs.Count} shown";
+                    btnClearAllActivity.IsEnabled = logs.Count > 0 && DatabaseHelper.IsCurrentUserAdmin();
+                }
             }
             catch (Exception ex)
             {
@@ -1440,21 +1446,31 @@ namespace Attendance_Payroll
                 return;
             }
 
-            var confirm = MessageBox.Show(
-                "Permanently delete all stored activity log entries?\n\n" +
-                "This clears the full activity log table, not just the filtered rows shown here. " +
-                "This action cannot be undone.",
-                "Clear All Activity Logs",
-                MessageBoxButton.YesNo,
-                MessageBoxImage.Warning);
+            var shown = (dgActivityLog?.ItemsSource as IEnumerable<ActivityLogEntry>)?.ToList()
+                        ?? new List<ActivityLogEntry>();
+            if (shown.Count == 0)
+            {
+                MessageBox.Show("There are no activity log entries shown to delete.", "Nothing to Delete",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
 
-            if (confirm != MessageBoxResult.Yes) return;
+            string range = (actDateFrom?.SelectedDate?.ToString("MMM d, yyyy") ?? "the beginning") + " to " +
+                           (actDateTo?.SelectedDate?.ToString("MMM d, yyyy") ?? "today");
+            string message = $"Permanently delete the {shown.Count} activity log entr{(shown.Count == 1 ? "y" : "ies")} shown ({range}, current type and search)?\n\n" +
+                             "Entries outside these filters are kept. This can't be undone.";
+            bool confirmed = shown.Count > 20
+                ? TypedConfirmWindow.Ask(this, "Delete activity log entries", message, "DELETE", $"Delete {shown.Count}")
+                : MessageBox.Show(message, "Delete Activity Log Entries", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
+            if (!confirmed) return;
 
             try
             {
                 if (btnClearAllActivity != null) btnClearAllActivity.IsEnabled = false;
 
-                int deletedCount = DatabaseHelper.ClearAllActivityLogs();
+                int deletedCount = DatabaseHelper.DeleteActivityLogs(shown.Select(x => x.ActivityId).ToList());
+                DatabaseHelper.LogActivity("Activity Log Deleted",
+                    $"Deleted {deletedCount} activity log entr{(deletedCount == 1 ? "y" : "ies")} ({range}).");
                 _selectedActivityLog = null;
                 CloseActivityLogForm();
                 LoadActivityLogs();
@@ -1462,7 +1478,7 @@ namespace Attendance_Payroll
 
                 MessageBox.Show(
                     $"{deletedCount} activity log entr{(deletedCount == 1 ? "y" : "ies")} deleted.",
-                    "Activity Logs Cleared",
+                    "Activity Log Entries Deleted",
                     MessageBoxButton.OK,
                     MessageBoxImage.Information);
             }
@@ -1473,7 +1489,7 @@ namespace Attendance_Payroll
             }
             catch (Exception ex)
             {
-                MessageBox.Show("Error clearing activity logs:\n\n" + ex.Message,
+                MessageBox.Show("Error deleting activity log entries:\n\n" + ex.Message,
                     "Error", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally

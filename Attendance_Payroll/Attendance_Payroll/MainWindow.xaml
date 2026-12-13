@@ -2922,9 +2922,9 @@
                                     Background="{DynamicResource DangerBgBrush}" Foreground="{DynamicResource AccentTextBrush}"
                                     IsEnabled="False" Margin="0,0,8,0"
                                     Click="BtnDeleteActivity_Click"/>
-                            <Button x:Name="btnClearAllActivity" Content="Clear All Logs"
+                            <Button x:Name="btnClearAllActivity" Content="Delete shown"
                                     Style="{StaticResource EmpActionBtn}"
-                                    Height="40" Width="132" MinWidth="132" Padding="16,0" FontSize="13"
+                                    Height="40" MinWidth="132" Padding="16,0" FontSize="13"
                                     Background="{DynamicResource DangerBgBrush}" Foreground="{DynamicResource AccentTextBrush}"
                                     Click="BtnClearAllActivity_Click"/>
                         </StackPanel>

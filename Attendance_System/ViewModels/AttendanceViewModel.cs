@@ -413,6 +413,7 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
 
             StatusMessage = $"{Logs.Count} attendance record(s) loaded.";
             DeleteAllLogsCommand.RaiseCanExecuteChanged();
+            OnPropertyChanged(nameof(DeleteShownText));
         }
         catch (Exception ex)
         {
@@ -500,7 +501,7 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
             if (_isEditMode)
             {
                 _dataService.UpdateAttendanceLog(log);
-                _dataService.LogAttendanceActivity("Attendance Updated", $"Updated manual attendance log #{log.LogId}.");
+                _dataService.LogApprovedActivity("Attendance Updated", $"Updated manual attendance log #{log.LogId}.");
                 StatusMessage = "Attendance log updated.";
             }
             else
@@ -534,7 +535,7 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
         try
         {
             _dataService.DeleteAttendanceLog(SelectedLog.LogId);
-            _dataService.LogAttendanceActivity("Attendance Deleted", $"Deleted attendance log #{SelectedLog.LogId}.");
+            _dataService.LogApprovedActivity("Attendance Deleted", $"Deleted attendance log #{SelectedLog.LogId}.");
             StatusMessage = "Attendance log deleted.";
             Refresh();
         }
@@ -546,34 +547,41 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
 
     private async Task DeleteAllLogsAsync()
     {
-        if (Logs.Count == 0)
+        var ids = Logs.Select(l => l.LogId).ToList();
+        if (ids.Count == 0)
         {
-            StatusMessage = "There are no attendance logs to delete.";
+            StatusMessage = "There are no attendance logs shown to delete.";
             return;
         }
 
-        if (MessageBox.Show("Delete all attendance logs? This action cannot be undone.", "Delete All Attendance Logs",
-                MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
-        {
-            return;
-        }
+        var range = $"{FilterFrom?.ToString("MMM d, yyyy") ?? "the beginning"} to {FilterTo?.ToString("MMM d, yyyy") ?? "today"}";
+        var message = $"Delete the {ids.Count} attendance log{(ids.Count == 1 ? "" : "s")} shown ({range}, current type and search)?\n\n" +
+                      "Logs outside these filters are kept. This can't be undone.";
+        var owner = Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive) ?? Application.Current?.MainWindow;
+        var confirmed = ids.Count > 20
+            ? TypedConfirmWindow.Ask(owner, "Delete attendance logs", message, "DELETE", $"Delete {ids.Count}")
+            : MessageBox.Show(message, "Delete Attendance Logs", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
+        if (!confirmed) return;
 
-        if (!await AuthorizeAdminAsync("delete all attendance logs")) return;
+        if (!await AuthorizeAdminAsync("delete attendance logs")) return;
 
         try
         {
-            var deleted = _dataService.DeleteAllAttendanceLogs();
-            _dataService.LogAttendanceActivity("Attendance Logs Deleted", $"Deleted all attendance logs ({deleted} record(s)).");
-            StatusMessage = $"Deleted {deleted} attendance log(s).";
+            var deleted = _dataService.DeleteAttendanceLogs(ids);
+            _dataService.LogApprovedActivity("Attendance Logs Deleted",
+                $"Deleted {deleted} attendance log{(deleted == 1 ? "" : "s")} ({range}).");
+            StatusMessage = $"Deleted {deleted} attendance log{(deleted == 1 ? "" : "s")}.";
             SelectedLog = null;
             LiveLogs.Clear();
             Refresh();
         }
         catch (Exception ex)
         {
-            StatusMessage = "Delete all failed: " + ex.Message;
+            StatusMessage = "Delete failed: " + ex.Message;
         }
     }
+
+    public string DeleteShownText => Logs.Count == 0 ? "Delete shown" : $"Delete {Logs.Count} shown";
 
     private void CloseManualForm()
     {
@@ -866,7 +874,7 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            _dataService.LogAttendanceActivity("Fingerprint Registered",
+            _dataService.LogApprovedActivity("Fingerprint Registered",
                 $"Fingerprint enrolled for {target.EmployeeId} ({target.FullName}), {RequiredEnrollmentScans} scans combined.");
             Refresh();
             EnrollCountText = "Fingerprint registered";
@@ -894,12 +902,13 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
         EnrollStep = 0;
         EnrollCountText = "Already registered";
         ScannerStatus = $"This finger is already registered to {ownerName} ({duplicateOf}). Use a different finger, or remove it from that employee first.";
-        _dataService.LogAttendanceActivity("Fingerprint Duplicate Blocked",
+        _dataService.LogApprovedActivity("Fingerprint Duplicate Blocked",
             $"Registration for {target.EmployeeId} stopped: the finger matches {duplicateOf} ({ownerName}).");
     }
 
     private async Task<bool> AuthorizeAdminAsync(string operation)
     {
+        _dataService.ClearAuthorization();
         var feedback = "";
 
         while (true)
@@ -1120,7 +1129,7 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
                 ScannerStatus = "Could not remove the fingerprint. Please try again.";
                 return;
             }
-            _dataService.LogAttendanceActivity("Fingerprint Removed", $"Fingerprint removed for {target.EmployeeId} ({target.FullName}).");
+            _dataService.LogApprovedActivity("Fingerprint Removed", $"Fingerprint removed for {target.EmployeeId} ({target.FullName}).");
             EnrollImage = null;
             EnrollStep = 0;
             EnrollCountText = "";

@@ -643,7 +643,7 @@
                             <Button Grid.Column="2" Command="{Binding DeleteAllLogsCommand}" Style="{StaticResource QuietDangerButton}" Height="34">
                                 <StackPanel Orientation="Horizontal">
                                     <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconTrash}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                                    <TextBlock Text="Delete all logs" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding DeleteShownText}" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
                         </Grid>

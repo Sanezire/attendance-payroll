@@ -202,6 +202,32 @@ public sealed class AttendanceDataService
         return cmd.ExecuteNonQuery() > 0;
     }
 
+    public int DeleteAttendanceLogs(IReadOnlyList<long> logIds)
+    {
+        if (logIds.Count == 0) return 0;
+
+        using var conn = GetConnection();
+        conn.Open();
+        using var tx = conn.BeginTransaction();
+        var deleted = 0;
+        for (var start = 0; start < logIds.Count; start += 200)
+        {
+            var count = Math.Min(200, logIds.Count - start);
+            using var cmd = new MySqlCommand { Connection = conn, Transaction = tx };
+            var names = new List<string>();
+            for (var i = 0; i < count; i++)
+            {
+                var name = "@id" + i;
+                names.Add(name);
+                cmd.Parameters.AddWithValue(name, logIds[start + i]);
+            }
+            cmd.CommandText = "DELETE FROM attendance_logs WHERE log_id IN (" + string.Join(",", names) + ")";
+            deleted += cmd.ExecuteNonQuery();
+        }
+        tx.Commit();
+        return deleted;
+    }
+
     public int DeleteAllAttendanceLogs()
     {
         using var conn = GetConnection();
@@ -557,6 +583,43 @@ public sealed class AttendanceDataService
         }
     }
 
+    public int? LastAuthorizedUserId { get; private set; }
+    public string? LastAuthorizedUsername { get; private set; }
+
+    public void ClearAuthorization()
+    {
+        LastAuthorizedUserId = null;
+        LastAuthorizedUsername = null;
+    }
+
+    public void LogApprovedActivity(string type, string description)
+    {
+        if (LastAuthorizedUserId is null)
+        {
+            LogAttendanceActivity(type, description);
+            return;
+        }
+
+        try
+        {
+            using var conn = GetConnection();
+            conn.Open();
+
+            const string sql = @"
+                INSERT INTO activity_logs (user_id, employee_id, activity_type, description, ip_address, activity_time)
+                VALUES (@userId, NULL, @type, @description, '127.0.0.1', NOW())";
+
+            using var cmd = new MySqlCommand(sql, conn);
+            cmd.Parameters.AddWithValue("@userId", LastAuthorizedUserId.Value);
+            cmd.Parameters.AddWithValue("@type", type);
+            cmd.Parameters.AddWithValue("@description", $"{description} Approved by {LastAuthorizedUsername} on the attendance kiosk.");
+            cmd.ExecuteNonQuery();
+        }
+        catch
+        {
+        }
+    }
+
     public void LogAttendanceActivity(string type, string description)
     {
         try
@@ -581,6 +644,12 @@ public sealed class AttendanceDataService
 
     private void LogAuthorizationAttempt(string operation, bool success, int? userId, string? username, string method)
     {
+        if (success)
+        {
+            LastAuthorizedUserId = userId;
+            LastAuthorizedUsername = username;
+        }
+
         try
         {
             using var conn = GetConnection();
