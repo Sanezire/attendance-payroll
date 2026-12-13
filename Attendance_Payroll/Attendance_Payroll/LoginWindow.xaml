@@ -9,6 +9,80 @@
         FontFamily="{StaticResource AppFont}"
         Icon="pack://application:,,,/TTP.png">
 
+    <Window.Resources>
+        <Geometry x:Key="GeoUser">M12,4 A4,4 0 1 1 12,12 A4,4 0 1 1 12,4 Z M4,20 C4,16 8,14 12,14 C16,14 20,16 20,20</Geometry>
+        <Geometry x:Key="GeoLock">M7,10 H17 A2,2 0 0 1 19,12 V18 A2,2 0 0 1 17,20 H7 A2,2 0 0 1 5,18 V12 A2,2 0 0 1 7,10 Z M8,10 V7 A4,4 0 0 1 16,7 V10</Geometry>
+        <Geometry x:Key="GeoEye">M2,12 C4,8 7.5,5.5 12,5.5 C16.5,5.5 20,8 22,12 C20,16 16.5,18.5 12,18.5 C7.5,18.5 4,16 2,12 Z M12,9 A3,3 0 1 1 12,15 A3,3 0 1 1 12,9 Z</Geometry>
+        <Geometry x:Key="GeoPay">M5.5,6 H18.5 A2.5,2.5 0 0 1 21,8.5 V15.5 A2.5,2.5 0 0 1 18.5,18 H5.5 A2.5,2.5 0 0 1 3,15.5 V8.5 A2.5,2.5 0 0 1 5.5,6 Z M12,9.4 A2.6,2.6 0 1 1 12,14.6 A2.6,2.6 0 1 1 12,9.4 Z</Geometry>
+        <Geometry x:Key="GeoArrow">M5,12 H19 M13,6 L19,12 L13,18</Geometry>
+
+        <Style x:Key="SignInTab" TargetType="RadioButton">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="True"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd" Height="36" CornerRadius="10" BorderThickness="1"
+                                Background="Transparent" BorderBrush="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedRowBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.5"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="FieldIcon" TargetType="ContentControl" BasedOn="{StaticResource Icon}">
+            <Setter Property="Width" Value="16"/>
+            <Setter Property="Height" Value="16"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Margin" Value="14,0,0,0"/>
+            <Setter Property="Panel.ZIndex" Value="1"/>
+        </Style>
+
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="Margin" Value="0,18,0,6"/>
+        </Style>
+
+        <Style x:Key="FeatureRow" TargetType="Border">
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="Padding" Value="14,11"/>
+            <Setter Property="Margin" Value="0,0,0,10"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Background" Value="{DynamicResource HoverBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
+        </Style>
+
+        <Style x:Key="FeatureIconBox" TargetType="Border">
+            <Setter Property="Width" Value="34"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Background" Value="{DynamicResource SelectedRowBrush}"/>
+            <Setter Property="Margin" Value="0,0,12,0"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </Window.Resources>
+
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="0"
                       UseAeroCaptionButtons="False" CornerRadius="0"/>
@@ -41,195 +115,276 @@
             </StackPanel>
         </Grid>
 
-        <Grid Grid.Row="1">
+        <Grid Grid.Row="1" Margin="16">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="400"/>
                 <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Style="{StaticResource GlassCard}" CornerRadius="20" Margin="16,16,8,16" Padding="32,28">
-                <StackPanel VerticalAlignment="Center">
-                    <Grid Margin="0,0,0,32">
+            <Border Grid.Column="0" Style="{StaticResource GlassCard}" CornerRadius="22" Margin="0,0,8,0" Padding="32,30,32,26">
+                <DockPanel LastChildFill="False">
+                    <Grid DockPanel.Dock="Top">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Border Width="72" Height="52" CornerRadius="12" Background="White">
+                        <Border Width="64" Height="46" CornerRadius="12" Background="White">
                             <Image Source="/TTP.png" Stretch="Uniform" Margin="5" RenderOptions.BitmapScalingMode="HighQuality"/>
                         </Border>
                         <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="TTP Payroll" FontSize="18" FontWeight="SemiBold"
+                            <TextBlock Text="TTP Payroll" FontSize="15" FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextPrimaryBrush}"/>
-                            <TextBlock Text="TATS TEES AND PRINTS" FontSize="11" Margin="0,2,0,0"
+                            <TextBlock Text="Tats Tees and Prints" FontSize="12" Margin="0,1,0,0"
                                        Foreground="{DynamicResource TextMutedBrush}"/>
                         </StackPanel>
                     </Grid>
-                    <TextBlock Text="Attendance &amp;" Foreground="{DynamicResource TextPrimaryBrush}"
-                               FontSize="32" FontWeight="Bold" LineHeight="38"/>
-                    <TextBlock Text="Payroll System" Foreground="{DynamicResource AccentTextBrush}"
-                               FontSize="32" FontWeight="Bold" LineHeight="40" Margin="0,0,0,18"/>
-                    <Border Height="3" Width="60" CornerRadius="2" HorizontalAlignment="Left"
-                            Background="{DynamicResource AccentBrush}" Margin="0,0,0,22"/>
-                    <TextBlock Text="Streamline your workforce management with precision and ease. Secure, fast, and reliable."
-                               Foreground="{DynamicResource TextMutedBrush}" FontSize="13" TextWrapping="Wrap" LineHeight="22"/>
-                    <StackPanel Margin="0,28,0,0">
-                        <StackPanel.Resources>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
-                                <Setter Property="FontSize"   Value="12"/>
-                                <Setter Property="Margin"     Value="0,6,0,0"/>
-                            </Style>
-                        </StackPanel.Resources>
-                        <TextBlock><Run Foreground="{DynamicResource AccentTextBrush}" Text="▸  "/><Run Text="Biometric attendance tracking"/></TextBlock>
-                        <TextBlock><Run Foreground="{DynamicResource AccentTextBrush}" Text="▸  "/><Run Text="Automated payroll computation"/></TextBlock>
-                        <TextBlock><Run Foreground="{DynamicResource AccentTextBrush}" Text="▸  "/><Run Text="Leave &amp; holiday management"/></TextBlock>
-                        <TextBlock><Run Foreground="{DynamicResource AccentTextBrush}" Text="▸  "/><Run Text="Role-based access control"/></TextBlock>
+
+                    <StackPanel DockPanel.Dock="Top" Margin="0,40,0,0">
+                        <TextBlock Text="Attendance &amp;" FontSize="34" FontWeight="Bold" LineHeight="40"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        <TextBlock Text="Payroll" FontSize="34" FontWeight="Bold" LineHeight="40"
+                                   Foreground="{DynamicResource AccentTextBrush}"/>
+                        <TextBlock Text="Clock-ins, payslips and leave for the whole team, in one place."
+                                   FontSize="13.5" LineHeight="21" TextWrapping="Wrap" MaxWidth="300"
+                                   HorizontalAlignment="Left" Margin="0,12,0,0"
+                                   Foreground="{DynamicResource TextMutedBrush}"/>
                     </StackPanel>
-                </StackPanel>
-            </Border>
 
-            <Border Grid.Column="1" Style="{StaticResource CardIn}" CornerRadius="20" Margin="8,16,16,16">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel VerticalAlignment="Center" Margin="56,36,56,36">
-
-                        <TextBlock Text="Welcome back" Foreground="{DynamicResource TextPrimaryBrush}"
-                                   FontSize="28" FontWeight="Bold" Margin="0,0,0,4"/>
-                        <TextBlock Text="Sign in to your account to continue"
-                                   Foreground="{DynamicResource TextMutedBrush}" FontSize="13" Margin="0,0,0,28"/>
-
-                        <Border x:Name="ErrorBanner" Background="{DynamicResource DangerBgBrush}"
-                                BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,0,0,2"
-                                Padding="14,10" CornerRadius="8"
-                                Margin="0,0,0,20" Visibility="Collapsed">
-                            <TextBlock x:Name="ErrorText" Foreground="{DynamicResource AccentTextBrush}"
-                                       FontSize="12" TextWrapping="Wrap"/>
-                        </Border>
-
-                        <Border x:Name="SuccessBanner" Background="{DynamicResource OkBgBrush}"
-                                BorderBrush="{DynamicResource OkFgBrush}" BorderThickness="0,0,0,2"
-                                Padding="14,10" CornerRadius="8"
-                                Margin="0,0,0,20" Visibility="Collapsed">
-                            <TextBlock x:Name="SuccessText" Foreground="{DynamicResource OkFgBrush}"
-                                       FontSize="12" TextWrapping="Wrap"/>
-                        </Border>
-
-                        <TextBlock Text="USERNAME" Foreground="{DynamicResource TextMutedBrush}"
-                                   FontSize="11" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                        <TextBox x:Name="txtUsername" Height="44" Padding="12,10"
-                                 KeyDown="TxtInput_KeyDown"/>
-
-                        <TextBlock Text="PASSWORD" Foreground="{DynamicResource TextMutedBrush}"
-                                   FontSize="11" FontWeight="SemiBold" Margin="0,20,0,6"/>
-                        <Grid>
-                            <PasswordBox x:Name="txtPassword" Height="44" PasswordChar="●"
-                                         KeyDown="TxtInput_KeyDown"
-                                         Padding="12,10,44,10"/>
-                            <TextBox x:Name="txtPasswordVisible" Height="44"
-                                     Visibility="Collapsed"
-                                     KeyDown="TxtInput_KeyDown"
-                                     Padding="12,10,44,10"/>
-                            <Button x:Name="btnShowPwd"
-                                    Width="40" Height="28"
-                                    HorizontalAlignment="Right" VerticalAlignment="Center"
-                                    Margin="0,0,4,0" Background="Transparent"
-                                    BorderThickness="0" Foreground="{DynamicResource TextMutedBrush}"
-                                    FontSize="16" Cursor="Hand"
-                                    Click="BtnShowPwd_Click"
-                                    Panel.ZIndex="1">
-                                <Button.Template>
-                                    <ControlTemplate TargetType="Button">
-                                        <Border Background="Transparent" Padding="4">
-                                            <TextBlock x:Name="EyeIcon" Text="👁"
-                                                       Foreground="{TemplateBinding Foreground}"
-                                                       FontSize="{TemplateBinding FontSize}"
-                                                       HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center"/>
-                                        </Border>
-                                    </ControlTemplate>
-                                </Button.Template>
-                            </Button>
-                        </Grid>
-
-                        <CheckBox x:Name="chkRememberMe" Content="Remember me" Margin="0,16,0,0" FontSize="12"
-                                  Foreground="{DynamicResource TextMutedBrush}"
-                                  ToolTip="Skip signing in next time. Admin accounts are remembered for 1 hour."/>
-
-                        <Button x:Name="btnLogin" Content="SIGN IN"
-                                Style="{StaticResource AccentButton}" Height="46" FontSize="14"
-                                Margin="0,16,0,0" Click="BtnLogin_Click"/>
-
-                        <Grid Margin="0,22,0,16">
-                            <Rectangle Height="1" Fill="{DynamicResource LineBrush}"/>
-                            <Border Background="{DynamicResource AppBgBrush}" CornerRadius="6" HorizontalAlignment="Center" Padding="12,0">
-                                <TextBlock Text="OR" Foreground="{DynamicResource TextDimBrush}" FontSize="11"/>
-                            </Border>
-                        </Grid>
-
-                        <Border Style="{StaticResource GlassCardFlat}" CornerRadius="12" Padding="16,14">
-                            <StackPanel>
-                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                    <TextBlock Text="🖐" FontSize="18" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <StackPanel>
-                                        <TextBlock Text="BIOMETRIC SIGN-IN"
-                                                   Foreground="{DynamicResource TextMutedBrush}" FontSize="10" FontWeight="Bold"/>
-                                        <TextBlock x:Name="BioDeviceStatusText" Text="Checking reader…"
-                                                   Foreground="{DynamicResource TextPrimaryBrush}" FontSize="12" Margin="0,2,0,0"/>
-                                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Top" Margin="0,28,0,0">
+                        <Border Style="{StaticResource FeatureRow}">
+                            <StackPanel Orientation="Horizontal">
+                                <Border Style="{StaticResource FeatureIconBox}">
+                                    <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconFingerprint}"
+                                                    Foreground="{DynamicResource AccentTextBrush}"/>
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Fingerprint attendance" FontSize="13" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Text="Scan in, break, scan out" FontSize="11.5" Margin="0,1,0,0"
+                                               Foreground="{DynamicResource TextMutedBrush}"/>
                                 </StackPanel>
-
-                                <TextBlock x:Name="BioScanStatusText"
-                                           Text="Place your finger on the scanner after tapping Scan Fingerprint."
-                                           Foreground="{DynamicResource TextMutedBrush}" FontSize="11" TextWrapping="Wrap"
-                                           MinHeight="32" Margin="0,0,0,12"/>
-
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Button x:Name="btnScanFingerprint" Grid.Column="0"
-                                            Content="SCAN FINGERPRINT"
-                                            Style="{StaticResource AccentButton}"
-                                            Height="42" FontSize="12"
-                                            Click="BtnScanFingerprint_Click"/>
-                                    <Button x:Name="btnCancelBioScan" Grid.Column="1"
-                                            Content="Cancel"
-                                            Style="{StaticResource QuietDangerButton}"
-                                            Margin="12,0,0,0" Visibility="Collapsed"
-                                            Click="BtnCancelBioScan_Click"/>
-                                </Grid>
-
-                                <TextBlock Text="Password sign-in remains available if the scanner is busy or unavailable."
-                                           Foreground="{DynamicResource TextDimBrush}" FontSize="10" TextWrapping="Wrap"
-                                           Margin="0,10,0,0"/>
                             </StackPanel>
                         </Border>
+                        <Border Style="{StaticResource FeatureRow}">
+                            <StackPanel Orientation="Horizontal">
+                                <Border Style="{StaticResource FeatureIconBox}">
+                                    <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource GeoPay}"
+                                                    Foreground="{DynamicResource AccentTextBrush}"/>
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Payroll in a few clicks" FontSize="13" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Text="Semi-monthly, with contributions and tax" FontSize="11.5" Margin="0,1,0,0"
+                                               Foreground="{DynamicResource TextMutedBrush}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource FeatureRow}" Margin="0">
+                            <StackPanel Orientation="Horizontal">
+                                <Border Style="{StaticResource FeatureIconBox}">
+                                    <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconCalendar}"
+                                                    Foreground="{DynamicResource AccentTextBrush}"/>
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Leave and holidays" FontSize="13" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Text="Requests, approvals and balances" FontSize="11.5" Margin="0,1,0,0"
+                                               Foreground="{DynamicResource TextMutedBrush}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
 
-                        <Grid Margin="0,16,0,18">
-                            <Rectangle Height="1" Fill="{DynamicResource LineBrush}"/>
-                            <Border Background="{DynamicResource AppBgBrush}" CornerRadius="6" HorizontalAlignment="Center" Padding="12,0">
-                                <TextBlock Text="REGISTER" Foreground="{DynamicResource TextDimBrush}" FontSize="11"/>
+                    <Border DockPanel.Dock="Bottom" HorizontalAlignment="Left" Height="32" Padding="12,0"
+                            CornerRadius="10" BorderThickness="1"
+                            Background="{DynamicResource HoverBrush}" BorderBrush="{DynamicResource LineBrush}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource OkFgBrush}" Margin="0,0,8,0"
+                                     VerticalAlignment="Center"/>
+                            <TextBlock x:Name="LoginClock" FontSize="12" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        </StackPanel>
+                    </Border>
+                </DockPanel>
+            </Border>
+
+            <Border Grid.Column="1" Style="{StaticResource CardIn}" CornerRadius="22" Margin="8,0,0,0">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Width="380" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,28,0,24">
+                        <TextBlock Text="Welcome back" FontSize="28" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        <TextBlock Text="Sign in to continue to your dashboard." FontSize="13.5" Margin="0,4,0,0"
+                                   Foreground="{DynamicResource TextMutedBrush}"/>
+
+                        <Border x:Name="ErrorBanner" Visibility="Collapsed" Margin="0,18,0,0"
+                                Padding="14,10" CornerRadius="12" BorderThickness="1"
+                                Background="{DynamicResource DangerBgBrush}" BorderBrush="{DynamicResource AccentBrush}">
+                            <TextBlock x:Name="ErrorText" FontSize="12.5" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource AccentTextBrush}"/>
+                        </Border>
+                        <Border x:Name="SuccessBanner" Visibility="Collapsed" Margin="0,18,0,0"
+                                Padding="14,10" CornerRadius="12" BorderThickness="1"
+                                Background="{DynamicResource OkBgBrush}" BorderBrush="{DynamicResource OkFgBrush}">
+                            <TextBlock x:Name="SuccessText" FontSize="12.5" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource OkFgBrush}"/>
+                        </Border>
+
+                        <Border Margin="0,22,0,0" Padding="4" CornerRadius="14" BorderThickness="1"
+                                Background="{DynamicResource InputBgBrush}" BorderBrush="{DynamicResource LineBrush}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <RadioButton x:Name="tabPassword" GroupName="SignInMode" IsChecked="True"
+                                             Style="{StaticResource SignInTab}" Checked="SignInTab_Checked">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource GeoLock}"
+                                                        Width="15" Height="15" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                                        <TextBlock Text="Password" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="tabFingerprint" Grid.Column="1" GroupName="SignInMode"
+                                             Style="{StaticResource SignInTab}" Checked="SignInTab_Checked">
+                                    <StackPanel Orientation="Horizontal">
+                                        <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconFingerprint}"
+                                                        Width="15" Height="15" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                                        <TextBlock Text="Fingerprint" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </RadioButton>
+                            </Grid>
+                        </Border>
+
+                        <StackPanel x:Name="PasswordPanel">
+                            <TextBlock Text="Username" Style="{StaticResource FieldLabel}"/>
+                            <Grid>
+                                <TextBox x:Name="txtUsername" Height="46" Padding="40,0,12,0" FontSize="13.5"
+                                         KeyDown="TxtInput_KeyDown"/>
+                                <ContentControl Style="{StaticResource FieldIcon}" Tag="{StaticResource GeoUser}"/>
+                            </Grid>
+
+                            <TextBlock Text="Password" Style="{StaticResource FieldLabel}"/>
+                            <Grid>
+                                <PasswordBox x:Name="txtPassword" Height="46" Padding="40,0,46,0" FontSize="13.5"
+                                             PasswordChar="●" KeyDown="TxtInput_KeyDown"/>
+                                <TextBox x:Name="txtPasswordVisible" Height="46" Padding="40,0,46,0" FontSize="13.5"
+                                         Visibility="Collapsed" KeyDown="TxtInput_KeyDown"/>
+                                <ContentControl Style="{StaticResource FieldIcon}" Tag="{StaticResource GeoLock}"/>
+                                <Button x:Name="btnShowPwd" Width="36" Height="32" Margin="0,0,6,0"
+                                        HorizontalAlignment="Right" VerticalAlignment="Center" Cursor="Hand"
+                                        Foreground="{DynamicResource TextMutedBrush}" Panel.ZIndex="1"
+                                        ToolTip="Show or hide the password" Click="BtnShowPwd_Click">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="Bd" Background="Transparent" CornerRadius="8">
+                                                <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource GeoEye}"
+                                                                Width="17" Height="17" Foreground="{TemplateBinding Foreground}"/>
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </Grid>
+
+                            <DockPanel Margin="0,14,0,0">
+                                <TextBlock Text="Admins stay signed in for 1 hour" DockPanel.Dock="Right" FontSize="11.5"
+                                           VerticalAlignment="Center" Foreground="{DynamicResource TextSubtleBrush}"/>
+                                <CheckBox x:Name="chkRememberMe" Content="Remember me" FontSize="12.5"
+                                          VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"
+                                          ToolTip="Skip signing in next time. Admin accounts are remembered for 1 hour."/>
+                            </DockPanel>
+
+                            <Button x:Name="btnLogin" Style="{StaticResource AccentButton}" Height="46" FontSize="14"
+                                    Margin="0,20,0,0" Click="BtnLogin_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="LoginButtonText" Text="Sign in" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource GeoArrow}"
+                                                    Width="15" Height="15" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+
+                        <StackPanel x:Name="FingerprintPanel" Visibility="Collapsed">
+                            <Border Margin="0,16,0,0" Padding="20,18,20,16" CornerRadius="18" BorderThickness="1"
+                                    Background="{DynamicResource HoverBrush}" BorderBrush="{DynamicResource LineBrush}">
+                                <StackPanel>
+                                    <Grid Width="116" Height="116" HorizontalAlignment="Center">
+                                        <Ellipse Fill="{DynamicResource InputBgBrush}"/>
+                                        <Ellipse x:Name="BioScanRing" StrokeThickness="2.5" Stroke="{DynamicResource LineBrush}"/>
+                                        <Ellipse Margin="14" StrokeThickness="1" Stroke="{DynamicResource LineBrush}"/>
+                                        <ContentControl x:Name="BioScanIcon" Style="{StaticResource Icon}" Tag="{StaticResource IconFingerprint}"
+                                                        Width="58" Height="58" FontSize="1.4"
+                                                        Foreground="{DynamicResource TextMutedBrush}"/>
+                                    </Grid>
+                                    <Border x:Name="BioDeviceChip" HorizontalAlignment="Center" Margin="0,12,0,0"
+                                            Padding="10,4" CornerRadius="10" Background="{DynamicResource HoverBrush}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse x:Name="BioDeviceDot" Width="7" Height="7" Margin="0,0,7,0"
+                                                     VerticalAlignment="Center" Fill="{DynamicResource TextMutedBrush}"/>
+                                            <TextBlock x:Name="BioDeviceStatusText" Text="Checking reader…" FontSize="11.5"
+                                                       FontWeight="SemiBold" Foreground="{DynamicResource TextMutedBrush}"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBlock x:Name="BioScanStatusText"
+                                               Text="Place your finger on the scanner after selecting Scan fingerprint."
+                                               FontSize="12.5" LineHeight="19" TextWrapping="Wrap" TextAlignment="Center"
+                                               MinHeight="38" Margin="0,10,0,0"
+                                               Foreground="{DynamicResource TextMutedBrush}"/>
+                                    <TextBlock Text="Staff accounts only (Admin, HR, Manager, Payroll)."
+                                               FontSize="11.5" TextAlignment="Center" Margin="0,2,0,0"
+                                               Foreground="{DynamicResource TextSubtleBrush}"/>
+                                    <Grid Margin="0,14,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Button x:Name="btnScanFingerprint" Style="{StaticResource AccentButton}"
+                                                Height="44" Click="BtnScanFingerprint_Click">
+                                            <StackPanel Orientation="Horizontal">
+                                                <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconFingerprint}"
+                                                                Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center"
+                                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                                                <TextBlock Text="Scan fingerprint" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </Button>
+                                        <Button x:Name="btnCancelBioScan" Grid.Column="1" Content="Cancel"
+                                                Style="{StaticResource GlassButton}" Height="44" Padding="18,0"
+                                                Margin="8,0,0,0" Visibility="Collapsed"
+                                                Click="BtnCancelBioScan_Click"/>
+                                    </Grid>
+                                </StackPanel>
                             </Border>
-                        </Grid>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,14,0,0">
+                                <TextBlock Text="Scanner busy? Use your" FontSize="13" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextMutedBrush}"/>
+                                <Button Content="password" Style="{StaticResource QuietDangerButton}"
+                                        Height="28" Padding="6,0" FontSize="13" FontWeight="SemiBold"
+                                        Click="UsePassword_Click"/>
+                            </StackPanel>
+                        </StackPanel>
 
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                            <TextBlock Text="Don't have an account? "
-                                       Foreground="{DynamicResource TextMutedBrush}" FontSize="12" VerticalAlignment="Center"/>
+                        <StackPanel x:Name="CreateAccountRow" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0">
+                            <TextBlock Text="Don't have an account?" FontSize="13" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextMutedBrush}"/>
                             <Button Content="Create one" Style="{StaticResource QuietDangerButton}"
-                                    Height="28" Padding="8,0" FontSize="12"
+                                    Height="28" Padding="6,0" FontSize="13" FontWeight="SemiBold"
                                     Click="BtnRegister_Click"/>
                         </StackPanel>
 
-                        <Button Content="Privacy Policy"
-                                Style="{StaticResource QuietDangerButton}"
-                                Height="28" Padding="8,0" FontSize="12"
-                                HorizontalAlignment="Center"
-                                Margin="0,8,0,0"
-                                Click="BtnPrivacyPolicy_Click"/>
-
-                        <TextBlock Text="© 2025 Tats Tees and Prints. All rights reserved."
-                                   Foreground="{DynamicResource TextDimBrush}" FontSize="10"
-                                   HorizontalAlignment="Center" Margin="0,24,0,0"/>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,14,0,0">
+                            <Button Content="Privacy policy" Style="{StaticResource QuietButton}"
+                                    Height="26" Padding="8,0" FontSize="11.5"
+                                    Click="BtnPrivacyPolicy_Click"/>
+                            <TextBlock x:Name="CopyrightText" FontSize="11.5" VerticalAlignment="Center" Margin="8,0,0,0"
+                                       Foreground="{DynamicResource TextSubtleBrush}"/>
+                        </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
             </Border>

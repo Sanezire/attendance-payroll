@@ -16,7 +16,7 @@ namespace Attendance_Payroll
         private CancellationTokenSource _scanCts;
 
         private string _deviceStatus = "Checking reader…";
-        private string _scanStatus = "Place your finger on the scanner after tapping Scan Fingerprint.";
+        private string _scanStatus = "Place your finger on the scanner after selecting Scan fingerprint.";
         private bool _isScanning;
         private bool _canScan = true;
         private bool _hasStaffTemplates;
@@ -66,7 +66,7 @@ namespace Attendance_Payroll
         public BiometricLoginViewModel()
         {
             _service.StatusChanged += (_, msg) => ScanStatus = msg;
-            _service.ErrorOccurred += (_, msg) => ScanStatus = "⚠  " + msg;
+            _service.ErrorOccurred += (_, msg) => ScanStatus = msg;
         }
 
         public void RefreshReadiness()
@@ -95,7 +95,7 @@ namespace Attendance_Payroll
                 else if (readerDetected)
                 {
                     DeviceStatus = $"Reader detected · {templateCount} template(s)";
-                    ScanStatus = "Ready — tap Scan Fingerprint to sign in.";
+                    ScanStatus = "Ready. Select Scan fingerprint, then place your finger on the reader.";
                 }
                 else
                 {

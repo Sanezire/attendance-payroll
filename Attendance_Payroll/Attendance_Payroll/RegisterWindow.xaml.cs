@@ -133,21 +133,67 @@ namespace Attendance_Payroll
             var selected = cmbEmployeeId.SelectedItem as EmployeeRegistrationItem;
             if (selected == null)
             {
-                EmpNamePreview.Text       = "";
-                EmpNamePreview.Foreground = new SolidColorBrush(Color.FromRgb(0x88, 0x88, 0x88));
+                EmpCard.Visibility = Visibility.Collapsed;
                 return;
             }
 
-            if (selected.HasAccount)
+            EmpCard.Visibility = Visibility.Visible;
+            EmpInitials.Text = InitialsOf(selected.FullName);
+            EmpCardName.Text = selected.FullName;
+            EmpCardMeta.Text = selected.EmployeeId + "  \u00B7  " + selected.Position;
+            EmpNamePreview.Text = selected.HasAccount ? "Already has a login" : "No account yet";
+            EmpCardTag.SetResourceReference(Border.BackgroundProperty, selected.HasAccount ? "WarnBgBrush" : "OkBgBrush");
+            EmpNamePreview.SetResourceReference(TextBlock.ForegroundProperty, selected.HasAccount ? "WarnFgBrush" : "OkFgBrush");
+        }
+
+        private static string InitialsOf(string name)
+        {
+            var parts = (name ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0) return "?";
+            string first = parts[0].Substring(0, 1);
+            string last = parts.Length > 1 ? parts[parts.Length - 1].Substring(0, 1) : "";
+            return (first + last).ToUpperInvariant();
+        }
+
+        private void Password_Changed(object sender, RoutedEventArgs e)
+        {
+            string pw = txtPassword.Password ?? "";
+            int score = 0;
+            if (pw.Length >= 6) score++;
+            if (pw.Length >= 10) score++;
+            if (pw.Any(char.IsLetter) && pw.Any(char.IsDigit)) score++;
+            if (pw.Any(c => !char.IsLetterOrDigit(c)) || (pw.Any(char.IsUpper) && pw.Any(char.IsLower))) score++;
+            if (pw.Length < 6) score = Math.Min(score, 1);
+
+            string brush = score <= 1 ? "AccentBrush" : score == 2 ? "WarnFgBrush" : "OkFgBrush";
+            var bars = new[] { Meter1, Meter2, Meter3, Meter4 };
+            for (int i = 0; i < bars.Length; i++)
+                bars[i].SetResourceReference(Border.BackgroundProperty, pw.Length > 0 && i < Math.Max(1, score) ? brush : "LineBrush");
+
+            if (pw.Length == 0)
             {
-                EmpNamePreview.Text       = $"⚠  {selected.FullName} already has a system account.";
-                EmpNamePreview.Foreground = new SolidColorBrush(Color.FromRgb(0xFF, 0xAA, 0x00));
+                StrengthText.Text = "At least 6 characters.";
+                StrengthText.SetResourceReference(TextBlock.ForegroundProperty, "TextSubtleBrush");
             }
             else
             {
-                EmpNamePreview.Text       = $"✔  {selected.FullName}  —  {selected.Position}";
-                EmpNamePreview.Foreground = new SolidColorBrush(Color.FromRgb(0x44, 0xCC, 0x44));
+                StrengthText.Text = pw.Length < 6 ? "Too short. At least 6 characters."
+                    : score == 2 ? "Fair. Add numbers or symbols."
+                    : score == 3 ? "Good." : score >= 4 ? "Strong." : "Weak.";
+                StrengthText.SetResourceReference(TextBlock.ForegroundProperty, pw.Length < 6 ? "AccentTextBrush" : brush);
             }
+
+            string confirm = txtConfirmPassword.Password ?? "";
+            if (confirm.Length == 0)
+            {
+                MatchRow.Visibility = Visibility.Hidden;
+                return;
+            }
+            bool match = confirm == pw;
+            MatchRow.Visibility = Visibility.Visible;
+            MatchText.Text = match ? "Passwords match" : "Passwords don't match yet";
+            MatchIcon.Visibility = match ? Visibility.Visible : Visibility.Collapsed;
+            MatchText.SetResourceReference(TextBlock.ForegroundProperty, match ? "OkFgBrush" : "WarnFgBrush");
         }
 
         // ─────────────────────────────────────────
@@ -165,7 +211,7 @@ namespace Attendance_Payroll
             string username = txtUsername.Text.Trim();
             string password = txtPassword.Password;
             string confirm  = txtConfirmPassword.Password;
-            string role     = (cmbRole.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "Employee";
+            string role     = RolePanel.Children.OfType<RadioButton>().FirstOrDefault(r => r.IsChecked == true)?.Content?.ToString() ?? "Employee";
 
             // ── Validation ──────────────────────────
             if (string.IsNullOrWhiteSpace(employeeId))
@@ -266,7 +312,7 @@ namespace Attendance_Payroll
         // ─────────────────────────────────────────
         private void ShowError(string msg)
         {
-            ErrorText.Text         = "⚠  " + msg;
+            ErrorText.Text         = msg;
             ErrorBanner.Visibility = Visibility.Visible;
         }
 
@@ -281,9 +327,9 @@ namespace Attendance_Payroll
             txtUsername.IsEnabled        = enabled;
             txtPassword.IsEnabled        = enabled;
             txtConfirmPassword.IsEnabled = enabled;
-            cmbRole.IsEnabled            = enabled;
+            RolePanel.IsEnabled          = enabled;
             btnRegister.IsEnabled        = enabled;
-            btnRegister.Content          = enabled ? "CREATE ACCOUNT" : "CREATING…";
+            btnRegister.Content          = enabled ? "Create account" : "Creating…";
         }
     }
 }

@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace Attendance_Payroll
 {
@@ -13,6 +14,7 @@ namespace Attendance_Payroll
         private bool _passwordVisible;
         private readonly BiometricLoginViewModel _biometricLogin = new BiometricLoginViewModel();
         private bool _autoLogin;
+        private readonly DispatcherTimer _clock = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
 
         public LoginWindow()
         {
@@ -21,6 +23,10 @@ namespace Attendance_Payroll
             Loaded += LoginWindow_Loaded;
             Closing += LoginWindow_Closing;
             txtUsername.Focus();
+            CopyrightText.Text = "\u00A9 " + DateTime.Now.Year + " Tats Tees and Prints";
+            UpdateClock();
+            _clock.Tick += (s, e) => UpdateClock();
+            _clock.Start();
 
             _biometricLogin.PropertyChanged += BiometricLogin_PropertyChanged;
             _biometricLogin.LoginCompleted += BiometricLogin_LoginCompleted;
@@ -39,8 +45,42 @@ namespace Attendance_Payroll
             }
         }
 
+        private void UpdateClock()
+        {
+            LoginClock.Text = DateTime.Now.ToString("ddd, MMM d \u00B7 h:mm tt");
+        }
+
+        private void SignInTab_Checked(object sender, RoutedEventArgs e)
+        {
+            if (PasswordPanel == null || FingerprintPanel == null) return;
+            bool fingerprint = tabFingerprint.IsChecked == true;
+            PasswordPanel.Visibility = fingerprint ? Visibility.Collapsed : Visibility.Visible;
+            FingerprintPanel.Visibility = fingerprint ? Visibility.Visible : Visibility.Collapsed;
+            HideBanners();
+            if (fingerprint)
+            {
+                _biometricLogin.RefreshReadiness();
+                SyncBiometricUi();
+            }
+            else
+            {
+                if (_biometricLogin.CanCancelScan)
+                {
+                    _biometricLogin.CancelScan();
+                    SetFormEnabled(true);
+                }
+                txtUsername.Focus();
+            }
+        }
+
+        private void UsePassword_Click(object sender, RoutedEventArgs e)
+        {
+            tabPassword.IsChecked = true;
+        }
+
         private void LoginWindow_Closing(object sender, CancelEventArgs e)
         {
+            _clock.Stop();
             _biometricLogin.Dispose();
             FingerprintDeviceGate.ForceReleaseAll();
         }
@@ -52,11 +92,22 @@ namespace Attendance_Payroll
 
         private void SyncBiometricUi()
         {
-            BioDeviceStatusText.Text = _biometricLogin.DeviceStatus;
+            string device = _biometricLogin.DeviceStatus ?? "";
+            BioDeviceStatusText.Text = device;
             BioScanStatusText.Text = _biometricLogin.ScanStatus;
             btnScanFingerprint.IsEnabled = _biometricLogin.CanStartScan;
             btnCancelBioScan.Visibility = _biometricLogin.CanCancelScan
                 ? Visibility.Visible : Visibility.Collapsed;
+
+            bool checking = device.StartsWith("Checking", StringComparison.OrdinalIgnoreCase);
+            bool ready = _biometricLogin.CanStartScan || _biometricLogin.CanCancelScan;
+            string fg = checking ? "TextMutedBrush" : ready ? "OkFgBrush" : "WarnFgBrush";
+            string bg = checking ? "HoverBrush" : ready ? "OkBgBrush" : "WarnBgBrush";
+            BioDeviceChip.SetResourceReference(Border.BackgroundProperty, bg);
+            BioDeviceDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, fg);
+            BioDeviceStatusText.SetResourceReference(TextBlock.ForegroundProperty, fg);
+            BioScanRing.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, ready ? "AccentBrush" : "LineBrush");
+            BioScanIcon.SetResourceReference(Control.ForegroundProperty, ready ? "AccentTextBrush" : "TextMutedBrush");
         }
 
         private async void BtnScanFingerprint_Click(object sender, RoutedEventArgs e)
@@ -117,7 +168,7 @@ namespace Attendance_Payroll
                 txtPasswordVisible.Visibility = Visibility.Visible;
                 txtPasswordVisible.CaretIndex = txtPasswordVisible.Text.Length;
                 txtPasswordVisible.Focus();
-                btnShowPwd.Foreground = new SolidColorBrush(Color.FromRgb(0xCC, 0x1C, 0x1C));
+                btnShowPwd.SetResourceReference(ForegroundProperty, "AccentTextBrush");
             }
             else
             {
@@ -125,7 +176,7 @@ namespace Attendance_Payroll
                 txtPasswordVisible.Visibility = Visibility.Collapsed;
                 txtPassword.Visibility = Visibility.Visible;
                 txtPassword.Focus();
-                btnShowPwd.Foreground = new SolidColorBrush(Color.FromRgb(0x88, 0x88, 0x88));
+                btnShowPwd.SetResourceReference(ForegroundProperty, "TextMutedBrush");
             }
         }
 
@@ -253,7 +304,8 @@ namespace Attendance_Payroll
 
             if (result == true)
             {
-                ShowSuccess("Account created successfully! You can now sign in.");
+                ShowSuccess("Account created. You can sign in now.");
+                tabPassword.IsChecked = true;
                 txtUsername.Text = reg.CreatedUsername ?? string.Empty;
                 txtPassword.Clear();
                 txtPasswordVisible.Text = string.Empty;
@@ -271,14 +323,14 @@ namespace Attendance_Payroll
 
         private void ShowError(string msg)
         {
-            ErrorText.Text = "⚠  " + msg;
+            ErrorText.Text = msg;
             ErrorBanner.Visibility = Visibility.Visible;
             SuccessBanner.Visibility = Visibility.Collapsed;
         }
 
         private void ShowSuccess(string msg)
         {
-            SuccessText.Text = "✔  " + msg;
+            SuccessText.Text = msg;
             SuccessBanner.Visibility = Visibility.Visible;
             ErrorBanner.Visibility = Visibility.Collapsed;
         }
@@ -296,7 +348,9 @@ namespace Attendance_Payroll
             txtPasswordVisible.IsEnabled = enabled;
             btnShowPwd.IsEnabled = enabled;
             btnLogin.IsEnabled = enabled;
-            btnLogin.Content = enabled ? "SIGN IN" : "SIGNING IN…";
+            LoginButtonText.Text = enabled ? "Sign in" : "Signing in…";
+            tabPassword.IsEnabled = enabled;
+            tabFingerprint.IsEnabled = enabled;
             btnScanFingerprint.IsEnabled = enabled && _biometricLogin.CanStartScan;
         }
     }
