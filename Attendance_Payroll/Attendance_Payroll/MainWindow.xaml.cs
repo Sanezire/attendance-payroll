@@ -2728,6 +2728,11 @@ namespace Attendance_Payroll
                     return;
                 }
 
+                var otherTemplates = DatabaseHelper.GetAllBiometricTemplates()
+                    .Where(t => !string.Equals(t.EmployeeId, item.EmployeeId, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+                string duplicateOf = null;
+
                 // â”€â”€ 5-scan loop â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 while (_regScansDone < RequiredScans && !_regCts.IsCancellationRequested)
                 {
@@ -2763,6 +2768,10 @@ namespace Attendance_Payroll
                         continue;
                     }
 
+                    duplicateOf = FingerprintServiceFactory.FindMatchingEmployee(
+                        _fingerprintService, template, otherTemplates, item.EmployeeId);
+                    if (duplicateOf != null) break;
+
                     _regScansDone++;
                     _regScanSamples.Add(template);
 
@@ -2778,6 +2787,27 @@ namespace Attendance_Payroll
                         // Brief pause so the user can lift their finger
                         try { await Task.Delay(900, _regCts.Token); } catch { break; }
                     }
+                }
+
+                if (duplicateOf == null && !_regCts.IsCancellationRequested && _regScansDone >= RequiredScans)
+                {
+                    try
+                    {
+                        byte[] fused = await Task.Run(() =>
+                            FingerprintServiceFactory.CreateEnrollmentTemplate(_fingerprintService, _regScanSamples));
+                        duplicateOf = FingerprintServiceFactory.FindMatchingEmployee(
+                            _fingerprintService, fused, otherTemplates, item.EmployeeId);
+                    }
+                    catch (Exception checkEx)
+                    {
+                        Logger.Warn("Duplicate check on the fused fingerprint template failed", checkEx);
+                    }
+                }
+
+                if (duplicateOf != null)
+                {
+                    ShowDuplicateFingerprint(item, duplicateOf);
+                    return;
                 }
 
                 if (_regCts.IsCancellationRequested)
@@ -2878,6 +2908,32 @@ namespace Attendance_Payroll
                 UpdateFingerprintRegisterButtonState();
                 if (!_sessionRunning) DisposeCurrentFingerprintService();
             }
+        }
+
+        private void ShowDuplicateFingerprint(AttendanceEmployeeItem item, string ownerId)
+        {
+            string ownerName = ownerId;
+            try
+            {
+                var owner = DatabaseHelper.GetEmployeesForAttendance()
+                    .FirstOrDefault(x => string.Equals(x.EmployeeId, ownerId, StringComparison.OrdinalIgnoreCase));
+                if (owner != null) ownerName = owner.FullName;
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn("Could not look up the employee who owns a duplicate fingerprint", ex);
+            }
+
+            _regScanSamples?.Clear();
+            _regScansDone = 0;
+            UpdateFpSteps(0);
+            SetFpScanState("warn");
+            FpScanCountText.Text = "Already registered";
+            FpScanStatus.Text = $"This finger is already registered to {ownerName} ({ownerId}). " +
+                                "Use a different finger, or remove it from that employee first.";
+            FpFooterNote.Text = $"Nothing was saved for {item.FullName}.";
+            DatabaseHelper.LogActivity("Fingerprint Duplicate Blocked",
+                $"Registration for {item.EmployeeId} ({item.FullName}) stopped: the finger matches {ownerId} ({ownerName}).");
         }
 
         // Status relay for the registration panel (keeps UI responsive)

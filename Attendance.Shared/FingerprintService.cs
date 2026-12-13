@@ -427,6 +427,34 @@ namespace Attendance.Shared
         ///   → DataResult&lt;Fmd&gt;
         /// Fmd ctor confirmed: Fmd(byte[] data, int offset, string versionString)
         /// </remarks>
+        public static string FindMatchingEmployee(
+            byte[] fmdBytes, IEnumerable<(string EmployeeId, byte[] Template)> enrolled, string excludeEmployeeId)
+        {
+            if (fmdBytes == null || fmdBytes.Length == 0 || enrolled == null) return null;
+
+            DataResult<Fmd> probe = Importer.ImportFmd(fmdBytes, Constants.Formats.Fmd.ANSI, Constants.Formats.Fmd.ANSI);
+            if (probe.ResultCode != Constants.ResultCode.DP_SUCCESS) return null;
+
+            foreach (var (empId, templateBytes) in enrolled)
+            {
+                if (templateBytes == null || templateBytes.Length == 0) continue;
+                if (string.Equals(empId, excludeEmployeeId, StringComparison.OrdinalIgnoreCase)) continue;
+                try
+                {
+                    DataResult<Fmd> stored = Importer.ImportFmd(templateBytes, Constants.Formats.Fmd.ANSI, Constants.Formats.Fmd.ANSI);
+                    if (stored.ResultCode != Constants.ResultCode.DP_SUCCESS) continue;
+                    CompareResult cmp = Comparison.Compare(stored.Data, 0, probe.Data, 0);
+                    if (cmp.ResultCode == Constants.ResultCode.DP_SUCCESS && cmp.Score < VerifyThreshold)
+                        return empId;
+                }
+                catch (Exception ex)
+                {
+                    SharedLog.Warn("Skipping unreadable stored fingerprint template for employee " + empId, ex);
+                }
+            }
+            return null;
+        }
+
         public static byte[] CreateEnrollmentTemplate(List<byte[]> fmdSamples)
         {
             if (fmdSamples == null || fmdSamples.Count == 0)
@@ -501,6 +529,15 @@ namespace Attendance.Shared
         /// Routes enrollment template creation to the correct implementation
         /// depending on which service is active.
         /// </summary>
+        public static string FindMatchingEmployee(
+            IFingerprintService service, byte[] fmdBytes,
+            IEnumerable<(string EmployeeId, byte[] Template)> enrolled, string excludeEmployeeId)
+        {
+            if (service is DigitalPersonaFingerprintService)
+                return DigitalPersonaFingerprintService.FindMatchingEmployee(fmdBytes, enrolled, excludeEmployeeId);
+            return null;
+        }
+
         public static byte[] CreateEnrollmentTemplate(
             IFingerprintService service, List<byte[]> fmdSamples)
         {

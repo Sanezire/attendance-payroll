@@ -698,6 +698,21 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
             using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
             var template = await service.CaptureTemplateAsync(cts.Token);
 
+            var target = SelectedFingerprintEmployee;
+            var others = _dataService.GetAllBiometricTemplates()
+                .Where(t => !string.Equals(t.EmployeeId, target.EmployeeId, StringComparison.OrdinalIgnoreCase))
+                .Select(t => (t.EmployeeId, t.Template))
+                .ToList();
+            var duplicateOf = FingerprintServiceFactory.FindMatchingEmployee(service, template, others, target.EmployeeId);
+            if (duplicateOf != null)
+            {
+                var ownerName = Employees.FirstOrDefault(e => string.Equals(e.EmployeeId, duplicateOf, StringComparison.OrdinalIgnoreCase))?.FullName ?? duplicateOf;
+                ScannerStatus = $"This finger is already registered to {ownerName} ({duplicateOf}). Use a different finger, or remove it from that employee first.";
+                _dataService.LogAttendanceActivity("Fingerprint Duplicate Blocked",
+                    $"Registration for {target.EmployeeId} stopped: the finger matches {duplicateOf} ({ownerName}).");
+                return;
+            }
+
             _dataService.SaveBiometricTemplate(SelectedFingerprintEmployee.EmployeeId, template, 95);
             _dataService.LogAttendanceActivity("Fingerprint Registered", $"Fingerprint enrolled for {SelectedFingerprintEmployee.EmployeeId}.");
             ScannerStatus = "Fingerprint registered.";
