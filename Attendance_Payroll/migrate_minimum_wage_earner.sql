@@ -7,7 +7,7 @@
 -- Until it is run, every employee is treated as a regular (taxed) employee and
 -- ticking the box on the employee form shows a message asking for this script.
 
-USE `final_attendancepayrollsystem`;
+USE `attendance_payroll`;
 
 SET @db = DATABASE();
 

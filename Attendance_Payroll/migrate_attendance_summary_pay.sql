@@ -3,7 +3,7 @@
 -- SELECT/INSERT/UPDATE/DELETE. Safe to run more than once.
 -- Run this BEFORE processing payroll with the new version of the application.
 
-USE `final_attendancepayrollsystem`;
+USE `attendance_payroll`;
 
 SET @db = DATABASE();
 

@@ -11,7 +11,7 @@
 -- is widened, new registrations fail and legacy passwords simply stay plain text
 -- (login still works; the upgrade is skipped).
 
-USE `final_attendancepayrollsystem`;
+USE `attendance_payroll`;
 
 ALTER TABLE `system_users`
     MODIFY COLUMN `password` VARCHAR(100) NOT NULL;

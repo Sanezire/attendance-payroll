@@ -7,7 +7,7 @@
 -- Until it is run, payroll already uses these rates (the built-in defaults), but they cannot
 -- be changed in Settings. Saved rule versions pick up the defaults when the columns are added.
 
-USE `final_attendancepayrollsystem`;
+USE `attendance_payroll`;
 
 SET @db = DATABASE();
 

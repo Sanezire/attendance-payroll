@@ -3,7 +3,7 @@
 -- February 25, 2026 is a special working day, so it is removed from the holidays table.
 -- Local (city or province) holidays are not included.
 
-USE `final_attendancepayrollsystem`;
+USE `attendance_payroll`;
 
 INSERT INTO holidays (holiday_name, holiday_date, holiday_type, is_recurring)
 VALUES

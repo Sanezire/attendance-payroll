@@ -6,7 +6,7 @@
 -- so it does not matter whether migrate_attendance_summary_pay.sql was run before.
 -- Run this BEFORE processing payroll with the new version of the application.
 
-USE `final_attendancepayrollsystem`;
+USE `attendance_payroll`;
 
 SET @db = DATABASE();
 

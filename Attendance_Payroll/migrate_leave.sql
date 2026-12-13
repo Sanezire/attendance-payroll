@@ -7,7 +7,7 @@
 -- Until it is run, the Leave page still works with built-in leave types and default
 -- allowances; rejection reasons and per-employee allowances need this script.
 
-USE `final_attendancepayrollsystem`;
+USE `attendance_payroll`;
 
 SET @db = DATABASE();
 

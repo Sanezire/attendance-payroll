@@ -3,7 +3,7 @@
 -- because the app user ('ttp') only has SELECT/INSERT/UPDATE/DELETE.
 -- Safe to run more than once.
 
-USE `final_attendancepayrollsystem`;
+USE `attendance_payroll`;
 
 CREATE TABLE IF NOT EXISTS payroll_rules (
   rule_id                             int NOT NULL AUTO_INCREMENT,
