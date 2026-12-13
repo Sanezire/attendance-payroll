@@ -418,9 +418,6 @@ INSERT INTO `system_users` VALUES
 (10,'EMP00010','chieloo','$2a$12$B/PRJvdehcmWQyA38MyKzu1aH9W611AqeZnsfcLJ1AGPzBu34lNRq','Employee',1,'2026-12-10 17:31:56','2025-12-29 10:42:00','2026-12-10 17:31:56'),
 (11,'EMP00011','yvaan','$2a$12$HScV69mQgGG5qKWMiYDIHOmaeg7SkNoyl/eQ8J4F1Ip9r72UJJh.a','Employee',1,'2026-12-12 13:16:33','2026-06-27 15:03:12','2026-12-12 13:16:33');
 
-INSERT INTO `biometric_templates` VALUES
-(3,'EMP00001','Fingerprint',_binary 'FMR\0 20\0�\03��\0\0�&\0\0\0VD�wM�d@\���d@��1b��ڍa�7\0�_@\�\0ٙ[@\���X�\�\0�DW�Ya{W�w�zW�\��U@]\0�TA̐TA\Zf�T��k�S�y\0��QAR\0\�?Q��C�Q@��P�\Z\0K�P@o\0¥P�\�F�O@X\�tN�O,�MA\0��L����L�`�$L�hdJ����JAW\0�I��4�I@0>+G@AU%D@��D�h�zB��\�+A@B\"~A�Nfs@@b\"�@�T�u@�b-�?@���?@Q\0\�?�Tss>@Vkt=@l�y<A\�<Af4�;@T\0��:@��{:@F�8�ڍ8�\0\�8�\��37@N�w7@|\0]�7@n6\0Y\�u4\0�\0(3\0���2\00�2Zz?1\02\�q1\0\0\�g1\0.�t0l<�/x%�-\0\Z\0�,\0\0','1.0',90,'2026-03-15 06:23:35',NULL,1);
-
 INSERT INTO `payroll_periods` (`period_id`, `user_id`, `period_name`, `start_date`, `end_date`, `pay_date`, `status`, `created_at`, `updated_at`) VALUES
 (1,1,'January 1-15, 2026','2026-01-01','2026-01-15','2026-01-20','Locked','2026-01-02 09:37:15','2026-01-20 16:03:52'),
 (2,1,'January 16-31, 2026','2026-01-16','2026-01-31','2026-02-05','Locked','2026-01-14 09:05:54','2026-02-05 16:26:48'),
