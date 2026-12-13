@@ -107,7 +107,6 @@ namespace Attendance_Payroll
             InitializeComponent();
             WindowChromeSupport.Attach(this);
             TrySetIcon();
-            NormalizeSidebarIcons();
 
             _clockTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
             _clockTimer.Tick += (s, e) =>
@@ -129,28 +128,6 @@ namespace Attendance_Payroll
             {
                 Logger.Warn("Could not load main window icon", ex);
             }
-        }
-
-        private void NormalizeSidebarIcons()
-        {
-            SetNavIcon(btnDashboard, "\uE80F");
-            SetNavIcon(btnEmployees, "\uE716");
-            SetNavIcon(btnAttendance, "\uE8D4");
-            SetNavIcon(btnPayroll, "\uE8C7");
-            SetNavIcon(btnLeave, "\uE787");
-            SetNavIcon(btnReports, "\uE9D2");
-            SetNavIcon(btnSettings, "\uE713");
-            SetNavIcon(btnUsers, "\uE8D7");
-            SetNavIcon(btnLogout, "\uE830");
-        }
-
-        private static void SetNavIcon(Button button, string glyph)
-        {
-            var icon = FindFirstTextBlock(button?.Content as DependencyObject) ?? FindFirstTextBlock(button);
-            if (icon == null) return;
-
-            icon.Text = glyph;
-            icon.FontFamily = new FontFamily("Segoe MDL2 Assets");
         }
 
         private static TextBlock FindFirstTextBlock(DependencyObject root)
@@ -186,7 +163,7 @@ namespace Attendance_Payroll
 
             SidebarUsername.Text = fullName;
             SidebarRole.Text = role;
-            TopBarRole.Text = role;
+            TopBarInitials.Text = InitialsOf(fullName);
 
             string hour = DateTime.Now.Hour < 12 ? "Good morning" :
                           DateTime.Now.Hour < 17 ? "Good afternoon" : "Good evening";
@@ -250,6 +227,54 @@ namespace Attendance_Payroll
         // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
         //  Navigation
         // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+        private static string InitialsOf(string name)
+        {
+            var parts = (name ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0) return "?";
+            string first = parts[0].Substring(0, 1);
+            string last = parts.Length > 1 ? parts[parts.Length - 1].Substring(0, 1) : "";
+            return (first + last).ToUpperInvariant();
+        }
+
+        private void QuickActions_Click(object sender, RoutedEventArgs e)
+        {
+            QuickActionsPopup.IsOpen = !QuickActionsPopup.IsOpen;
+        }
+
+        private void QuickAction_Click(object sender, RoutedEventArgs e)
+        {
+            QuickActionsPopup.IsOpen = false;
+            string action = (sender as Button)?.Tag as string;
+            try
+            {
+                switch (action)
+                {
+                    case "AddEmployee":
+                        NavigateTo("Employees");
+                        BtnAddEmployee_Click(btnAddEmp, new RoutedEventArgs());
+                        break;
+                    case "ManualAttendance":
+                        NavigateTo("Attendance");
+                        BtnManualAttendance_Click(btnManualAtt, new RoutedEventArgs());
+                        break;
+                    case "Payroll":
+                        NavigateTo("Payroll");
+                        break;
+                    case "LeaveRequest":
+                        NavigateTo("Leave");
+                        OpenLeaveForm(LeaveFormMode.New, null);
+                        break;
+                    case "Reports":
+                        NavigateTo("Reports");
+                        break;
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn("Quick action failed: " + action, ex);
+            }
+        }
+
         private void NavButton_Click(object sender, RoutedEventArgs e)
         {
             if (sender is Button btn) NavigateTo(btn.Tag?.ToString());

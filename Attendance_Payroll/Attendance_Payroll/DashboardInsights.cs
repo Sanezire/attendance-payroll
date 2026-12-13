@@ -40,6 +40,133 @@ namespace Attendance_Payroll
     public partial class MainWindow
     {
         private int _dashRange = 1;
+        private int _ringPresent;
+        private int _ringLate;
+        private int _ringActive;
+
+        private void UpdateAttendanceRing()
+        {
+            int active = Math.Max(0, _ringActive);
+            int late = Math.Min(Math.Max(0, _ringLate), Math.Max(0, _ringPresent));
+            int onTime = Math.Max(0, _ringPresent - late);
+            if (active == 0)
+            {
+                AttendanceRingPct.Text = "—";
+                AttendanceRingArc.Data = null;
+                AttendanceRingLate.Data = null;
+                HeroSummary.Text = "No active employees yet.";
+                return;
+            }
+            double onFrac = Math.Min(1.0, (double)onTime / active);
+            double lateFrac = Math.Min(1.0 - onFrac, (double)late / active);
+            AttendanceRingPct.Text = ((int)Math.Round(100.0 * _ringPresent / active)).ToString(CultureInfo.InvariantCulture) + "%";
+            AttendanceRingArc.Data = RingArc(0.0, onFrac);
+            AttendanceRingLate.Data = RingArc(onFrac, lateFrac);
+            HeroSummary.Text = _ringPresent.ToString(CultureInfo.InvariantCulture) + " of " + active.ToString(CultureInfo.InvariantCulture)
+                               + (active == 1 ? " active employee has" : " active employees have") + " clocked in.";
+        }
+
+        private static System.Windows.Media.Geometry RingArc(double startFrac, double sweepFrac)
+        {
+            if (sweepFrac <= 0.001) return null;
+            const double r = 63;
+            const double c = 75;
+            if (sweepFrac >= 0.999)
+                return new System.Windows.Media.EllipseGeometry(new Point(c, c), r, r);
+            double a0 = startFrac * 2 * Math.PI - Math.PI / 2;
+            double a1 = (startFrac + sweepFrac) * 2 * Math.PI - Math.PI / 2;
+            var p0 = new Point(c + r * Math.Cos(a0), c + r * Math.Sin(a0));
+            var p1 = new Point(c + r * Math.Cos(a1), c + r * Math.Sin(a1));
+            var fig = new System.Windows.Media.PathFigure { StartPoint = p0, IsClosed = false, IsFilled = false };
+            fig.Segments.Add(new System.Windows.Media.ArcSegment(p1, new Size(r, r), 0, sweepFrac > 0.5,
+                System.Windows.Media.SweepDirection.Clockwise, true));
+            var geo = new System.Windows.Media.PathGeometry();
+            geo.Figures.Add(fig);
+            return geo;
+        }
+
+        public sealed class PayrollStatusItem
+        {
+            public string Title { get; set; }
+            public string Stage { get; set; }
+            public string Detail { get; set; }
+        }
+
+        private void LoadNextPayroll()
+        {
+            using (var conn = DatabaseHelper.GetConnection())
+            {
+                conn.Open();
+                const string sql = @"
+                    SELECT pp.period_name, CAST(pp.pay_date AS CHAR) AS pay_txt, pp.status,
+                           (SELECT COUNT(*) FROM payroll_calculations pc WHERE pc.period_id = pp.period_id) AS processed
+                    FROM   payroll_periods pp
+                    WHERE  pp.pay_date >= CURDATE()
+                    ORDER  BY pp.pay_date, pp.period_id
+                    LIMIT  1";
+                using (var cmd = new MySqlCommand(sql, conn))
+                using (var r = cmd.ExecuteReader())
+                {
+                    if (r.Read())
+                    {
+                        DateTime pay;
+                        DateTime.TryParse(Convert.ToString(r["pay_txt"]), out pay);
+                        int processed = Convert.ToInt32(r["processed"]);
+                        int days = (pay.Date - DateTime.Today).Days;
+                        StatNextPayroll.Text = pay.ToString("MMM d");
+                        string when = days == 0 ? "today" : days == 1 ? "tomorrow" : "in " + days + " days";
+                        StatNextPayrollSub.Text = Convert.ToString(r["period_name"]) + "  ·  " + when + "  ·  "
+                                                  + (processed > 0 ? processed + " processed" : "not processed yet");
+                        return;
+                    }
+                }
+            }
+            DateTime today = DateTime.Today;
+            DateTime cut = today.Day <= 15 ? new DateTime(today.Year, today.Month, 15)
+                                           : new DateTime(today.Year, today.Month, DateTime.DaysInMonth(today.Year, today.Month));
+            StatNextPayroll.Text = cut.ToString("MMM d");
+            StatNextPayrollSub.Text = "Next cut-off  ·  no pay period set up yet";
+        }
+
+        private void LoadPayrollStatus()
+        {
+            var items = new List<PayrollStatusItem>();
+            using (var conn = DatabaseHelper.GetConnection())
+            {
+                conn.Open();
+                const string sql = @"
+                    SELECT pp.period_name, pp.status, CAST(pp.pay_date AS CHAR) AS pay_txt,
+                           COUNT(pc.payroll_id) AS processed, COALESCE(SUM(pc.net_pay), 0) AS net
+                    FROM   payroll_periods pp
+                    LEFT JOIN payroll_calculations pc ON pc.period_id = pp.period_id
+                    GROUP  BY pp.period_id, pp.period_name, pp.status, pp.pay_date, pp.end_date
+                    ORDER  BY pp.end_date DESC, pp.period_id DESC
+                    LIMIT  3";
+                using (var cmd = new MySqlCommand(sql, conn))
+                using (var r = cmd.ExecuteReader())
+                {
+                    while (r.Read())
+                    {
+                        int processed = Convert.ToInt32(r["processed"]);
+                        decimal net = Convert.ToDecimal(r["net"]);
+                        DateTime pay;
+                        bool hasPay = DateTime.TryParse(Convert.ToString(r["pay_txt"]), out pay) && pay.Year > 1900;
+                        string detail = processed == 0
+                            ? "Not processed yet"
+                            : processed + (processed == 1 ? " employee" : " employees") + "  ·  \u20B1" + net.ToString("N2", CultureInfo.InvariantCulture) + " net";
+                        if (hasPay) detail += "  ·  pay date " + pay.ToString("MMM d");
+                        items.Add(new PayrollStatusItem
+                        {
+                            Title = Convert.ToString(r["period_name"]),
+                            Stage = PayrollWorkflow.ToStage(Convert.ToString(r["status"])),
+                            Detail = detail
+                        });
+                    }
+                }
+            }
+            PayrollStatusList.ItemsSource = items;
+            PayrollStatusEmpty.Visibility = items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
 
         private const string NoClockInFilter = @"
             e.is_active = 1
@@ -88,6 +215,8 @@ namespace Attendance_Payroll
             Safe("Dashboard needs attention", LoadAttention);
             Safe("Dashboard presence", LoadPresence);
             Safe("Dashboard upcoming", LoadUpcoming);
+            Safe("Dashboard next payroll", LoadNextPayroll);
+            Safe("Dashboard payroll status", LoadPayrollStatus);
         }
 
         private static bool IsWorkday(MySqlConnection conn, DateTime day)
@@ -193,6 +322,19 @@ namespace Attendance_Payroll
                     int now = CountOf(conn, "SELECT COUNT(*) FROM leave_applications WHERE status = 'Pending'");
                     int before = CountOf(conn, "SELECT COUNT(*) FROM leave_applications WHERE DATE(created_at) < CURDATE() AND (status = 'Pending' OR DATE(updated_at) = CURDATE())");
                     SetTrend(StatLeaveTrend, now, before, -1);
+                    StatLeave.Text = now.ToString(CultureInfo.InvariantCulture);
+                    NavLeaveBadgeText.Text = now > 99 ? "99+" : now.ToString(CultureInfo.InvariantCulture);
+                    NavLeaveBadge.Visibility = now > 0 ? Visibility.Visible : Visibility.Collapsed;
+                    if (now > 0)
+                    {
+                        PendingLeaveCard.SetResourceReference(Border.BorderBrushProperty, "AccentBrush");
+                        StatLeave.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextBrush");
+                    }
+                    else
+                    {
+                        PendingLeaveCard.ClearValue(Border.BorderBrushProperty);
+                        StatLeave.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
+                    }
                 }
             });
 
@@ -214,17 +356,12 @@ namespace Attendance_Payroll
                     conn.Open();
                     int present = PresentOn(conn, today);
                     int before = PresentOn(conn, yesterday);
-                    StatPresent.Inlines.Clear();
-                    StatPresent.Inlines.Add(new System.Windows.Documents.Run(present.ToString(CultureInfo.InvariantCulture)));
-                    var of = new System.Windows.Documents.Run(" of " + active.ToString(CultureInfo.InvariantCulture))
-                    {
-                        FontSize = 16,
-                        FontWeight = FontWeights.Normal
-                    };
-                    of.SetResourceReference(System.Windows.Documents.TextElement.ForegroundProperty, "TextMutedBrush");
-                    StatPresent.Inlines.Add(of);
+                    StatPresent.Text = present.ToString(CultureInfo.InvariantCulture);
                     int pct = active > 0 ? (int)Math.Round(100.0 * present / active) : 0;
                     StatPresentSub.Text = pct.ToString(CultureInfo.InvariantCulture) + "% attendance";
+                    _ringPresent = present;
+                    _ringActive = active;
+                    UpdateAttendanceRing();
                     SetTrend(StatPresentTrend, present, before, 1);
                 }
             });
@@ -237,6 +374,8 @@ namespace Attendance_Payroll
                     int now = LateOn(conn, today, cutoff);
                     int before = LateOn(conn, yesterday, cutoff);
                     StatLate.Text = now.ToString(CultureInfo.InvariantCulture);
+                    _ringLate = now;
+                    UpdateAttendanceRing();
                     SetTrend(StatLateTrend, now, before, -1);
                 }
             });
@@ -605,12 +744,12 @@ namespace Attendance_Payroll
 
         private string AttendanceRangeTitle()
         {
-            return _dashRange == 0 ? "ATTENDANCE · TODAY BY HOUR" : _dashRange == 2 ? "ATTENDANCE · THIS MONTH BY WEEK" : "ATTENDANCE · LAST 7 DAYS";
+            return _dashRange == 0 ? "Attendance · today by hour" : _dashRange == 2 ? "Attendance · this month by week" : "Attendance · last 7 days";
         }
 
         private string PayrollRangeTitle()
         {
-            return _dashRange == 0 ? "NET PAY · PERIOD COVERING TODAY" : _dashRange == 2 ? "NET PAY · PERIODS THIS MONTH" : "NET PAY · LAST 6 PERIODS";
+            return _dashRange == 0 ? "Net pay · period covering today" : _dashRange == 2 ? "Net pay · periods this month" : "Net pay · last 6 periods";
         }
 
         private List<ChartBar> ReadAttendanceBarsForRange()

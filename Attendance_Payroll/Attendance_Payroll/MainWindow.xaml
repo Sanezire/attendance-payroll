@@ -18,28 +18,90 @@
 
     <Window.Resources>
 
-        <Style x:Key="NavButtonStyle" TargetType="Button" BasedOn="{StaticResource QuietButton}">
+        <Style x:Key="NavButtonStyle" TargetType="Button">
             <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
-            <Setter Property="FontWeight" Value="Normal"/>
-            <Setter Property="Height" Value="40"/>
-            <Setter Property="Padding" Value="16,0"/>
-            <Setter Property="Margin" Value="0,0,0,2"/>
-        </Style>
-
-        <Style x:Key="NavButtonActiveStyle" TargetType="Button" BasedOn="{StaticResource NavButtonStyle}">
-            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
-            <Setter Property="Background" Value="{DynamicResource NavActiveBgBrush}"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Width" Value="48"/>
+            <Setter Property="Height" Value="48"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="ToolTipService.Placement" Value="Right"/>
+            <Setter Property="ToolTipService.InitialShowDelay" Value="250"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border Background="{TemplateBinding Background}" CornerRadius="8">
-                            <Grid>
-                                <Border Width="3" Height="16" CornerRadius="2" HorizontalAlignment="Left" VerticalAlignment="Center"
-                                        Background="{DynamicResource AccentBrush}"/>
-                                <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                            </Grid>
+                        <Border x:Name="Box" CornerRadius="14" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="NavButtonActiveStyle" TargetType="Button" BasedOn="{StaticResource NavButtonStyle}">
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+            <Setter Property="Background" Value="{DynamicResource DangerBgBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+        </Style>
+
+        <Style x:Key="NavGlyph" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="18"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+            <Setter Property="Foreground" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+        </Style>
+
+        <Style x:Key="DashTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <Style x:Key="DashCard" TargetType="Border" BasedOn="{StaticResource CardIn}">
+            <Setter Property="CornerRadius" Value="18"/>
+            <Setter Property="Padding" Value="22,20"/>
+        </Style>
+
+        <Style x:Key="HeroTile" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource HoverBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="14,10"/>
+        </Style>
+
+        <Style x:Key="QuickActionItem" TargetType="Button">
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Height" Value="38"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Box" CornerRadius="9" Background="{TemplateBinding Background}" Padding="10,0">
+                            <ContentPresenter HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -244,7 +306,7 @@
         </Style>
 
         <Style x:Key="StatCardStyle" TargetType="Border" BasedOn="{StaticResource CardIn}">
-            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="CornerRadius" Value="18"/>
             <Setter Property="Padding" Value="22,18"/>
         </Style>
 
@@ -395,117 +457,77 @@
 
         <Grid Grid.Row="1">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="264"/>
+            <ColumnDefinition Width="96"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
-        <Border x:Name="SidebarBorder" Grid.Column="0" Style="{StaticResource GlassCard}" CornerRadius="20" Margin="16" Padding="14">
+        <Border x:Name="SidebarBorder" Grid.Column="0" Style="{StaticResource GlassCard}" CornerRadius="22" Margin="16,16,8,16" Padding="0,14">
             <DockPanel>
-                <Grid DockPanel.Dock="Top" Margin="6,6,6,22">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <Border Width="56" Height="40" CornerRadius="10" Background="White">
-                        <Image Source="/TTP.png" Stretch="Uniform" Margin="4"
-                               RenderOptions.BitmapScalingMode="HighQuality"/>
-                    </Border>
-                    <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                        <TextBlock Text="TTP Payroll" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                        <TextBlock Text="Admin console" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"/>
-                    </StackPanel>
-                </Grid>
-
-                <Button x:Name="btnLogout" DockPanel.Dock="Bottom" Style="{StaticResource NavButtonStyle}"
-                        Click="BtnLogout_Click">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="⇠" FontSize="16" Margin="0,0,12,0"
-                                   VerticalAlignment="Center" Foreground="{DynamicResource AccentTextBrush}"/>
-                        <TextBlock Text="Logout" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Button>
-
-                <Border DockPanel.Dock="Bottom" Background="{DynamicResource HoverBrush}" CornerRadius="12"
-                        Padding="14" Margin="0,0,0,10">
-                    <StackPanel>
-                        <TextBlock x:Name="SidebarUsername" Text="Loading…"
-                                   Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13" FontWeight="SemiBold"
-                                   TextTrimming="CharacterEllipsis"/>
-                        <TextBlock x:Name="SidebarRole" Text=""
-                                   Foreground="{DynamicResource AccentTextBrush}" FontSize="12" Margin="0,4,0,0"/>
-                    </StackPanel>
+                <Border DockPanel.Dock="Top" Width="52" Height="38" CornerRadius="11" Background="White" Margin="0,2,0,22"
+                        HorizontalAlignment="Center" ToolTip="TTP Payroll - admin console">
+                    <Image Source="/TTP.png" Stretch="Uniform" Margin="4" RenderOptions.BitmapScalingMode="HighQuality"/>
                 </Border>
 
+                    <Button x:Name="btnLogout" Style="{StaticResource NavButtonStyle}" Click="BtnLogout_Click" DockPanel.Dock="Bottom" ToolTip="Log out">
+                        <Grid Width="48" Height="48">
+                            <TextBlock Text="&#xE7E8;" Style="{StaticResource NavGlyph}"/>
+                        </Grid>
+                    </Button>
+                    <Button x:Name="btnSettings" Style="{StaticResource NavButtonStyle}" Click="NavButton_Click" Tag="Settings" DockPanel.Dock="Bottom" ToolTip="Settings">
+                        <Grid Width="48" Height="48">
+                            <TextBlock Text="&#xE713;" Style="{StaticResource NavGlyph}"/>
+                        </Grid>
+                    </Button>
+                <Border DockPanel.Dock="Bottom" Height="1" Width="40" Margin="0,4,0,10" Background="{DynamicResource LineBrush}"/>
+
                 <StackPanel DockPanel.Dock="Top">
-                    <TextBlock Text="MAIN MENU" Foreground="{DynamicResource TextMutedBrush}"
-                               FontSize="10" FontWeight="Bold" Margin="16,0,0,8"/>
-
-                    <Button x:Name="btnDashboard" Style="{StaticResource NavButtonActiveStyle}"
-                            Click="NavButton_Click" Tag="Dashboard">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="⬛" FontSize="14" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="Dashboard" VerticalAlignment="Center"/>
-                        </StackPanel>
+                    <Button x:Name="btnDashboard" Style="{StaticResource NavButtonActiveStyle}" Click="NavButton_Click" Tag="Dashboard" ToolTip="Dashboard">
+                        <Grid Width="48" Height="48">
+                            <TextBlock Text="&#xE80F;" Style="{StaticResource NavGlyph}"/>
+                        </Grid>
                     </Button>
-                    <Button x:Name="btnEmployees" Style="{StaticResource NavButtonStyle}"
-                            Click="NavButton_Click" Tag="Employees">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="👥" FontSize="14" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="Employees" VerticalAlignment="Center"/>
-                        </StackPanel>
+                    <Button x:Name="btnEmployees" Style="{StaticResource NavButtonStyle}" Click="NavButton_Click" Tag="Employees" ToolTip="Employees">
+                        <Grid Width="48" Height="48">
+                            <TextBlock Text="&#xE716;" Style="{StaticResource NavGlyph}"/>
+                        </Grid>
                     </Button>
-                    <Button x:Name="btnAttendance" Style="{StaticResource NavButtonStyle}"
-                            Click="NavButton_Click" Tag="Attendance">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="📋" FontSize="14" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="Attendance" VerticalAlignment="Center"/>
-                        </StackPanel>
+                    <Button x:Name="btnAttendance" Style="{StaticResource NavButtonStyle}" Click="NavButton_Click" Tag="Attendance" ToolTip="Attendance">
+                        <Grid Width="48" Height="48">
+                            <TextBlock Text="&#xE823;" Style="{StaticResource NavGlyph}"/>
+                        </Grid>
                     </Button>
-                    <Button x:Name="btnPayroll" Style="{StaticResource NavButtonStyle}"
-                            Click="NavButton_Click" Tag="Payroll">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="💳" FontSize="14" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="Payroll" VerticalAlignment="Center"/>
-                        </StackPanel>
+                    <Button x:Name="btnPayroll" Style="{StaticResource NavButtonStyle}" Click="NavButton_Click" Tag="Payroll" ToolTip="Payroll">
+                        <Grid Width="48" Height="48">
+                            <TextBlock Text="&#xE8C7;" Style="{StaticResource NavGlyph}"/>
+                        </Grid>
                     </Button>
-                    <Button x:Name="btnLeave" Style="{StaticResource NavButtonStyle}"
-                            Click="NavButton_Click" Tag="Leave">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="📅" FontSize="14" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="Leave" VerticalAlignment="Center"/>
-                        </StackPanel>
+                    <Button x:Name="btnLeave" Style="{StaticResource NavButtonStyle}" Click="NavButton_Click" Tag="Leave" ToolTip="Leave">
+                        <Grid Width="48" Height="48">
+                            <TextBlock Text="&#xE787;" Style="{StaticResource NavGlyph}"/>
+                            <Border x:Name="NavLeaveBadge" Background="{DynamicResource AccentBrush}" CornerRadius="8" MinWidth="16" Height="16"
+                                    Padding="4,0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,5,5,0" Visibility="Collapsed">
+                                <TextBlock x:Name="NavLeaveBadgeText" Text="0" FontSize="10" FontWeight="Bold" Foreground="White"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </Grid>
                     </Button>
-                    <Button x:Name="btnReports" Style="{StaticResource NavButtonStyle}"
-                            Click="NavButton_Click" Tag="Reports">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="📊" FontSize="14" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="Reports" VerticalAlignment="Center"/>
-                        </StackPanel>
+                    <Button x:Name="btnReports" Style="{StaticResource NavButtonStyle}" Click="NavButton_Click" Tag="Reports" ToolTip="Reports">
+                        <Grid Width="48" Height="48">
+                            <TextBlock Text="&#xE9D2;" Style="{StaticResource NavGlyph}"/>
+                        </Grid>
                     </Button>
-
-                    <TextBlock Text="SETTINGS" Foreground="{DynamicResource TextMutedBrush}"
-                               FontSize="10" FontWeight="Bold" Margin="16,20,0,8"/>
-                    <Button x:Name="btnSettings" Style="{StaticResource NavButtonStyle}"
-                            Click="NavButton_Click" Tag="Settings">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="⚙" FontSize="14" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="Settings" VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                    <Button x:Name="btnUsers" Style="{StaticResource NavButtonStyle}"
-                            Click="NavButton_Click" Tag="Users">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="🔑" FontSize="14" Margin="0,0,12,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="User Accounts" VerticalAlignment="Center"/>
-                        </StackPanel>
+                    <Button x:Name="btnUsers" Style="{StaticResource NavButtonStyle}" Click="NavButton_Click" Tag="Users" ToolTip="User accounts">
+                        <Grid Width="48" Height="48">
+                            <TextBlock Text="&#xE77B;" Style="{StaticResource NavGlyph}"/>
+                        </Grid>
                     </Button>
                 </StackPanel>
             </DockPanel>
         </Border>
 
-        <Grid x:Name="MainContentGrid" Grid.Column="1" Margin="4,16,24,16">
+        <Grid x:Name="MainContentGrid" Grid.Column="1" Margin="12,16,24,16">
             <Grid.RowDefinitions>
-                <RowDefinition Height="56"/>
+                <RowDefinition Height="64"/>
                 <RowDefinition Height="*"/>
             </Grid.RowDefinitions>
 
@@ -513,20 +535,32 @@
                     MouseLeftButtonDown="TopBar_MouseDown">
                 <Grid Margin="4,0,0,4">
                     <TextBlock x:Name="PageTitle" Text="Dashboard"
-                               Foreground="{DynamicResource TextPrimaryBrush}" FontSize="28" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}" FontSize="30" FontWeight="Bold"
                                VerticalAlignment="Bottom"/>
-                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
-                                VerticalAlignment="Bottom" Margin="0,0,0,6">
-                        <Border Background="{DynamicResource HoverBrush}" CornerRadius="11" Padding="10,3" Margin="0,0,10,0">
-                            <StackPanel Orientation="Horizontal">
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,2">
+                        <Border Background="{DynamicResource GlassBrush}" BorderBrush="{DynamicResource GlassEdgeBrush}" BorderThickness="1"
+                                CornerRadius="12" Padding="14,0" Height="40" Margin="0,0,10,0">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <Ellipse Style="{StaticResource LiveDot}"/>
-                                <TextBlock x:Name="TopBarClock" Foreground="{DynamicResource TextMutedBrush}"
-                                           FontSize="12" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="TopBarClock" Foreground="{DynamicResource TextSecondaryBrush}"
+                                           FontSize="13" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Border>
-                        <Border Background="{DynamicResource AccentBrush}" CornerRadius="11" Padding="10,3">
-                            <TextBlock x:Name="TopBarRole" Text="Admin"
-                                       Foreground="White" FontSize="12" FontWeight="SemiBold"/>
+                        <Border Background="{DynamicResource GlassBrush}" BorderBrush="{DynamicResource GlassEdgeBrush}" BorderThickness="1"
+                                CornerRadius="14" Padding="5,0,14,0" Height="44">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource DangerBgBrush}"
+                                        BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" Margin="0,0,10,0">
+                                    <TextBlock x:Name="TopBarInitials" Text="" FontSize="12" FontWeight="Bold"
+                                               Foreground="{DynamicResource AccentTextBrush}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel VerticalAlignment="Center" MaxWidth="180">
+                                    <TextBlock x:Name="SidebarUsername" Text="Loading…" FontSize="13" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock x:Name="SidebarRole" Text="" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                                </StackPanel>
+                            </StackPanel>
                         </Border>
                     </StackPanel>
                 </Grid>
@@ -534,120 +568,208 @@
 
             <!-- ─── DASHBOARD PANEL ─── -->
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                <StackPanel x:Name="DashboardPanel" Margin="28,24,28,28">
-                    <Grid Margin="0,0,0,28">
+                <StackPanel x:Name="DashboardPanel" Margin="4,18,4,28">
+                    <Grid Margin="0,0,0,18">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock x:Name="GreetingText" FontSize="22" FontWeight="Bold"
+                            <TextBlock x:Name="GreetingText" FontSize="20" FontWeight="SemiBold"
                                        Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
                             <TextBlock x:Name="SubGreeting" FontSize="13" Foreground="{DynamicResource TextMutedBrush}"/>
                         </StackPanel>
-                        <Border Grid.Column="1" Background="{DynamicResource HoverBrush}" CornerRadius="11" Padding="3"
-                                VerticalAlignment="Top">
-                            <StackPanel Orientation="Horizontal">
-                                <RadioButton GroupName="DashboardRange" Content="Today" Tag="0"
-                                             Style="{StaticResource RangeToggleStyle}" Checked="DashboardRange_Checked"/>
-                                <RadioButton GroupName="DashboardRange" Content="7 days" Tag="1" IsChecked="True"
-                                             Style="{StaticResource RangeToggleStyle}" Checked="DashboardRange_Checked"/>
-                                <RadioButton GroupName="DashboardRange" Content="This month" Tag="2"
-                                             Style="{StaticResource RangeToggleStyle}" Checked="DashboardRange_Checked"/>
-                            </StackPanel>
-                        </Border>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                            <Grid Margin="0,0,10,0">
+                                <Button x:Name="btnQuickActions" Width="40" Height="40" Click="QuickActions_Click"
+                                        Style="{StaticResource NavButtonActiveStyle}" Margin="0" ToolTip="Quick actions">
+                                    <TextBlock Text="&#xE945;" Style="{StaticResource NavGlyph}" FontSize="16"/>
+                                </Button>
+                                <Popup x:Name="QuickActionsPopup" PlacementTarget="{Binding ElementName=btnQuickActions}" Placement="Bottom"
+                                       HorizontalOffset="-180" VerticalOffset="8" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade">
+                                    <Border Width="230" Padding="8" CornerRadius="14" Background="{DynamicResource PopupBgBrush}"
+                                            BorderBrush="{DynamicResource GlassEdgeBrush}" BorderThickness="1">
+                                        <StackPanel>
+                                            <TextBlock Text="Quick actions" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" Margin="10,4,0,8"/>
+                                            <Button Style="{StaticResource QuickActionItem}" Tag="AddEmployee" Click="QuickAction_Click">
+                                                <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE710;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{DynamicResource AccentTextBrush}" Margin="0,0,12,0" VerticalAlignment="Center"/><TextBlock Text="Add employee" VerticalAlignment="Center"/></StackPanel>
+                                            </Button>
+                                            <Button Style="{StaticResource QuickActionItem}" Tag="ManualAttendance" Click="QuickAction_Click">
+                                                <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE823;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,12,0" VerticalAlignment="Center"/><TextBlock Text="Manual attendance" VerticalAlignment="Center"/></StackPanel>
+                                            </Button>
+                                            <Button Style="{StaticResource QuickActionItem}" Tag="Payroll" Click="QuickAction_Click">
+                                                <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8C7;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,12,0" VerticalAlignment="Center"/><TextBlock Text="Process payroll" VerticalAlignment="Center"/></StackPanel>
+                                            </Button>
+                                            <Button Style="{StaticResource QuickActionItem}" Tag="LeaveRequest" Click="QuickAction_Click">
+                                                <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE787;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,12,0" VerticalAlignment="Center"/><TextBlock Text="New leave request" VerticalAlignment="Center"/></StackPanel>
+                                            </Button>
+                                            <Button Style="{StaticResource QuickActionItem}" Tag="Reports" Click="QuickAction_Click">
+                                                <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE9D2;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,12,0" VerticalAlignment="Center"/><TextBlock Text="Reports" VerticalAlignment="Center"/></StackPanel>
+                                            </Button>
+                                        </StackPanel>
+                                    </Border>
+                                </Popup>
+                            </Grid>
+                            <Border Background="{DynamicResource GlassBrush}" BorderBrush="{DynamicResource GlassEdgeBrush}" BorderThickness="1"
+                                    CornerRadius="12" Padding="3" VerticalAlignment="Top">
+                                <StackPanel Orientation="Horizontal">
+                                    <RadioButton GroupName="DashboardRange" Content="Today" Tag="0"
+                                                 Style="{StaticResource RangeToggleStyle}" Checked="DashboardRange_Checked"/>
+                                    <RadioButton GroupName="DashboardRange" Content="7 days" Tag="1" IsChecked="True"
+                                                 Style="{StaticResource RangeToggleStyle}" Checked="DashboardRange_Checked"/>
+                                    <RadioButton GroupName="DashboardRange" Content="This month" Tag="2"
+                                                 Style="{StaticResource RangeToggleStyle}" Checked="DashboardRange_Checked"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
                     </Grid>
 
-                    <Grid Margin="0,0,0,24">
+                    <Grid Margin="0,0,0,16">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition/>
-                            <ColumnDefinition/>
-                            <ColumnDefinition/>
-                            <ColumnDefinition/>
+                            <ColumnDefinition Width="5*"/>
+                            <ColumnDefinition Width="7*"/>
                         </Grid.ColumnDefinitions>
-                        <Border Grid.Column="0" Style="{StaticResource StatCardStyle}" Margin="0,0,12,0">
-                            <StackPanel>
-                                <TextBlock Text="TOTAL EMPLOYEES" Foreground="{DynamicResource TextDimBrush}" FontSize="10" FontWeight="Bold"/>
-                                <TextBlock x:Name="StatEmployees" Text="—" Foreground="{DynamicResource TextPrimaryBrush}"
-                                           FontSize="32" FontWeight="Black" Margin="0,8,0,4"/>
-                                <TextBlock Text="Active staff" Foreground="{DynamicResource TextSubtleBrush}" FontSize="11"/>
-                                <TextBlock x:Name="StatEmployeesTrend" FontSize="11" FontWeight="SemiBold" Margin="0,6,0,0" Foreground="{DynamicResource TextSubtleBrush}"/>
-                            </StackPanel>
+                        <Border Style="{StaticResource DashCard}" Margin="0,0,8,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid Width="150" Height="150" VerticalAlignment="Center" Margin="0,0,22,0">
+                                    <Ellipse Width="138" Height="138" Stroke="{DynamicResource LineBrush}" StrokeThickness="12"/>
+                                    <Path x:Name="AttendanceRingArc" Stroke="{DynamicResource AccentBrush}" StrokeThickness="12"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                    <Path x:Name="AttendanceRingLate" Stroke="{DynamicResource WarnFgBrush}" StrokeThickness="12"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                    <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <TextBlock x:Name="AttendanceRingPct" Text="—" FontSize="34" FontWeight="Bold"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Center"/>
+                                        <TextBlock Text="attendance today" FontSize="11" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center"/>
+                                    </StackPanel>
+                                </Grid>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="Today at TTP" FontSize="13" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    <TextBlock x:Name="HeroSummary" Text="Loading today's attendance…" FontSize="15" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4,0,14"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                                    <Border Grid.Column="0" Grid.Row="0" Style="{StaticResource HeroTile}" Margin="0,0,5,5">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Border Width="8" Height="8" CornerRadius="2" Background="{DynamicResource AccentBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                                <TextBlock Text="Present" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            </StackPanel>
+                                            <TextBlock x:Name="StatPresent" Text="—" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,2,0,0"/>
+                                            <TextBlock x:Name="StatPresentTrend" FontSize="10.5" Foreground="{DynamicResource TextSubtleBrush}" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Grid.Column="1" Grid.Row="0" Style="{StaticResource HeroTile}" Margin="5,0,0,5">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Border Width="8" Height="8" CornerRadius="2" Background="{DynamicResource WarnFgBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                                <TextBlock Text="Late" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            </StackPanel>
+                                            <TextBlock x:Name="StatLate" Text="—" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,2,0,0"/>
+                                            <TextBlock x:Name="StatLateTrend" FontSize="10.5" Foreground="{DynamicResource TextSubtleBrush}" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Grid.Column="0" Grid.Row="1" Style="{StaticResource HeroTile}" Margin="0,5,5,0">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Border Width="8" Height="8" CornerRadius="2" Background="{DynamicResource TextDimBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                                <TextBlock Text="Absent" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            </StackPanel>
+                                            <TextBlock x:Name="StatAbsent" Text="—" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,2,0,0"/>
+                                            <TextBlock x:Name="StatAbsentTrend" FontSize="10.5" Foreground="{DynamicResource TextSubtleBrush}" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <Border Grid.Column="1" Grid.Row="1" Style="{StaticResource HeroTile}" Margin="5,5,0,0">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <Border Width="8" Height="8" CornerRadius="2" Background="{DynamicResource InfoFgBrush}" VerticalAlignment="Center" Margin="0,0,7,0"/>
+                                                <TextBlock Text="On leave" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                                            </StackPanel>
+                                            <TextBlock x:Name="StatOnLeave" Text="—" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,2,0,0"/>
+                                            <TextBlock x:Name="StatOnLeaveTrend" FontSize="10.5" Foreground="{DynamicResource TextSubtleBrush}" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                    </Border>
+                                    </Grid>
+                                    <TextBlock x:Name="StatPresentSub" Visibility="Collapsed"/>
+                                </StackPanel>
+                            </Grid>
                         </Border>
-                        <Border Grid.Column="1" Style="{StaticResource StatCardStyle}" Margin="6,0">
-                            <StackPanel>
-                                <TextBlock Text="PRESENT TODAY" Foreground="{DynamicResource TextDimBrush}" FontSize="10" FontWeight="Bold"/>
-                                <TextBlock x:Name="StatPresent" Text="—" Foreground="{DynamicResource OkFgBrush}"
-                                           FontSize="32" FontWeight="Black" Margin="0,8,0,4"/>
-                                <TextBlock x:Name="StatPresentSub" Text="Clocked in" Foreground="{DynamicResource TextSubtleBrush}" FontSize="11"/>
-                                <TextBlock x:Name="StatPresentTrend" FontSize="11" FontWeight="SemiBold" Margin="0,6,0,0" Foreground="{DynamicResource TextSubtleBrush}"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Grid.Column="2" Style="{StaticResource StatCardStyle}" Margin="6,0">
-                            <StackPanel>
-                                <TextBlock Text="PENDING LEAVE" Foreground="{DynamicResource TextDimBrush}" FontSize="10" FontWeight="Bold"/>
-                                <TextBlock x:Name="StatLeave" Text="—" Foreground="{DynamicResource WarnFgBrush}"
-                                           FontSize="32" FontWeight="Black" Margin="0,8,0,4"/>
-                                <TextBlock Text="Awaiting approval" Foreground="{DynamicResource TextSubtleBrush}" FontSize="11"/>
-                                <TextBlock x:Name="StatLeaveTrend" FontSize="11" FontWeight="SemiBold" Margin="0,6,0,0" Foreground="{DynamicResource TextSubtleBrush}"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Grid.Column="3" Style="{StaticResource StatCardStyle}" Margin="12,0,0,0">
-                            <StackPanel>
-                                <TextBlock Text="SYSTEM USERS" Foreground="{DynamicResource TextDimBrush}" FontSize="10" FontWeight="Bold"/>
-                                <TextBlock x:Name="StatUsers" Text="—" Foreground="{DynamicResource AccentTextBrush}"
-                                           FontSize="32" FontWeight="Black" Margin="0,8,0,4"/>
-                                <TextBlock Text="Accounts registered" Foreground="{DynamicResource TextSubtleBrush}" FontSize="11"/>
-                                <TextBlock x:Name="StatUsersTrend" FontSize="11" FontWeight="SemiBold" Margin="0,6,0,0" Foreground="{DynamicResource TextSubtleBrush}"/>
-                            </StackPanel>
-                        </Border>
+                        <Grid Grid.Column="1" Margin="8,0,0,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+                            <Border Grid.Column="0" Grid.Row="0" Style="{StaticResource StatCardStyle}" Margin="0,0,8,8">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource HoverBrush}"
+                                                BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                                            <TextBlock Text="&#xE716;" FontFamily="Segoe MDL2 Assets" FontSize="15"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <TextBlock Text="Total employees" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                    </StackPanel>
+                                    <TextBlock x:Name="StatEmployees" Text="—" FontSize="30" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,12,0,2"/>
+                                    <TextBlock x:Name="StatEmployeesTrend" FontSize="11.5" Foreground="{DynamicResource TextSubtleBrush}" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </Border>
+                            <Border x:Name="PendingLeaveCard" Grid.Column="1" Grid.Row="0" Style="{StaticResource StatCardStyle}" Margin="8,0,0,8">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource HoverBrush}"
+                                                BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                                            <TextBlock Text="&#xE787;" FontFamily="Segoe MDL2 Assets" FontSize="15"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <TextBlock Text="Pending leave" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                    </StackPanel>
+                                    <TextBlock x:Name="StatLeave" Text="—" FontSize="30" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,12,0,2"/>
+                                    <TextBlock x:Name="StatLeaveTrend" FontSize="11.5" Foreground="{DynamicResource TextSubtleBrush}" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="0" Grid.Row="1" Style="{StaticResource StatCardStyle}" Margin="0,8,8,0">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource HoverBrush}"
+                                                BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                                            <TextBlock Text="&#xE8C7;" FontFamily="Segoe MDL2 Assets" FontSize="15"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <TextBlock Text="Next payroll" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                    </StackPanel>
+                                    <TextBlock x:Name="StatNextPayroll" Text="—" FontSize="30" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,12,0,2"/>
+                                    <TextBlock x:Name="StatNextPayrollSub" FontSize="11.5" Foreground="{DynamicResource TextSubtleBrush}" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Grid.Column="1" Grid.Row="1" Style="{StaticResource StatCardStyle}" Margin="8,8,0,0">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource HoverBrush}"
+                                                BorderBrush="{DynamicResource LineBrush}" BorderThickness="1">
+                                            <TextBlock Text="&#xE77B;" FontFamily="Segoe MDL2 Assets" FontSize="15"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        </Border>
+                                        <TextBlock Text="System users" FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                    </StackPanel>
+                                    <TextBlock x:Name="StatUsers" Text="—" FontSize="30" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,12,0,2"/>
+                                    <TextBlock x:Name="StatUsersTrend" FontSize="11.5" Foreground="{DynamicResource TextSubtleBrush}" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </Border>
+                        </Grid>
                     </Grid>
 
-                    <Grid Margin="0,0,0,24">
+                    <Grid Margin="0,0,0,16">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition/>
-                            <ColumnDefinition/>
-                            <ColumnDefinition/>
+                            <ColumnDefinition Width="7*"/>
+                            <ColumnDefinition Width="5*"/>
                         </Grid.ColumnDefinitions>
-                        <Border Grid.Column="0" Style="{StaticResource StatCardStyle}" Margin="0,0,9,0">
-                            <StackPanel>
-                                <TextBlock Text="LATE TODAY" Foreground="{DynamicResource TextDimBrush}" FontSize="10" FontWeight="Bold"/>
-                                <TextBlock x:Name="StatLate" Text="—" Foreground="{DynamicResource WarnFgBrush}"
-                                           FontSize="32" FontWeight="Black" Margin="0,8,0,4"/>
-                                <TextBlock Text="Arrived after the grace period" Foreground="{DynamicResource TextSubtleBrush}" FontSize="11"/>
-                                <TextBlock x:Name="StatLateTrend" FontSize="11" FontWeight="SemiBold" Margin="0,6,0,0" Foreground="{DynamicResource TextSubtleBrush}"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Grid.Column="1" Style="{StaticResource StatCardStyle}" Margin="9,0">
-                            <StackPanel>
-                                <TextBlock Text="ABSENT TODAY" Foreground="{DynamicResource TextDimBrush}" FontSize="10" FontWeight="Bold"/>
-                                <TextBlock x:Name="StatAbsent" Text="—" Foreground="{DynamicResource AccentTextBrush}"
-                                           FontSize="32" FontWeight="Black" Margin="0,8,0,4"/>
-                                <TextBlock Text="No clock-in and no approved leave" Foreground="{DynamicResource TextSubtleBrush}" FontSize="11"/>
-                                <TextBlock x:Name="StatAbsentTrend" FontSize="11" FontWeight="SemiBold" Margin="0,6,0,0" Foreground="{DynamicResource TextSubtleBrush}"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Grid.Column="2" Style="{StaticResource StatCardStyle}" Margin="9,0,0,0">
-                            <StackPanel>
-                                <TextBlock Text="ON LEAVE TODAY" Foreground="{DynamicResource TextDimBrush}" FontSize="10" FontWeight="Bold"/>
-                                <TextBlock x:Name="StatOnLeave" Text="—" Foreground="{DynamicResource InfoFgBrush}"
-                                           FontSize="32" FontWeight="Black" Margin="0,8,0,4"/>
-                                <TextBlock Text="Approved leave" Foreground="{DynamicResource TextSubtleBrush}" FontSize="11"/>
-                                <TextBlock x:Name="StatOnLeaveTrend" FontSize="11" FontWeight="SemiBold" Margin="0,6,0,0" Foreground="{DynamicResource TextSubtleBrush}"/>
-                            </StackPanel>
-                        </Border>
-                    </Grid>
-
-                    <Grid Margin="0,0,0,24">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-                        <Border Grid.Column="0" Style="{StaticResource CardIn}" Padding="22,18" Margin="0,0,9,0">
+                        <Border Grid.Column="0" Style="{StaticResource DashCard}" Margin="0,0,8,0">
                             <StackPanel>
                                 <Grid Margin="0,0,0,14">
-                                    <TextBlock x:Name="AttendanceChartTitle" Text="ATTENDANCE · LAST 7 DAYS" Foreground="{DynamicResource TextDimBrush}"
-                                               FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="AttendanceChartTitle" Text="Attendance · last 7 days" Style="{StaticResource DashTitle}"/>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                         <Ellipse Width="8" Height="8" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
                                         <TextBlock Text="Present" Foreground="{DynamicResource TextMutedBrush}" FontSize="11" Margin="6,0,14,0"/>
@@ -658,29 +780,28 @@
                                 <Grid x:Name="AttendanceChartHost" Height="200"/>
                             </StackPanel>
                         </Border>
-                        <Border Grid.Column="1" Style="{StaticResource CardIn}" Padding="22,18" Margin="9,0,0,0">
+                        <Border Grid.Column="1" Style="{StaticResource DashCard}" Margin="8,0,0,0">
                             <StackPanel>
                                 <Grid Margin="0,0,0,14">
-                                    <TextBlock x:Name="PayrollChartTitle" Text="NET PAY · LAST 6 PERIODS" Foreground="{DynamicResource TextDimBrush}"
-                                               FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
+                                    <TextBlock x:Name="PayrollChartTitle" Text="Net pay · last 6 periods" Style="{StaticResource DashTitle}"/>
                                 </Grid>
                                 <Grid x:Name="PayrollChartHost" Height="200"/>
                             </StackPanel>
                         </Border>
                     </Grid>
 
-                    <Grid Margin="0,0,0,24">
+                    <Grid Margin="0,0,0,16">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="1.4*"/>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
 
-                        <Border Grid.Column="0" Style="{StaticResource CardIn}" Padding="22,18" Margin="0,0,9,0">
+                        <Border Grid.Column="0" Style="{StaticResource DashCard}" Margin="0,0,8,0">
                             <StackPanel>
                                 <Grid Margin="0,0,0,12">
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="NEEDS ATTENTION" Style="{StaticResource SectionLabel}"/>
+                                        <TextBlock Text="Needs attention" Style="{StaticResource DashTitle}"/>
                                         <Border x:Name="AttnTotalBadgeHost" Style="{StaticResource CountBadge}" Visibility="Collapsed">
                                             <TextBlock x:Name="AttnTotalBadge" Text="0" FontSize="11" FontWeight="Bold"
                                                        Foreground="{DynamicResource WarnFgBrush}"/>
@@ -802,10 +923,10 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Grid.Column="1" Style="{StaticResource CardIn}" Padding="22,18" Margin="9,0">
+                        <Border Grid.Column="1" Style="{StaticResource DashCard}" Margin="8,0">
                             <StackPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                                    <TextBlock Text="WHO'S IN RIGHT NOW" Style="{StaticResource SectionLabel}"/>
+                                    <TextBlock Text="Who's in right now" Style="{StaticResource DashTitle}"/>
                                     <Border Style="{StaticResource CountBadge}" Background="{DynamicResource OkBgBrush}">
                                         <TextBlock x:Name="PresenceCount" Text="0" FontSize="11" FontWeight="Bold"
                                                    Foreground="{DynamicResource OkFgBrush}"/>
@@ -843,9 +964,9 @@
                             </StackPanel>
                         </Border>
 
-                        <Border Grid.Column="2" Style="{StaticResource CardIn}" Padding="22,18" Margin="9,0,0,0">
+                        <Border Grid.Column="2" Style="{StaticResource DashCard}" Margin="8,0,0,0">
                             <StackPanel>
-                                <TextBlock Text="UPCOMING · NEXT 30 DAYS" Style="{StaticResource SectionLabel}" Margin="0,0,0,12"/>
+                                <TextBlock Text="Upcoming · next 30 days" Style="{StaticResource DashTitle}" Margin="0,0,0,12"/>
                                 <TextBlock x:Name="UpcomingEmpty" FontSize="12" Foreground="{DynamicResource TextMutedBrush}"
                                            Margin="0,8,0,8" Visibility="Collapsed">
                                     <Run x:Name="UpcomingEmptyText" Text="Nothing in the next 30 days."/>
@@ -883,42 +1004,91 @@
                         </Border>
                     </Grid>
 
-                    <Grid Margin="0,16,0,14">
-                        <TextBlock Text="RECENT ACTIVITY" Foreground="{DynamicResource TextSubtleBrush}"
-                                   FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
-                        <Button Content="View all" Click="ActivityViewAll_Click" Style="{StaticResource QuietButton}"
-                                HorizontalAlignment="Right" Height="26" Padding="12,0" FontSize="11"/>
-                    </Grid>
-                    <Border Style="{StaticResource CardIn}">
-                        <ItemsControl x:Name="RecentActivityList">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="18,12">
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
-                                            <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource HoverBrush}"
-                                                    VerticalAlignment="Center" Margin="0,0,12,0">
-                                                <TextBlock Text="{Binding Icon}" FontFamily="Segoe MDL2 Assets" FontSize="13"
-                                                           Foreground="{DynamicResource TextSecondaryBrush}"
-                                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="7*"/>
+                            <ColumnDefinition Width="5*"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource DashCard}" Margin="0,0,8,0">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,8">
+                                    <TextBlock Text="Recent activity" Style="{StaticResource DashTitle}"/>
+                                    <Button Content="View all" Click="ActivityViewAll_Click" Style="{StaticResource QuietButton}"
+                                            HorizontalAlignment="Right" Height="26" Padding="12,0" FontSize="11"/>
+                                </Grid>
+                            <ItemsControl x:Name="RecentActivityList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,11">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource HoverBrush}"
+                                                        VerticalAlignment="Center" Margin="0,0,12,0">
+                                                    <TextBlock Text="{Binding Icon}" FontFamily="Segoe MDL2 Assets" FontSize="13"
+                                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <StackPanel Grid.Column="1">
+                                                    <TextBlock Text="{Binding ActivityType}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13"/>
+                                                    <TextBlock Text="{Binding Description}" Foreground="{DynamicResource TextMutedBrush}"
+                                                               FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap"/>
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="2" Text="{Binding TimeStr}"
+                                                           Foreground="{DynamicResource TextSubtleBrush}" FontSize="11" VerticalAlignment="Center"/>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="1" Style="{StaticResource DashCard}" Margin="8,0,0,0" VerticalAlignment="Top">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,12">
+                                    <TextBlock Text="Payroll status" Style="{StaticResource DashTitle}"/>
+                                    <Button Content="Open payroll" Click="AttnOpenPayroll_Click" Style="{StaticResource QuietButton}"
+                                            HorizontalAlignment="Right" Height="26" Padding="12,0" FontSize="11"/>
+                                </Grid>
+                                <TextBlock x:Name="PayrollStatusEmpty" Text="No pay periods yet." FontSize="12"
+                                           Foreground="{DynamicResource TextMutedBrush}" Visibility="Collapsed"/>
+                                <ItemsControl x:Name="PayrollStatusList">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Style="{StaticResource HeroTile}" Margin="0,0,0,10" Padding="14,12">
+                                                <StackPanel>
+                                                    <Grid>
+                                                        <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource TextPrimaryBrush}" TextTrimming="CharacterEllipsis" Margin="0,0,80,0"/>
+                                                        <Border x:Name="Pill" HorizontalAlignment="Right" CornerRadius="9" Padding="9,1"
+                                                                Background="{DynamicResource WarnBgBrush}">
+                                                            <TextBlock x:Name="PillText" Text="{Binding Stage}" FontSize="11" FontWeight="SemiBold"
+                                                                       Foreground="{DynamicResource WarnFgBrush}"/>
+                                                        </Border>
+                                                    </Grid>
+                                                    <TextBlock Text="{Binding Detail}" FontSize="12" Margin="0,4,0,0"
+                                                               Foreground="{DynamicResource TextMutedBrush}" TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
                                             </Border>
-                                            <StackPanel Grid.Column="1">
-                                                <TextBlock Text="{Binding ActivityType}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="13"/>
-                                                <TextBlock Text="{Binding Description}" Foreground="{DynamicResource TextMutedBrush}"
-                                                           FontSize="11" Margin="0,2,0,0" TextWrapping="Wrap"/>
-                                            </StackPanel>
-                                            <TextBlock Grid.Column="2" Text="{Binding TimeStr}"
-                                                       Foreground="{DynamicResource TextSubtleBrush}" FontSize="11" VerticalAlignment="Center"/>
-                                        </Grid>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </Border>
+                                            <DataTemplate.Triggers>
+                                                <DataTrigger Binding="{Binding Stage}" Value="Approved">
+                                                    <Setter TargetName="Pill" Property="Background" Value="{DynamicResource InfoBgBrush}"/>
+                                                    <Setter TargetName="PillText" Property="Foreground" Value="{DynamicResource InfoFgBrush}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Stage}" Value="Locked">
+                                                    <Setter TargetName="Pill" Property="Background" Value="{DynamicResource OkBgBrush}"/>
+                                                    <Setter TargetName="PillText" Property="Foreground" Value="{DynamicResource OkFgBrush}"/>
+                                                </DataTrigger>
+                                            </DataTemplate.Triggers>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
                 </StackPanel>
             </ScrollViewer>
 
