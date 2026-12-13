@@ -18,6 +18,19 @@ namespace Attendance_Payroll
         public DateTime? CreatedAt { get; set; }
 
         public string EmployeeDisplay => string.IsNullOrWhiteSpace(EmployeeName) ? "Not linked" : EmployeeName;
+        public string DisplayName => string.IsNullOrWhiteSpace(EmployeeName) ? Username : EmployeeName;
+        public string EmployeeSubtitle => string.IsNullOrWhiteSpace(EmployeeName) ? "Not linked to an employee" : (EmployeeId ?? "");
+        public string Initials
+        {
+            get
+            {
+                var parts = (DisplayName ?? "").Split(new[] { ' ', '.', '_' }, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length == 0) return "?";
+                string first = parts[0].Substring(0, 1);
+                string last = parts.Length > 1 ? parts[parts.Length - 1].Substring(0, 1) : "";
+                return (first + last).ToUpperInvariant();
+            }
+        }
         public string StatusText => IsActive ? "Active" : "Inactive";
         public string LastLoginText => LastLogin.HasValue
             ? LastLogin.Value.ToString("MMM d, yyyy h:mm tt", CultureInfo.CurrentCulture)

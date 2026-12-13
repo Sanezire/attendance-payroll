@@ -83,37 +83,26 @@ namespace Attendance_Payroll
             for (int i = 0; i < 5; i++)
                 root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            var subtitle = new TextBlock
-            {
-                Text = "Create sign-in accounts, assign roles, and control who can access the system.",
-                FontSize = 12,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 0, 0, ReportSpacing)
-            };
-            subtitle.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
-            Grid.SetRow(subtitle, 0);
-            root.Children.Add(subtitle);
-
             var toolbar = new Border
             {
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(ReportCardRadius),
+                CornerRadius = new CornerRadius(18),
                 Padding = new Thickness(16, 14, 16, 6)
             };
             toolbar.SetResourceReference(Border.BackgroundProperty, "GlassBrush");
             toolbar.SetResourceReference(Border.BorderBrushProperty, "GlassEdgeBrush");
-            Grid.SetRow(toolbar, 1);
+            Grid.SetRow(toolbar, 0);
 
             var wrap = new WrapPanel { Orientation = Orientation.Horizontal };
 
             _usersSearch = new TextBox
             {
-                Width = 230,
+                Width = 240,
                 Height = ReportControlHeight,
                 VerticalContentAlignment = VerticalAlignment.Center,
-                Padding = new Thickness(10, 0, 10, 0)
+                Padding = new Thickness(10, 0, 10, 0),
+                ToolTip = "Search by username or employee name"
             };
-            ApplyReportInputTheme(_usersSearch);
 
             _usersRoleFilter = MakeCombo(160, "Role");
             ApplyReportComboTheme(_usersRoleFilter);
@@ -149,25 +138,27 @@ namespace Attendance_Payroll
             wrap.Children.Add(WrapControl(_usersSearch, "Search", new Thickness(0, 0, 12, 8)));
             wrap.Children.Add(WrapControl(_usersRoleFilter, "Role", new Thickness(0, 0, 12, 8)));
             wrap.Children.Add(WrapControl(_usersStatusFilter, "Status", new Thickness(0, 0, 12, 8)));
-            wrap.Children.Add(add);
             wrap.Children.Add(_usersEditBtn);
             wrap.Children.Add(_usersResetBtn);
             wrap.Children.Add(_usersToggleBtn);
             wrap.Children.Add(refresh);
+            wrap.Children.Add(add);
             toolbar.Child = wrap;
             root.Children.Add(toolbar);
 
             double half = ReportSpacing / 2;
             var cards = new UniformGrid { Columns = 4, Margin = new Thickness(-half, half, -half, half) };
-            Grid.SetRow(cards, 2);
+            Grid.SetRow(cards, 1);
             _usersMetricTotal = MakeReportMetricValue("0");
             _usersMetricActive = MakeReportMetricValue("0");
             _usersMetricInactive = MakeReportMetricValue("0");
             _usersMetricAdmins = MakeReportMetricValue("0");
-            cards.Children.Add(MakeReportMetricCard("TOTAL ACCOUNTS", _usersMetricTotal));
-            cards.Children.Add(MakeReportMetricCard("ACTIVE", _usersMetricActive));
-            cards.Children.Add(MakeReportMetricCard("INACTIVE", _usersMetricInactive));
-            cards.Children.Add(MakeReportMetricCard("ACTIVE ADMINS", _usersMetricAdmins));
+            _usersMetricActive.SetResourceReference(TextBlock.ForegroundProperty, "OkFgBrush");
+            _usersMetricAdmins.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextBrush");
+            cards.Children.Add(UserMetricCard("Total accounts", _usersMetricTotal));
+            cards.Children.Add(UserMetricCard("Active", _usersMetricActive));
+            cards.Children.Add(UserMetricCard("Inactive", _usersMetricInactive));
+            cards.Children.Add(UserMetricCard("Active admins", _usersMetricAdmins));
             root.SizeChanged += (s, e) => cards.Columns = e.NewSize.Width < 760 ? 2 : 4;
             root.Children.Add(cards);
 
@@ -186,14 +177,10 @@ namespace Attendance_Payroll
                 MaxHeight = 520,
                 Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
-                Foreground = ThemeManager.GetBrush("TextSecondaryBrush"),
-                RowBackground = ThemeManager.GetBrush("GridRowBgBrush"),
-                AlternatingRowBackground = ThemeManager.GetBrush("GridRowAltBgBrush"),
                 GridLinesVisibility = DataGridGridLinesVisibility.None,
-                HorizontalGridLinesBrush = ThemeManager.GetBrush("GridLineBrush"),
                 HeadersVisibility = DataGridHeadersVisibility.Column,
-                ColumnHeaderHeight = 38,
-                MinRowHeight = 40,
+                ColumnHeaderHeight = 42,
+                MinRowHeight = 54,
                 CanUserAddRows = false,
                 CanUserDeleteRows = false,
                 CanUserReorderColumns = false,
@@ -201,17 +188,20 @@ namespace Attendance_Payroll
                 CellStyle = new Style(typeof(DataGridCell), (Style)FindResource(typeof(DataGridCell)))
             };
 
+            _usersGrid.SetResourceReference(Control.ForegroundProperty, "TextSecondaryBrush");
+            _usersGrid.SetResourceReference(DataGrid.RowBackgroundProperty, "GridRowBgBrush");
+            _usersGrid.SetResourceReference(DataGrid.AlternatingRowBackgroundProperty, "GridRowAltBgBrush");
+
             var textStyle = MakeReportWrapTextStyle();
-            _usersGrid.Columns.Add(MakeUserTextColumn("Username", "Username", "Username",
-                new DataGridLength(1.1, DataGridLengthUnitType.Star), 130, textStyle));
-            _usersGrid.Columns.Add(MakeUserTextColumn("Employee", "EmployeeDisplay", "EmployeeName",
-                new DataGridLength(1.4, DataGridLengthUnitType.Star), 160, textStyle));
-            _usersGrid.Columns.Add(MakeUserTextColumn("Role", "Role", "Role", new DataGridLength(110), 90, textStyle));
-            _usersGrid.Columns.Add(MakeUserStatusColumn());
-            _usersGrid.Columns.Add(MakeUserTextColumn("Last Login", "LastLoginText", "LastLogin",
+            _usersGrid.Columns.Add(MakeUserAccountColumn());
+            _usersGrid.Columns.Add(MakeUserTextColumn("USERNAME", "Username", "Username",
+                new DataGridLength(1, DataGridLengthUnitType.Star), 120, textStyle));
+            _usersGrid.Columns.Add(MakeUserRoleColumn());
+            _usersGrid.Columns.Add(MakeUserTextColumn("LAST LOGIN", "LastLoginText", "LastLogin",
                 new DataGridLength(190), 150, textStyle));
-            _usersGrid.Columns.Add(MakeUserTextColumn("Created", "CreatedText", "CreatedAt",
+            _usersGrid.Columns.Add(MakeUserTextColumn("CREATED", "CreatedText", "CreatedAt",
                 new DataGridLength(130), 110, textStyle));
+            _usersGrid.Columns.Add(MakeUserStatusColumn());
 
             _usersGrid.SelectionChanged += (s, e) => UpdateUsersButtons();
             _usersGrid.MouseDoubleClick += UsersGrid_MouseDoubleClick;
@@ -228,17 +218,17 @@ namespace Attendance_Payroll
                 Text = "No matching accounts",
                 FontSize = 15,
                 FontWeight = FontWeights.SemiBold,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Foreground = ThemeManager.GetBrush("TextPrimaryBrush")
+                HorizontalAlignment = HorizontalAlignment.Center
             });
+            ((TextBlock)_usersEmptyState.Children[0]).SetResourceReference(TextBlock.ForegroundProperty, "TextPrimaryBrush");
             _usersEmptyState.Children.Add(new TextBlock
             {
                 Text = "Try a different search or filter.",
                 FontSize = 12,
                 Margin = new Thickness(0, 6, 0, 0),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Foreground = ThemeManager.GetBrush("TextSubtleBrush")
+                HorizontalAlignment = HorizontalAlignment.Center
             });
+            ((TextBlock)_usersEmptyState.Children[1]).SetResourceReference(TextBlock.ForegroundProperty, "TextSubtleBrush");
 
             var gridHost = new Grid();
             gridHost.Children.Add(_usersGrid);
@@ -248,7 +238,7 @@ namespace Attendance_Payroll
                 Style = (Style)FindResource("TableCard"),
                 Content = gridHost
             };
-            Grid.SetRow(gridCard, 3);
+            Grid.SetRow(gridCard, 2);
             root.Children.Add(gridCard);
 
             _usersStatusBar = new TextBlock
@@ -258,7 +248,7 @@ namespace Attendance_Payroll
                 Margin = new Thickness(2, 12, 0, 0)
             };
             _usersStatusBar.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
-            Grid.SetRow(_usersStatusBar, 4);
+            Grid.SetRow(_usersStatusBar, 3);
             root.Children.Add(_usersStatusBar);
 
             UsersHost.Children.Add(root);
@@ -279,6 +269,59 @@ namespace Attendance_Payroll
                 Width = width,
                 MinWidth = minWidth,
                 ElementStyle = elementStyle
+            };
+        }
+
+        private static Border UserMetricCard(string title, TextBlock value)
+        {
+            var card = MakeReportMetricCard(title, value);
+            card.SetResourceReference(StyleProperty, "StatCardStyle");
+            card.Margin = new Thickness(ReportSpacing / 2);
+            card.Padding = new Thickness(20, 14, 20, 14);
+            var label = ((StackPanel)card.Child).Children[0] as TextBlock;
+            if (label != null) label.FontSize = 12;
+            value.FontSize = 26;
+            return card;
+        }
+
+        private const string UserXmlns = "xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"";
+
+        private static DataGridTemplateColumn MakeUserAccountColumn()
+        {
+            return new DataGridTemplateColumn
+            {
+                Header = "ACCOUNT",
+                SortMemberPath = "EmployeeName",
+                Width = new DataGridLength(1.6, DataGridLengthUnitType.Star),
+                MinWidth = 200,
+                CellTemplate = (DataTemplate)System.Windows.Markup.XamlReader.Parse(
+                    "<DataTemplate " + UserXmlns + "><StackPanel Orientation=\"Horizontal\" VerticalAlignment=\"Center\">" +
+                    "<Border Width=\"32\" Height=\"32\" CornerRadius=\"10\" Margin=\"0,0,12,0\" Background=\"{DynamicResource DangerBgBrush}\" BorderBrush=\"{DynamicResource LineBrush}\" BorderThickness=\"1\">" +
+                    "<TextBlock Text=\"{Binding Initials}\" FontSize=\"11\" FontWeight=\"Bold\" Foreground=\"{DynamicResource AccentTextBrush}\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\"/></Border>" +
+                    "<StackPanel VerticalAlignment=\"Center\"><TextBlock Text=\"{Binding DisplayName}\" FontSize=\"13\" FontWeight=\"SemiBold\" Foreground=\"{DynamicResource TextPrimaryBrush}\" TextTrimming=\"CharacterEllipsis\"/>" +
+                    "<TextBlock Text=\"{Binding EmployeeSubtitle}\" FontSize=\"11\" Foreground=\"{DynamicResource TextMutedBrush}\"/></StackPanel>" +
+                    "</StackPanel></DataTemplate>")
+            };
+        }
+
+        private static DataGridTemplateColumn MakeUserRoleColumn()
+        {
+            string trigger = "<DataTrigger Binding=\"{{Binding Role}}\" Value=\"{0}\"><Setter TargetName=\"Pill\" Property=\"Background\" Value=\"{{DynamicResource {1}}}\"/><Setter TargetName=\"Label\" Property=\"Foreground\" Value=\"{{DynamicResource {2}}}\"/></DataTrigger>";
+            return new DataGridTemplateColumn
+            {
+                Header = "ROLE",
+                SortMemberPath = "Role",
+                Width = new DataGridLength(120),
+                MinWidth = 100,
+                CellTemplate = (DataTemplate)System.Windows.Markup.XamlReader.Parse(
+                    "<DataTemplate " + UserXmlns + "><Border x:Name=\"Pill\" CornerRadius=\"10\" Padding=\"10,3\" HorizontalAlignment=\"Left\" VerticalAlignment=\"Center\" Background=\"{DynamicResource HoverBrush}\">" +
+                    "<TextBlock x:Name=\"Label\" Text=\"{Binding Role}\" FontSize=\"11\" FontWeight=\"SemiBold\" Foreground=\"{DynamicResource TextMutedBrush}\"/></Border>" +
+                    "<DataTemplate.Triggers>" +
+                    string.Format(trigger, "Admin", "DangerBgBrush", "AccentTextBrush") +
+                    string.Format(trigger, "HR", "InfoBgBrush", "InfoFgBrush") +
+                    string.Format(trigger, "Manager", "OkBgBrush", "OkFgBrush") +
+                    string.Format(trigger, "Payroll", "WarnBgBrush", "WarnFgBrush") +
+                    "</DataTemplate.Triggers></DataTemplate>")
             };
         }
 
@@ -312,7 +355,7 @@ namespace Attendance_Payroll
 
             return new DataGridTemplateColumn
             {
-                Header = "Status",
+                Header = "STATUS",
                 SortMemberPath = "StatusText",
                 Width = new DataGridLength(110),
                 MinWidth = 100,
