@@ -2116,10 +2116,6 @@
                             </StackPanel>
                         </ScrollViewer>
 
-                        <!-- ── FINGERPRINT REGISTRATION PANEL ──
-                             Fix #1: 5-scan progress with count display
-                             Fix #3: dedicated Cancel Scan + Close buttons
-                        -->
                         <Grid Grid.Row="1" x:Name="FingerprintRegPanel" Visibility="Collapsed">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto"/>
@@ -2127,22 +2123,23 @@
                                 <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
-                            <!-- Employee selector -->
-                            <Border Grid.Row="0" Background="{DynamicResource GridHeaderBgBrush}"
-                                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1"
-                                    Padding="16,10">
+                            <Border Grid.Row="0" Padding="20,16,20,14"
+                                    BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,1">
                                 <StackPanel>
-                                    <TextBlock Text="SELECT EMPLOYEE TO ENROL"
-                                               Foreground="{DynamicResource TextDimBrush}" FontSize="10"
-                                               FontWeight="Bold" Margin="0,0,0,8"/>
-                                    <CheckBox x:Name="chkShowEnrolled"
-                                              Content="Show enrolled employees"
-                                              ToolTip="Also list employees who already have a fingerprint, so you can re-register or remove it."
-                                              Margin="0,0,0,8"
-                                              FontSize="12"
-                                              Foreground="{DynamicResource TextSecondaryBrush}"
-                                              Checked="ChkShowEnrolled_Changed"
-                                              Unchecked="ChkShowEnrolled_Changed"/>
+                                    <DockPanel Margin="0,0,0,8">
+                                        <CheckBox x:Name="chkShowEnrolled"
+                                                  DockPanel.Dock="Right"
+                                                  Content="Show enrolled"
+                                                  ToolTip="Also list employees who already have a fingerprint, so you can re-register or remove it."
+                                                  FontSize="11.5"
+                                                  VerticalAlignment="Center"
+                                                  Foreground="{DynamicResource TextMutedBrush}"
+                                                  Checked="ChkShowEnrolled_Changed"
+                                                  Unchecked="ChkShowEnrolled_Changed"/>
+                                        <TextBlock Text="Employee" FontSize="12" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                                   VerticalAlignment="Center"/>
+                                    </DockPanel>
                                     <ComboBox x:Name="cmbFingerprintEmployee"
                                               Style="{StaticResource FormComboStyle}"
                                               DisplayMemberPath="RegistrationLabel"
@@ -2151,162 +2148,195 @@
                                 </StackPanel>
                             </Border>
 
-                            <!-- Employee detail + scan area -->
                             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
-                                <StackPanel Margin="16,14,16,14">
+                                <StackPanel Margin="20,16,20,16">
 
-                                    <!-- Employee info card -->
-                                    <Border x:Name="FpEmployeeCard" Background="{DynamicResource GridHeaderBgBrush}"
-                                            CornerRadius="6" Padding="16,14"
-                                            BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                                            Margin="0,0,0,14" Visibility="Collapsed">
-                                        <StackPanel>
-                                            <TextBlock x:Name="FpEmpName" Foreground="{DynamicResource TextPrimaryBrush}"
-                                                       FontSize="14" FontWeight="Bold"/>
-                                            <TextBlock x:Name="FpEmpId" Foreground="{DynamicResource TextMutedBrush}"
-                                                       FontSize="11" Margin="0,3,0,0"/>
-                                            <TextBlock x:Name="FpEmpPosition" Foreground="{DynamicResource TextDimBrush}"
-                                                       FontSize="11" Margin="0,2,0,8"/>
-
-                                            <Border Background="{DynamicResource OkBgBrush}" CornerRadius="3"
-                                                    Padding="10,6" x:Name="FpEnrolledBadge"
-                                                    Visibility="Collapsed">
-                                                <TextBlock Foreground="{DynamicResource OkFgBrush}" FontSize="11"
-                                                           FontWeight="SemiBold"
-                                                           Text="✅  Fingerprint already enrolled"/>
+                                    <Border x:Name="FpEmployeeCard" Visibility="Collapsed"
+                                            Background="{DynamicResource GlassBrush}"
+                                            BorderBrush="{DynamicResource GlassEdgeBrush}" BorderThickness="1"
+                                            CornerRadius="14" Padding="14,14,14,14">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Border Width="44" Height="44" CornerRadius="22"
+                                                    Background="{DynamicResource NavActiveBgBrush}"
+                                                    VerticalAlignment="Center">
+                                                <TextBlock x:Name="FpEmpInitials" FontSize="15" FontWeight="Bold"
+                                                           Foreground="{DynamicResource AccentTextBrush}"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
-                                            <Border Background="{DynamicResource DangerBgBrush}" CornerRadius="3"
-                                                    Padding="10,6" x:Name="FpNotEnrolledBadge"
-                                                    Visibility="Collapsed">
-                                                <TextBlock Foreground="{DynamicResource AccentTextBrush}" FontSize="11"
-                                                           FontWeight="SemiBold"
-                                                           Text="⬜  No fingerprint on file"/>
-                                            </Border>
-                                        </StackPanel>
+                                            <StackPanel Grid.Column="1" Margin="12,0,10,0" VerticalAlignment="Center">
+                                                <TextBlock x:Name="FpEmpName" FontSize="14" FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock x:Name="FpEmpPosition" FontSize="11.5" Margin="0,2,0,0"
+                                                           Foreground="{DynamicResource TextMutedBrush}"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock x:Name="FpEmpId" FontSize="11" Margin="0,1,0,0"
+                                                           Foreground="{DynamicResource TextSubtleBrush}"/>
+                                            </StackPanel>
+                                            <Grid Grid.Column="2" VerticalAlignment="Top">
+                                                <Border x:Name="FpEnrolledBadge" Visibility="Collapsed"
+                                                        Background="{DynamicResource OkBgBrush}"
+                                                        CornerRadius="10" Padding="8,3,10,3">
+                                                    <StackPanel Orientation="Horizontal">
+                                                        <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconCheck}"
+                                                                        Width="12" Height="12" FontSize="2.6"
+                                                                        Foreground="{DynamicResource OkFgBrush}"
+                                                                        VerticalAlignment="Center" Margin="0,0,5,0"/>
+                                                        <TextBlock Text="Enrolled" FontSize="11" FontWeight="SemiBold"
+                                                                   Foreground="{DynamicResource OkFgBrush}"/>
+                                                    </StackPanel>
+                                                </Border>
+                                                <Border x:Name="FpNotEnrolledBadge" Visibility="Collapsed"
+                                                        Background="{DynamicResource WarnBgBrush}"
+                                                        CornerRadius="10" Padding="10,3,10,3">
+                                                    <TextBlock Text="Not enrolled" FontSize="11" FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource WarnFgBrush}"/>
+                                                </Border>
+                                            </Grid>
+                                        </Grid>
                                     </Border>
 
-                                    <CheckBox x:Name="chkFingerprintConsent"
-                                              Margin="0,0,0,14"
-                                              Visibility="Collapsed"
-                                              Foreground="{DynamicResource TextSecondaryBrush}"
-                                              FontSize="12"
-                                              TextElement.Foreground="{DynamicResource TextSecondaryBrush}"
-                                              Checked="ChkFingerprintConsent_Changed"
-                                              Unchecked="ChkFingerprintConsent_Changed">
-                                        <TextBlock Text="I agree to the collection and processing of this employee's biometric fingerprint data for attendance monitoring purposes."
-                                                   TextWrapping="Wrap"
-                                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                    </CheckBox>
+                                    <Border Margin="0,12,0,0" Padding="12,10,12,10" CornerRadius="12"
+                                            BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
+                                            Visibility="{Binding Visibility, ElementName=chkFingerprintConsent}">
+                                        <CheckBox x:Name="chkFingerprintConsent"
+                                                  Visibility="Collapsed"
+                                                  FontSize="12"
+                                                  Foreground="{DynamicResource TextSecondaryBrush}"
+                                                  TextElement.Foreground="{DynamicResource TextSecondaryBrush}"
+                                                  Checked="ChkFingerprintConsent_Changed"
+                                                  Unchecked="ChkFingerprintConsent_Changed">
+                                            <TextBlock Text="The employee agrees to the collection and use of their fingerprint for attendance monitoring."
+                                                       TextWrapping="Wrap" LineHeight="18"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                        </CheckBox>
+                                    </Border>
 
-                                    <!-- Scan progress area -->
                                     <Border x:Name="FpScanArea" Visibility="Collapsed"
-                                            Background="{DynamicResource ScannerPanelBgBrush}"
-                                            CornerRadius="8"
-                                            BorderBrush="{DynamicResource OkBgBrush}" BorderThickness="2"
-                                            Padding="20,24" Margin="0,0,0,14">
+                                            Margin="0,12,0,0" Padding="20,22,20,20" CornerRadius="16"
+                                            Background="{DynamicResource GlassBrush}"
+                                            BorderBrush="{DynamicResource GlassEdgeBrush}" BorderThickness="1">
                                         <StackPanel HorizontalAlignment="Center">
-                                            <TextBlock x:Name="FpScanIcon" Text="🖐"
-                                                       FontSize="48" HorizontalAlignment="Center"/>
-
-                                            <!-- Fix #1: scan counter "Scan 2 / 5" -->
+                                            <Grid Width="96" Height="96" HorizontalAlignment="Center">
+                                                <Ellipse Fill="{DynamicResource HoverBrush}"/>
+                                                <Ellipse x:Name="FpScanRing" StrokeThickness="2.5"
+                                                         Stroke="{DynamicResource LineBrush}"/>
+                                                <ContentControl x:Name="FpScanIcon" Style="{StaticResource Icon}"
+                                                                Tag="{StaticResource IconFingerprint}"
+                                                                Width="52" Height="52" FontSize="1.5"
+                                                                Foreground="{DynamicResource TextMutedBrush}"
+                                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Grid>
                                             <TextBlock x:Name="FpScanCountText"
-                                                       Text=""
-                                                       Foreground="{DynamicResource InfoFgBrush}" FontSize="13"
-                                                       FontWeight="Bold"
-                                                       HorizontalAlignment="Center"
-                                                       Margin="0,8,0,0"
-                                                       Visibility="Collapsed"/>
-
+                                                       Visibility="Collapsed"
+                                                       FontSize="14" FontWeight="SemiBold"
+                                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                                       HorizontalAlignment="Center" Margin="0,14,0,0"/>
                                             <TextBlock x:Name="FpScanStatus"
                                                        Text="Waiting for scanner…"
-                                                       Foreground="{DynamicResource OkFgBrush}" FontSize="12"
-                                                       HorizontalAlignment="Center"
-                                                       TextWrapping="Wrap"
-                                                       Margin="0,6,0,0"/>
-
-                                            <!-- Progress bar — fills as each scan succeeds -->
-                                            <Border x:Name="FpProgressBar"
-                                                    Background="{DynamicResource OkBgBrush}" CornerRadius="2"
-                                                    Height="6" Margin="0,14,0,0"
-                                                    Width="160" Visibility="Collapsed">
-                                                <Border x:Name="FpProgressFill"
-                                                        Background="{DynamicResource OkFgBrush}" CornerRadius="2"
-                                                        HorizontalAlignment="Left" Width="0"/>
-                                            </Border>
+                                                       FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                                       MaxWidth="300"
+                                                       Foreground="{DynamicResource TextMutedBrush}"
+                                                       HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                                            <StackPanel x:Name="FpProgressBar" Orientation="Horizontal"
+                                                        HorizontalAlignment="Center" Margin="0,16,0,0"
+                                                        Visibility="Collapsed">
+                                                <Border x:Name="FpStep1" Width="34" Height="6" CornerRadius="3" Margin="3,0" Background="{DynamicResource LineBrush}"/>
+                                                <Border x:Name="FpStep2" Width="34" Height="6" CornerRadius="3" Margin="3,0" Background="{DynamicResource LineBrush}"/>
+                                                <Border x:Name="FpStep3" Width="34" Height="6" CornerRadius="3" Margin="3,0" Background="{DynamicResource LineBrush}"/>
+                                                <Border x:Name="FpStep4" Width="34" Height="6" CornerRadius="3" Margin="3,0" Background="{DynamicResource LineBrush}"/>
+                                                <Border x:Name="FpStep5" Width="34" Height="6" CornerRadius="3" Margin="3,0" Background="{DynamicResource LineBrush}"/>
+                                            </StackPanel>
                                         </StackPanel>
                                     </Border>
 
-                                    <!-- Register / Re-register button -->
                                     <Button x:Name="btnDoRegisterFingerprint"
-                                            Content="🖐  Register Fingerprint"
-                                            Style="{StaticResource EmpActionBtn}"
-                                            Background="{DynamicResource InfoBgBrush}" Foreground="{DynamicResource InfoFgBrush}"
-                                            IsEnabled="False" Height="42"
-                                            Click="BtnDoRegisterFingerprint_Click"/>
+                                            Style="{StaticResource AccentButton}"
+                                            IsEnabled="False" Height="42" Margin="0,14,0,0"
+                                            Click="BtnDoRegisterFingerprint_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconFingerprint}"
+                                                            Width="17" Height="17"
+                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                            VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                            <TextBlock x:Name="FpRegisterText" Text="Register fingerprint"
+                                                       FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
 
                                     <Button x:Name="btnDeleteFingerprint"
-                                            Content="🗑  Remove Fingerprint"
-                                            Style="{StaticResource EmpActionBtn}"
-                                            Background="{DynamicResource DangerBgBrush}" Foreground="{DynamicResource AccentTextBrush}"
-                                            IsEnabled="False" Height="38"
-                                            Margin="0,8,0,0"
-                                            Click="BtnDeleteFingerprint_Click"/>
+                                            Style="{StaticResource QuietDangerButton}"
+                                            IsEnabled="False" Height="38" Margin="0,8,0,0"
+                                            Click="BtnDeleteFingerprint_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconTrash}"
+                                                            Width="15" Height="15"
+                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                            VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                            <TextBlock Text="Remove fingerprint" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
                                 </StackPanel>
                             </ScrollViewer>
 
-                            <!-- No-selection placeholder -->
                             <StackPanel Grid.Row="1" x:Name="FpNoSelectionMsg"
-                                        VerticalAlignment="Center"
-                                        HorizontalAlignment="Center"
-                                        Visibility="Visible">
-                                <TextBlock Text="🖐" FontSize="36"
-                                           HorizontalAlignment="Center"/>
-                                <TextBlock Text="Select an employee above"
-                                           Foreground="{DynamicResource TextSubtleBrush}" FontSize="12"
-                                           HorizontalAlignment="Center"
-                                           Margin="0,10,0,0"/>
+                                        VerticalAlignment="Center" HorizontalAlignment="Center"
+                                        Margin="24,0,24,0" Visibility="Visible">
+                                <Grid Width="84" Height="84" HorizontalAlignment="Center">
+                                    <Ellipse Fill="{DynamicResource HoverBrush}"
+                                             Stroke="{DynamicResource LineBrush}" StrokeThickness="1"/>
+                                    <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconFingerprint}"
+                                                    Width="42" Height="42" FontSize="1.5"
+                                                    Foreground="{DynamicResource TextMutedBrush}"
+                                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Grid>
+                                <TextBlock Text="Choose an employee"
+                                           FontSize="14" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                           HorizontalAlignment="Center" Margin="0,14,0,0"/>
+                                <TextBlock Text="Pick someone from the list above to register or update their fingerprint."
+                                           FontSize="12" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="260"
+                                           Foreground="{DynamicResource TextMutedBrush}"
+                                           HorizontalAlignment="Center" Margin="0,4,0,0"/>
                             </StackPanel>
 
-                            <!-- Fix #3: footer with Cancel Scan + Close buttons
-                                 • Cancel Scan  → stops the active scan loop;
-                                                  panel stays open so operator can retry
-                                 • Close        → stops any scan AND closes the panel
-                            -->
-                            <Border Grid.Row="2" Background="{DynamicResource GridHeaderBgBrush}"
-                                    BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
-                                    Padding="16,12">
+                            <Border Grid.Row="2" Padding="20,12,20,12"
+                                    BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>
                                         <ColumnDefinition Width="Auto"/>
                                         <ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-
                                     <TextBlock x:Name="FpFooterNote"
-                                               Grid.Column="0"
                                                Text="Select an employee to begin registration."
-                                               Foreground="{DynamicResource TextSubtleBrush}" FontSize="11"
-                                               TextWrapping="Wrap"
+                                               FontSize="11.5" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource TextMutedBrush}"
                                                VerticalAlignment="Center"/>
-
-                                    <!-- Cancel Scan: stops current scan run without closing panel -->
                                     <Button x:Name="btnCancelFingerprintReg"
                                             Grid.Column="1"
-                                            Content="⏹  Cancel Scan"
-                                            Style="{StaticResource EmpActionBtn}"
-                                            Background="{DynamicResource WarnBgBrush}" Foreground="{DynamicResource WarnFgBrush}"
-                                            Height="34" MinWidth="100"
-                                            Margin="8,0,0,0"
-                                            Click="BtnCancelFingerprintReg_Click"/>
-
-                                    <!-- Close: stops any scan AND closes the panel -->
+                                            Style="{StaticResource QuietButton}"
+                                            Height="34" Padding="12,0" Margin="10,0,0,0"
+                                            Visibility="Collapsed"
+                                            Click="BtnCancelFingerprintReg_Click">
+                                        <StackPanel Orientation="Horizontal">
+                                            <ContentControl Style="{StaticResource Icon}" Tag="{StaticResource IconStop}"
+                                                            Width="14" Height="14"
+                                                            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                                                            VerticalAlignment="Center" Margin="0,0,6,0"/>
+                                            <TextBlock Text="Cancel scan" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
                                     <Button x:Name="btnCloseFingerprintReg"
                                             Grid.Column="2"
-                                            Content="✕  Close"
-                                            Style="{StaticResource EmpActionBtn}"
-                                            Background="{DynamicResource InputBgBrush}" Foreground="{DynamicResource TextMutedBrush}"
-                                            Height="34" MinWidth="80"
-                                            Margin="8,0,0,0"
+                                            Content="Close"
+                                            Style="{StaticResource QuietButton}"
+                                            Height="34" Padding="14,0" Margin="8,0,0,0"
                                             Click="BtnCloseFingerprintReg_Click"/>
                                 </Grid>
                             </Border>

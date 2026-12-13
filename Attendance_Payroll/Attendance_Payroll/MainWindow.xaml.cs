@@ -2505,9 +2505,9 @@ namespace Attendance_Payroll
             CancelFingerprintRegistration();
 
             // Restore UI to "ready to start" state so operator can retry
-            FpScanStatus.Text = "Registration cancelled. Click Register Fingerprint to try again.";
-            FpScanIcon.Text = "🖐";
-            FpProgressFill.Width = 0;
+            FpScanStatus.Text = "Scan cancelled. Select Register fingerprint to try again.";
+            SetFpScanState("idle");
+            UpdateFpSteps(0);
             FpScanCountText.Text = "";
 
             var item = cmbFingerprintEmployee.SelectedItem as AttendanceEmployeeItem;
@@ -2539,8 +2539,10 @@ namespace Attendance_Payroll
             FpNoSelectionMsg.Visibility = Visibility.Visible;
             FpProgressBar.Visibility = Visibility.Collapsed;
             FpScanCountText.Visibility = Visibility.Collapsed;
-            FpProgressFill.Width = 0;
+            UpdateFpSteps(0);
+            SetFpScanState("idle");
             btnDoRegisterFingerprint.IsEnabled = false;
+            btnCancelFingerprintReg.Visibility = Visibility.Collapsed;
             btnDeleteFingerprint.IsEnabled = false;
             FpFooterNote.Text = "Select an employee to begin registration.";
         }
@@ -2571,6 +2573,7 @@ namespace Attendance_Payroll
             chkFingerprintConsent.IsEnabled = true;
             chkFingerprintConsent.Visibility = Visibility.Visible;
             FpEmpName.Text = item.FullName;
+            FpEmpInitials.Text = InitialsOf(item.FullName);
             FpEmpId.Text = item.EmployeeId;
             FpEmpPosition.Text = item.Position;
 
@@ -2578,8 +2581,7 @@ namespace Attendance_Payroll
             FpEnrolledBadge.Visibility = hasTemplate ? Visibility.Visible : Visibility.Collapsed;
             FpNotEnrolledBadge.Visibility = hasTemplate ? Visibility.Collapsed : Visibility.Visible;
 
-            btnDoRegisterFingerprint.Content = hasTemplate
-                ? "🖐  Re-register Fingerprint" : "🖐  Register Fingerprint";
+            FpRegisterText.Text = hasTemplate ? "Re-register fingerprint" : "Register fingerprint";
             btnDoRegisterFingerprint.IsEnabled = false;
             btnDeleteFingerprint.IsEnabled = hasTemplate;
 
@@ -2587,6 +2589,7 @@ namespace Attendance_Payroll
             FpProgressBar.Visibility = Visibility.Collapsed;
             FpScanCountText.Visibility = Visibility.Collapsed;
             FpScanStatus.Text = "Waiting for scanner…";
+            SetFpScanState("idle");
             FpFooterNote.Text = hasTemplate
                 ? $"{item.FullName} already has a fingerprint on file. Check consent to re-register."
                 : $"Ready to enrol {item.FullName}. Check consent to enable fingerprint registration.";
@@ -2599,12 +2602,35 @@ namespace Attendance_Payroll
             UpdateFingerprintRegisterButtonState();
         }
 
+        private string _fpState = "idle";
+
+        private void SetFpScanState(string state)
+        {
+            _fpState = state;
+            string brush = state == "done" ? "OkFgBrush" : state == "warn" ? "WarnFgBrush" : state == "scan" ? "AccentBrush" : "TextMutedBrush";
+            FpScanIcon.Tag = FindResource(state == "done" ? "IconCheck" : "IconFingerprint");
+            FpScanIcon.SetResourceReference(Control.ForegroundProperty, brush);
+            FpScanRing.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, state == "idle" ? "LineBrush" : brush);
+            FpScanStatus.SetResourceReference(TextBlock.ForegroundProperty,
+                state == "warn" ? "WarnFgBrush" : state == "done" ? "OkFgBrush" : "TextMutedBrush");
+        }
+
+        private void UpdateFpSteps(int done)
+        {
+            var steps = new[] { FpStep1, FpStep2, FpStep3, FpStep4, FpStep5 };
+            for (int i = 0; i < steps.Length; i++)
+                steps[i].SetResourceReference(Border.BackgroundProperty,
+                    i < done ? "OkFgBrush" : i == done && _regInProgress ? "AccentBrush" : "LineBrush");
+        }
+
         private void UpdateFingerprintRegisterButtonState()
         {
             bool hasEmployee = cmbFingerprintEmployee?.SelectedItem is AttendanceEmployeeItem;
             bool hasConsent = chkFingerprintConsent?.IsChecked == true;
             if (btnDoRegisterFingerprint != null)
                 btnDoRegisterFingerprint.IsEnabled = hasEmployee && hasConsent && !_regInProgress;
+            if (btnCancelFingerprintReg != null)
+                btnCancelFingerprintReg.Visibility = _regInProgress ? Visibility.Visible : Visibility.Collapsed;
         }
 
         // â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -2640,8 +2666,10 @@ namespace Attendance_Payroll
             FpScanArea.Visibility = Visibility.Visible;
             FpProgressBar.Visibility = Visibility.Visible;
             FpScanCountText.Visibility = Visibility.Visible;
-            FpProgressFill.Width = 0;
-            FpScanIcon.Text = "🖐";
+            FpScanCountText.Text = "";
+            btnCancelFingerprintReg.Visibility = Visibility.Visible;
+            UpdateFpSteps(0);
+            SetFpScanState("scan");
 
             _regCts = new CancellationTokenSource();
 
@@ -2650,7 +2678,8 @@ namespace Attendance_Payroll
                 if (!FingerprintDeviceGate.TryAcquire(FingerprintDeviceGate.OwnerRegistration))
                 {
                     string owner = FingerprintDeviceGate.CurrentOwner ?? "another module";
-                    FpScanStatus.Text = $"⚠  Reader in use ({owner}). Stop the other session first.";
+                    SetFpScanState("warn");
+                    FpScanStatus.Text = $"Reader in use ({owner}). Stop the other session first.";
                     UpdateFingerprintRegisterButtonState();
                     _regInProgress = false;
                     return;
@@ -2673,6 +2702,7 @@ namespace Attendance_Payroll
                 {
                     DisposeCurrentFingerprintService();
                     FingerprintDeviceGate.Release(FingerprintDeviceGate.OwnerRegistration);
+                    SetFpScanState("warn");
                     FpScanStatus.Text = FingerprintServiceFactory.FingerprintReaderRequiredMessage;
                     FpFooterNote.Text = FingerprintServiceFactory.FingerprintReaderRequiredMessage;
                     UpdateFingerprintRegisterButtonState();
@@ -2686,7 +2716,8 @@ namespace Attendance_Payroll
                 if (!init || _regCts.IsCancellationRequested)
                 {
                     FingerprintDeviceGate.Release(FingerprintDeviceGate.OwnerRegistration);
-                    FpScanStatus.Text = "⚠  Device initialization failed. " +
+                    SetFpScanState("warn");
+                    FpScanStatus.Text = "Device initialization failed. " +
                                         "Ensure the DigitalPersona reader is connected and try again.";
                     UpdateFingerprintRegisterButtonState();
                     _regInProgress = false;
@@ -2696,8 +2727,10 @@ namespace Attendance_Payroll
                 // â”€â”€ 5-scan loop â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
                 while (_regScansDone < RequiredScans && !_regCts.IsCancellationRequested)
                 {
-                    FpScanCountText.Text = $"Scan  {_regScansDone + 1}  /  {RequiredScans}";
-                    FpScanStatus.Text = $"Place finger on scanner… ({_regScansDone + 1}/{RequiredScans})";
+                    SetFpScanState("scan");
+                    UpdateFpSteps(_regScansDone);
+                    FpScanCountText.Text = $"Scan {_regScansDone + 1} of {RequiredScans}";
+                    FpScanStatus.Text = "Place a finger on the scanner…";
 
                     byte[] template = null;
                     bool scanOk = false;
@@ -2711,7 +2744,8 @@ namespace Attendance_Payroll
                     catch (Exception scanEx)
                     {
                         // Fix #1: scan failure does NOT reset the entire process â€” just retry
-                        FpScanStatus.Text = $"⚠  Scan failed ({scanEx.Message}) — " +
+                        SetFpScanState("warn");
+                        FpScanStatus.Text = $"Scan failed ({scanEx.Message}). " +
                                             "lift finger and try again…";
                         try { await Task.Delay(1200, _regCts.Token); } catch { break; }
                         continue;
@@ -2719,7 +2753,8 @@ namespace Attendance_Payroll
 
                     if (!scanOk)
                     {
-                        FpScanStatus.Text = "⚠  Poor quality scan — lift finger and try again…";
+                        SetFpScanState("warn");
+                        FpScanStatus.Text = "Poor quality scan. Lift your finger and try again…";
                         try { await Task.Delay(1200, _regCts.Token); } catch { break; }
                         continue;
                     }
@@ -2728,12 +2763,11 @@ namespace Attendance_Payroll
                     _regScanSamples.Add(template);
 
                     // Update progress bar
-                    double pct = (double)_regScansDone / RequiredScans;
-                    FpProgressFill.Width = 160 * pct;
-                    FpScanCountText.Text = $"Scan  {_regScansDone}  /  {RequiredScans}  ✔";
+                    UpdateFpSteps(_regScansDone);
+                    FpScanCountText.Text = $"{_regScansDone} of {RequiredScans} captured";
                     FpScanStatus.Text = _regScansDone < RequiredScans
-                        ? $"✅  Scan {_regScansDone} captured — lift finger, then scan again…"
-                        : "✅  All 5 scans captured — building template…";
+                        ? "Captured. Lift your finger, then place it again…"
+                        : "All scans captured. Building the template…";
 
                     if (_regScansDone < RequiredScans)
                     {
@@ -2750,8 +2784,9 @@ namespace Attendance_Payroll
 
                 if (_regScansDone < RequiredScans)
                 {
+                    SetFpScanState("warn");
                     FpScanStatus.Text =
-                        $"⚠  Only {_regScansDone}/{RequiredScans} scans completed. " +
+                        $"Only {_regScansDone} of {RequiredScans} scans completed. " +
                         "Please try again.";
                     UpdateFingerprintRegisterButtonState();
                     _regInProgress = false;
@@ -2766,6 +2801,7 @@ namespace Attendance_Payroll
 
                 if (!(_fingerprintService is DigitalPersonaFingerprintService))
                 {
+                    SetFpScanState("warn");
                     FpScanStatus.Text = FingerprintServiceFactory.FingerprintReaderRequiredMessage;
                     FpFooterNote.Text = FingerprintServiceFactory.FingerprintReaderRequiredMessage;
                     return;
@@ -2773,7 +2809,7 @@ namespace Attendance_Payroll
 
                 try
                 {
-                    FpScanStatus.Text = "Fusing 5 scans into enrollment template…";
+                    FpScanStatus.Text = "Combining the scans into one template…";
                     finalTemplate = await Task.Run(() =>
                         FingerprintServiceFactory.CreateEnrollmentTemplate(
                             _fingerprintService, _regScanSamples));
@@ -2782,8 +2818,9 @@ namespace Attendance_Payroll
                 {
                     // Fall back to using the last captured sample
                     finalTemplate = _regScanSamples[_regScanSamples.Count - 1];
+                    SetFpScanState("warn");
                     FpScanStatus.Text =
-                        $"⚠  Template fusion failed ({fusionEx.Message}). " +
+                        $"Template fusion failed ({fusionEx.Message}). " +
                         "Using last scan as template…";
                 }
 
@@ -2792,27 +2829,29 @@ namespace Attendance_Payroll
 
                 if (saved)
                 {
-                    FpScanStatus.Text = "✅  Fingerprint registered successfully!";
-                    FpScanIcon.Text = "✅";
+                    SetFpScanState("done");
+                    FpScanCountText.Text = "Fingerprint registered";
+                    FpScanStatus.Text = $"{item.FullName} can now clock in with this fingerprint.";
                     DatabaseHelper.LogActivity("Fingerprint Registered",
                         $"Fingerprint enrolled for {item.EmployeeId} ({item.FullName}) — " +
                         $"{RequiredScans} scans fused.");
 
                     FpEnrolledBadge.Visibility = Visibility.Visible;
                     FpNotEnrolledBadge.Visibility = Visibility.Collapsed;
-                    btnDoRegisterFingerprint.Content = "🖐  Re-register Fingerprint";
+                    FpRegisterText.Text = "Re-register fingerprint";
                     btnDeleteFingerprint.IsEnabled = true;
 
                     // Refresh the list. Box unticked: the employee is now enrolled, so they drop out and the
                     // form clears for the next person. Box ticked: they stay selected and show as enrolled.
                     ReloadFingerprintEmployees(item.EmployeeId);
                     FpFooterNote.Text =
-                        $"\u2713  {item.FullName} fingerprint enrolled ({RequiredScans} scans).";
+                        $"{item.FullName}'s fingerprint is enrolled ({RequiredScans} scans).";
                 }
                 else
                 {
+                    SetFpScanState("warn");
                     FpScanStatus.Text =
-                        "⚠  Failed to save fingerprint to database. Please try again.";
+                        "Could not save the fingerprint. Please try again.";
                 }
             }
             catch (OperationCanceledException)
@@ -2821,7 +2860,8 @@ namespace Attendance_Payroll
             }
             catch (Exception ex)
             {
-                FpScanStatus.Text = $"⚠  Error: {ex.Message}";
+                SetFpScanState("warn");
+                FpScanStatus.Text = $"Error: {ex.Message}";
                 MessageBox.Show("Registration error: " + ex.Message, "Error",
                     MessageBoxButton.OK, MessageBoxImage.Error);
             }
@@ -2830,7 +2870,7 @@ namespace Attendance_Payroll
                 _regInProgress = false;
                 chkFingerprintConsent.IsEnabled = true;
                 chkShowEnrolled.IsEnabled = true;
-                FpScanIcon.Text = "🖐";
+                if (_fpState == "scan") SetFpScanState("idle");
                 UpdateFingerprintRegisterButtonState();
 
                 // Unsubscribe registration-specific handlers
@@ -2849,7 +2889,7 @@ namespace Attendance_Payroll
         private void OnRegScannerError(object sender, string error)
             => Dispatcher.Invoke(() =>
             {
-                try { FpScanStatus.Text = "⚠  " + error; } catch (Exception ex) { Logger.Warn("Could not show fingerprint scanner error on screen: " + error, ex); }
+                try { SetFpScanState("warn"); FpScanStatus.Text = error; } catch (Exception ex) { Logger.Warn("Could not show fingerprint scanner error on screen: " + error, ex); }
             });
 
         private void BtnDeleteFingerprint_Click(object sender, RoutedEventArgs e)
@@ -2877,7 +2917,7 @@ namespace Attendance_Payroll
 
                     FpEnrolledBadge.Visibility = Visibility.Collapsed;
                     FpNotEnrolledBadge.Visibility = Visibility.Visible;
-                    btnDoRegisterFingerprint.Content = "🖐  Register Fingerprint";
+                    FpRegisterText.Text = "Register fingerprint";
                     btnDeleteFingerprint.IsEnabled = false;
                     FpScanArea.Visibility = Visibility.Collapsed;
                     FpProgressBar.Visibility = Visibility.Collapsed;
