@@ -2607,7 +2607,7 @@
             <ScrollViewer x:Name="ReportsPanel" Grid.Row="1" Visibility="Collapsed"
                           VerticalScrollBarVisibility="Auto"
                           Background="{DynamicResource ContentBgBrush}">
-                <Grid x:Name="ReportsHost" Margin="28,24,28,28"/>
+                <Grid x:Name="ReportsHost" Margin="4,18,4,28"/>
             </ScrollViewer>
 
             <ScrollViewer x:Name="UsersPanel" Grid.Row="1" Visibility="Collapsed"

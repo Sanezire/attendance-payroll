@@ -386,8 +386,10 @@ namespace Attendance_Payroll
 
             if (!_reportsDatesInitialized)
             {
+                _repChipSync = true;
                 _repDateTo.SelectedDate = DateTime.Today;
-                _repDateFrom.SelectedDate = DateTime.Today.AddDays(-30);
+                _repDateFrom.SelectedDate = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+                _repChipSync = false;
                 _reportsDatesInitialized = true;
             }
 
@@ -403,71 +405,56 @@ namespace Attendance_Payroll
             for (int i = 0; i < 6; i++)
                 root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            var subtitle = new TextBlock
-            {
-                Text = "Review attendance, payroll, leave, and activity trends for the selected period.",
-                FontSize = 12,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 0, 0, ReportSpacing)
-            };
-            subtitle.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
-            Grid.SetRow(subtitle, 1);
-            root.Children.Add(subtitle);
-
             var toolbar = new Border
             {
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(ReportCardRadius),
+                CornerRadius = new CornerRadius(18),
                 Padding = new Thickness(16, 14, 16, 6)
             };
             toolbar.SetResourceReference(Border.BackgroundProperty, "GlassBrush");
             toolbar.SetResourceReference(Border.BorderBrushProperty, "GlassEdgeBrush");
-            Grid.SetRow(toolbar, 2);
+            Grid.SetRow(toolbar, 0);
 
-            var wrap = new WrapPanel { Orientation = Orientation.Horizontal };
             _repTypeCombo = MakeCombo(210, "Report Type");
-            ApplyReportComboTheme(_repTypeCombo);
-            _repTypeCombo.Height = ReportControlHeight;
-            foreach (var type in new[] { "Overview", "Attendance", "Attendance Exceptions", "Payroll", "Contributions and Tax", "Activity Logs", "Leave" })
+            foreach (var type in ReportTypes)
                 _repTypeCombo.Items.Add(type);
             _repTypeCombo.SelectedIndex = 0;
             _repTypeCombo.SelectionChanged += (s, e) => { if (_reportsPanelBuilt) LoadReportsData(); };
 
             _repDateFrom = new DatePicker { Width = 150, Height = ReportControlHeight, SelectedDateFormat = DatePickerFormat.Short };
             _repDateTo = new DatePicker { Width = 150, Height = ReportControlHeight, SelectedDateFormat = DatePickerFormat.Short };
-            ApplyReportInputTheme(_repDateFrom);
-            ApplyReportInputTheme(_repDateTo);
             RoundReportControl(_repDateFrom);
             RoundReportControl(_repDateTo);
-            _repDateFrom.SelectedDateChanged += (s, e) => { if (_reportsPanelBuilt) LoadReportsData(); };
-            _repDateTo.SelectedDateChanged += (s, e) => { if (_reportsPanelBuilt) LoadReportsData(); };
+            _repDateFrom.SelectedDateChanged += (s, e) => { if (_reportsPanelBuilt && !_repChipSync) { MarkReportRangeCustom(); LoadReportsData(); } };
+            _repDateTo.SelectedDateChanged += (s, e) => { if (_reportsPanelBuilt && !_repChipSync) { MarkReportRangeCustom(); LoadReportsData(); } };
 
             var refresh = MakeReportButton("Refresh", 110, "GlassButton");
             refresh.Click += (s, e) => LoadReportsData();
             var export = MakeReportButton("Export CSV", 120, "AccentButton");
             export.Click += ExportCurrentReport_Click;
 
-            wrap.Children.Add(WrapControl(_repTypeCombo, "Report Type", new Thickness(0, 0, 12, 8)));
+            var stack = new StackPanel();
+            var chipRow = BuildReportTypeChips();
+            ((FrameworkElement)chipRow).Margin = new Thickness(0, 0, 0, 10);
+            stack.Children.Add(chipRow);
+            var wrap = new WrapPanel { Orientation = Orientation.Horizontal };
+            wrap.Children.Add(BuildReportRangeChips());
             wrap.Children.Add(WrapControl(_repDateFrom, "From", new Thickness(0, 0, 12, 8)));
             wrap.Children.Add(WrapControl(_repDateTo, "To", new Thickness(0, 0, 12, 8)));
             wrap.Children.Add(refresh);
             wrap.Children.Add(export);
-            toolbar.Child = wrap;
+            stack.Children.Add(wrap);
+            toolbar.Child = stack;
             root.Children.Add(toolbar);
 
-            double half = ReportSpacing / 2;
-            var cards = new UniformGrid { Columns = 4, Margin = new Thickness(-half, half, -half, half) };
-            Grid.SetRow(cards, 3);
-            _repMetricEmployees = MakeReportMetricValue("0");
-            _repMetricAttendance = MakeReportMetricValue("0");
-            _repMetricPayroll = MakeReportMetricValue("₱0.00");
-            _repMetricLeaves = MakeReportMetricValue("0");
-            cards.Children.Add(MakeReportMetricCard("ACTIVE EMPLOYEES", _repMetricEmployees));
-            cards.Children.Add(MakeReportMetricCard("PUNCH LOGS (ALL TYPES)", _repMetricAttendance));
-            cards.Children.Add(MakeReportMetricCard("NET PAY", _repMetricPayroll));
-            cards.Children.Add(MakeReportMetricCard("LEAVE REQUESTS (ALL)", _repMetricLeaves));
-            root.SizeChanged += (s, e) => cards.Columns = e.NewSize.Width < 760 ? 2 : 4;
+            var cards = BuildReportCards();
+            Grid.SetRow(cards, 1);
+            root.SizeChanged += (s, e) => ((UniformGrid)cards).Columns = e.NewSize.Width < 760 ? 2 : 4;
             root.Children.Add(cards);
+
+            var charts = BuildReportChartsRow();
+            Grid.SetRow(charts, 2);
+            root.Children.Add(charts);
 
             _repGrid = new DataGrid
             {
@@ -477,19 +464,18 @@ namespace Attendance_Payroll
                 MaxHeight = 520,
                 Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
-                Foreground = ThemeManager.GetBrush("TextSecondaryBrush"),
-                RowBackground = ThemeManager.GetBrush("GridRowBgBrush"),
-                AlternatingRowBackground = ThemeManager.GetBrush("GridRowAltBgBrush"),
                 GridLinesVisibility = DataGridGridLinesVisibility.None,
-                HorizontalGridLinesBrush = ThemeManager.GetBrush("GridLineBrush"),
                 HeadersVisibility = DataGridHeadersVisibility.Column,
-                ColumnHeaderHeight = 38,
-                MinRowHeight = 40,
+                ColumnHeaderHeight = 42,
+                MinRowHeight = 44,
                 CanUserAddRows = false,
                 CanUserDeleteRows = false,
                 CanUserReorderColumns = false,
                 RowStyle = MakeReportRowStyle()
             };
+            _repGrid.SetResourceReference(Control.ForegroundProperty, "TextSecondaryBrush");
+            _repGrid.SetResourceReference(DataGrid.RowBackgroundProperty, "GridRowBgBrush");
+            _repGrid.SetResourceReference(DataGrid.AlternatingRowBackgroundProperty, "GridRowAltBgBrush");
             _repGrid.Sorting += ReportGrid_Sorting;
             _repGrid.MouseDoubleClick += ReportGrid_MouseDoubleClick;
             var reportCellStyle = new Style(typeof(DataGridCell), (Style)FindResource(typeof(DataGridCell)));
@@ -532,9 +518,10 @@ namespace Attendance_Payroll
             var gridCard = new ContentControl
             {
                 Style = (Style)FindResource("TableCard"),
-                Content = gridHost
+                Content = gridHost,
+                Margin = new Thickness(0, ReportSpacing, 0, 0)
             };
-            Grid.SetRow(gridCard, 4);
+            Grid.SetRow(gridCard, 3);
             root.Children.Add(gridCard);
 
             _repStatusBar = new TextBlock
@@ -544,7 +531,7 @@ namespace Attendance_Payroll
                 Margin = new Thickness(2, 12, 0, 0)
             };
             _repStatusBar.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
-            Grid.SetRow(_repStatusBar, 5);
+            Grid.SetRow(_repStatusBar, 4);
             root.Children.Add(_repStatusBar);
 
             ReportsHost.Children.Add(root);
@@ -776,7 +763,7 @@ namespace Attendance_Payroll
                 var report = BuildReport(reportType, from, to);
                 report.FileName = $"Report - {reportType} - {from:yyyy-MM-dd} to {to:yyyy-MM-dd}.csv";
                 ShowReport(report);
-                LoadReportMetrics(from, to);
+                LoadReportVisuals(reportType, from, to, report);
                 int count = _currentReport.DataRowCount;
                 _repStatusBar.Text = $"{reportType} report: {count} row{(count == 1 ? "" : "s")} for {from:MMM d, yyyy} - {to:MMM d, yyyy}. Payroll figures use pay periods that overlap these dates." + (string.IsNullOrEmpty(_repNotice) ? "" : " " + _repNotice);
             }
