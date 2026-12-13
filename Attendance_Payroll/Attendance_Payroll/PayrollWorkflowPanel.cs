@@ -28,64 +28,120 @@ namespace Attendance_Payroll
         private Button _payNewPeriodBtn;
         private Button _payProcessAllBtn;
 
+        private Border[] _payStepDots;
+        private TextBlock[] _payStepNums;
+        private TextBlock[] _payStepLabels;
+
         private FrameworkElement BuildPayrollWorkflowBar()
         {
-            var bar = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
+            var bar = new Grid { Margin = new Thickness(0, 16, 0, 0) };
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            bar.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            _payStageText = new TextBlock
+            var steps = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            string[] names = { "Draft", "Approved", "Locked" };
+            string[] hints = { "Process and review", "Payslips visible to staff", "No more changes" };
+            _payStepDots = new Border[3];
+            _payStepNums = new TextBlock[3];
+            _payStepLabels = new TextBlock[3];
+            for (int i = 0; i < 3; i++)
             {
-                Foreground = Brushes.White,
-                FontSize = 11,
-                FontWeight = FontWeights.SemiBold,
-                Text = "—"
-            };
-            _payStageChip = new Border
-            {
-                CornerRadius = new CornerRadius(10),
-                Padding = new Thickness(10, 3, 10, 3),
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 10, 0),
-                Background = Brushes.Gray,
-                Child = _payStageText
-            };
+                if (i > 0)
+                {
+                    var link = new Border { Width = 36, Height = 1, Margin = new Thickness(12, 0, 12, 0), VerticalAlignment = VerticalAlignment.Center };
+                    link.SetResourceReference(Border.BackgroundProperty, "GlassEdgeBrush");
+                    steps.Children.Add(link);
+                }
+                var step = new StackPanel { Orientation = Orientation.Horizontal };
+                _payStepNums[i] = new TextBlock { Text = (i + 1).ToString(), FontSize = 12, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                _payStepDots[i] = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(9), BorderThickness = new Thickness(1), Margin = new Thickness(0, 0, 10, 0), Child = _payStepNums[i] };
+                var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+                _payStepLabels[i] = new TextBlock { Text = names[i], FontSize = 13, FontWeight = FontWeights.SemiBold };
+                var hint = new TextBlock { Text = hints[i], FontSize = 11 };
+                hint.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
+                text.Children.Add(_payStepLabels[i]);
+                text.Children.Add(hint);
+                step.Children.Add(_payStepDots[i]);
+                step.Children.Add(text);
+                steps.Children.Add(step);
+            }
+            _payStageText = new TextBlock { Visibility = Visibility.Collapsed, Text = "—" };
+            _payStageChip = new Border { Child = steps };
             bar.Children.Add(_payStageChip);
 
             _payStageSummary = new TextBlock
             {
                 FontSize = 12,
                 VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 18, 0),
+                Margin = new Thickness(24, 0, 18, 0),
+                TextTrimming = TextTrimming.CharacterEllipsis,
                 Text = "Select a pay period."
             };
-            _payStageSummary.SetResourceReference(TextBlock.ForegroundProperty, "TextDimBrush");
+            _payStageSummary.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
+            Grid.SetColumn(_payStageSummary, 1);
             bar.Children.Add(_payStageSummary);
 
             _paySlipBtn = WorkflowButton("Employee payslip", null, PaySlipBtn_Click);
             _payAllSlipsBtn = WorkflowButton("All payslips", null, PayAllSlipsBtn_Click);
-            _payApproveBtn = WorkflowButton("\u2714 Approve", Color.FromRgb(0x1D, 0xB9, 0x54), PayApproveBtn_Click);
+            _payApproveBtn = WorkflowButton("Approve", "ok", PayApproveBtn_Click);
             _payReopenBtn = WorkflowButton("Return to draft", null, PayReopenBtn_Click);
-            _payLockBtn = WorkflowButton("\U0001F512 Lock", Color.FromRgb(0x6B, 0x4F, 0xD8), PayLockBtn_Click);
+            _payLockBtn = WorkflowButton("Lock", "lock", PayLockBtn_Click);
 
-            bar.Children.Add(_paySlipBtn);
-            bar.Children.Add(_payAllSlipsBtn);
-            bar.Children.Add(_payApproveBtn);
-            bar.Children.Add(_payReopenBtn);
-            bar.Children.Add(_payLockBtn);
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            buttons.Children.Add(_paySlipBtn);
+            buttons.Children.Add(_payAllSlipsBtn);
+            buttons.Children.Add(_payApproveBtn);
+            buttons.Children.Add(_payReopenBtn);
+            buttons.Children.Add(_payLockBtn);
+            Grid.SetColumn(buttons, 2);
+            bar.Children.Add(buttons);
 
+            UpdatePayrollSteps(null);
             _payPeriodCombo.SelectionChanged += (s, e) => RefreshPayrollWorkflow();
             return bar;
         }
 
-        private Button WorkflowButton(string text, Color? color, RoutedEventHandler click)
+        private void UpdatePayrollSteps(string stage)
         {
-            var b = new Button { Content = text, Height = 32, Margin = new Thickness(0, 0, 8, 0) };
-            if (TryFindResource("EmpActionBtn") is Style style) b.Style = style;
-            b.Height = 32;
-            b.Padding = new Thickness(14, 0, 14, 0);
-            if (color.HasValue)
+            if (_payStepDots == null) return;
+            int current = stage == PayrollWorkflow.Draft ? 0 : stage == PayrollWorkflow.Approved ? 1 : stage == PayrollWorkflow.Locked ? 2 : -1;
+            for (int i = 0; i < 3; i++)
             {
-                b.Background = new SolidColorBrush(color.Value);
-                b.Foreground = Brushes.White;
+                bool done = current >= 0 && i < current;
+                bool on = i == current;
+                _payStepDots[i].SetResourceReference(Border.BackgroundProperty, on ? "AccentBrush" : done ? "DangerBgBrush" : "HoverBrush");
+                _payStepDots[i].SetResourceReference(Border.BorderBrushProperty, on ? "AccentBrush" : done ? "AccentBrush" : "GlassEdgeBrush");
+                if (on) _payStepNums[i].Foreground = Brushes.White;
+                else _payStepNums[i].SetResourceReference(TextBlock.ForegroundProperty, done ? "AccentTextBrush" : "TextMutedBrush");
+                _payStepNums[i].Text = done ? "\uE73E" : (i + 1).ToString();
+                _payStepNums[i].FontFamily = done ? new FontFamily("Segoe MDL2 Assets") : new FontFamily("Segoe UI");
+                _payStepLabels[i].SetResourceReference(TextBlock.ForegroundProperty, on || done ? "TextPrimaryBrush" : "TextMutedBrush");
+            }
+        }
+
+        private Button WorkflowButton(string text, string kind, RoutedEventHandler click)
+        {
+            var b = new Button { Height = 34, Margin = new Thickness(8, 0, 0, 0) };
+            if (TryFindResource("EmpActionBtn") is Style style) b.Style = style;
+            b.Height = 34;
+            b.Padding = new Thickness(14, 0, 14, 0);
+            if (kind == "ok")
+            {
+                b.SetResourceReference(Control.BackgroundProperty, "OkBgBrush");
+                b.SetResourceReference(Control.ForegroundProperty, "OkFgBrush");
+                b.SetResourceReference(Control.BorderBrushProperty, "OkFgBrush");
+            }
+            if (kind == "lock")
+            {
+                var row = new StackPanel { Orientation = Orientation.Horizontal };
+                row.Children.Add(new TextBlock { Text = "\uE72E", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 8, 0) });
+                row.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
+                b.Content = row;
+            }
+            else
+            {
+                b.Content = text;
             }
             b.Click += click;
             return b;
@@ -111,11 +167,7 @@ namespace Attendance_Payroll
 
             string stage = summary?.Stage;
             _payStageText.Text = stage ?? "—";
-            _payStageChip.Background = new SolidColorBrush(
-                stage == PayrollWorkflow.Draft ? Color.FromRgb(0xD9, 0x8E, 0x04)
-                : stage == PayrollWorkflow.Approved ? Color.FromRgb(0x2D, 0x6C, 0xCC)
-                : stage == PayrollWorkflow.Locked ? Color.FromRgb(0x6B, 0x4F, 0xD8)
-                : Color.FromRgb(0x80, 0x80, 0x80));
+            UpdatePayrollSteps(stage);
 
             if (summary != null)
             {
@@ -180,50 +232,15 @@ namespace Attendance_Payroll
         /// <summary>Creates the "+ New period" button; MainWindow adds it to the toolbar next to Export Report.</summary>
         private Button CreatePayNewPeriodButton()
         {
-            _payNewPeriodBtn = new Button
-            {
-                Content = "+ New period",
-                Height = 36,
-                Padding = new Thickness(18, 0, 18, 0),
-                Margin = new Thickness(8, 16, 0, 0),
-                FontWeight = FontWeights.SemiBold,
-                Cursor = Cursors.Hand,
-                VerticalAlignment = VerticalAlignment.Bottom
-            };
-            if (TryFindResource("EmpActionBtn") is Style style) _payNewPeriodBtn.Style = style;
-            _payNewPeriodBtn.Height = 36;
-            _payNewPeriodBtn.Padding = new Thickness(18, 0, 18, 0);
-            _payNewPeriodBtn.Margin = new Thickness(8, 16, 0, 0);
-            _payNewPeriodBtn.VerticalAlignment = VerticalAlignment.Bottom;
+            _payNewPeriodBtn = PayToolbarButton("\uE710", "New period", "EmpActionBtn", new Thickness(8, 16, 0, 0));
             _payNewPeriodBtn.Click += PayNewPeriodBtn_Click;
             return _payNewPeriodBtn;
         }
 
-        /// <summary>Creates the "Process All" button; MainWindow adds it to the toolbar next to Process Payroll.</summary>
         private Button CreatePayProcessAllButton()
         {
-            _payProcessAllBtn = new Button
-            {
-                Content = "\u2699 Process All",
-                Height = 36,
-                Padding = new Thickness(18, 0, 18, 0),
-                Background = new SolidColorBrush(Color.FromRgb(0x14, 0x8F, 0x4A)),
-                Foreground = Brushes.White,
-                FontWeight = FontWeights.SemiBold,
-                BorderThickness = new Thickness(0),
-                Cursor = Cursors.Hand,
-                Margin = new Thickness(8, 16, 0, 0),
-                VerticalAlignment = VerticalAlignment.Bottom
-            };
-            if (TryFindResource("EmpActionBtn") is Style style) _payProcessAllBtn.Style = style;
-            _payProcessAllBtn.Height = 36;
-            _payProcessAllBtn.Padding = new Thickness(18, 0, 18, 0);
-            _payProcessAllBtn.Background = new SolidColorBrush(Color.FromRgb(0x14, 0x8F, 0x4A));
-            _payProcessAllBtn.Foreground = Brushes.White;
-            _payProcessAllBtn.Margin = new Thickness(8, 16, 0, 0);
-            _payProcessAllBtn.VerticalAlignment = VerticalAlignment.Bottom;
+            _payProcessAllBtn = PayToolbarButton("\uE8C7", "Process all", "EmpActionBtn", new Thickness(8, 16, 0, 0));
             _payProcessAllBtn.Click += PayProcessAllBtn_Click;
-            return _payProcessAllBtn;
         }
 
         // Processes every active employee that has no saved payroll in the selected period.

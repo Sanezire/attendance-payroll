@@ -3422,23 +3422,15 @@ namespace Attendance_Payroll
         {
             PayrollPanel.Children.Clear();
 
-            // Root grid: toolbar / cards / datagrid / statusbar
-            var root = new Grid { Background = ThemeManager.GetBrush("ContentBgBrush") };
+            var root = new Grid { Background = Brushes.Transparent, Margin = new Thickness(4, 18, 4, 4) };
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-            // â”€â”€ ROW 0: Toolbar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-            var toolbar = new Border
-            {
-                Background = ThemeManager.GetBrush("CardBgBrush"),
-                BorderBrush = ThemeManager.GetBrush("BorderBrush"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(PayrollCornerRadius),
-                Margin = new Thickness(20, 16, 20, 0),
-                Padding = new Thickness(20, 16, 20, 16)
-            };
+            var toolbar = new Border { Padding = new Thickness(22, 18, 22, 18) };
+            toolbar.SetResourceReference(StyleProperty, "StatCardStyle");
+            toolbar.Padding = new Thickness(22, 18, 22, 18);
             Grid.SetRow(toolbar, 0);
 
             var toolWrap = new WrapPanel { Orientation = Orientation.Horizontal };
@@ -3458,111 +3450,72 @@ namespace Attendance_Payroll
             _payPeriodCombo.SelectedValuePath = "PeriodId";
             TextSearch.SetTextPath(_payPeriodCombo, "PayrollComboLabel");
 
-            // Fix #5: Apply the XAML dark ComboBox style so items are readable (dark bg + white text)
             var formComboStyle = (Style)FindResource("FormComboStyle");
             _payEmpCombo.Style = formComboStyle;
             _payEmpCombo.Width = 220;
+            _payEmpCombo.Height = 38;
             _payPeriodCombo.Style = formComboStyle;
             _payPeriodCombo.Width = 240;
+            _payPeriodCombo.Height = 38;
 
-            _payProcessBtn = new Button
-            {
-                Content = "\u2699 Process Payroll",
-                Height = 36,
-                Padding = new Thickness(18, 0, 18, 0),
-                Background = new SolidColorBrush(Color.FromRgb(0x1D, 0xB9, 0x54)),
-                Foreground = Brushes.White,
-                FontWeight = FontWeights.SemiBold,
-                BorderThickness = new Thickness(0),
-                Cursor = Cursors.Hand,
-                Margin = new Thickness(0, 16, 0, 0),
-                VerticalAlignment = VerticalAlignment.Bottom
-            };
-
-            // Fix #6: Apply EmpActionBtn style for a proper hover effect (replaces default
-            // Windows highlight that turns the button light-blue).  Local values below
-            // override the style setters where needed.
-            _payProcessBtn.Style = (Style)FindResource("EmpActionBtn");
-            _payProcessBtn.Height = 36;
-            _payProcessBtn.Padding = new Thickness(18, 0, 18, 0);
-            _payProcessBtn.Background = new SolidColorBrush(Color.FromRgb(0x1D, 0xB9, 0x54));
-            _payProcessBtn.Foreground = Brushes.White;
-            _payProcessBtn.Margin = new Thickness(0, 16, 0, 0);
-            _payProcessBtn.VerticalAlignment = VerticalAlignment.Bottom;
+            _payProcessBtn = PayToolbarButton("\uE768", "Process payroll", "AccentButton", new Thickness(0, 16, 0, 0));
             _payProcessBtn.Click += PayProcessBtn_Click;
-
-            _payExportBtn = new Button
-            {
-                Content = "Export Report",
-                Height = 36,
-                Padding = new Thickness(18, 0, 18, 0),
-                Background = new SolidColorBrush(Color.FromRgb(0x2D, 0x6C, 0xCC)),
-                Foreground = Brushes.White,
-                FontWeight = FontWeights.SemiBold,
-                BorderThickness = new Thickness(0),
-                Cursor = Cursors.Hand,
-                Margin = new Thickness(8, 16, 0, 0),
-                VerticalAlignment = VerticalAlignment.Bottom
-            };
-            _payExportBtn.Style = (Style)FindResource("EmpActionBtn");
-            _payExportBtn.Height = 36;
-            _payExportBtn.Padding = new Thickness(18, 0, 18, 0);
-            _payExportBtn.Background = new SolidColorBrush(Color.FromRgb(0x2D, 0x6C, 0xCC));
-            _payExportBtn.Foreground = Brushes.White;
-            _payExportBtn.Margin = new Thickness(8, 16, 0, 0);
-            _payExportBtn.VerticalAlignment = VerticalAlignment.Bottom;
+            _payExportBtn = PayToolbarButton("\uE896", "Export report", "EmpActionBtn", new Thickness(8, 16, 0, 0));
             _payExportBtn.Click += PayExportBtn_Click;
 
             toolWrap.Children.Add(WrapControl(_payEmpCombo, "Employee", new Thickness(0, 0, 12, 0)));
-            toolWrap.Children.Add(WrapControl(_payPeriodCombo, "Pay Period", new Thickness(0, 0, 12, 0)));
+            toolWrap.Children.Add(WrapControl(_payPeriodCombo, "Pay period", new Thickness(0, 0, 12, 0)));
             toolWrap.Children.Add(WrapControl(_payAllowance, "Allowance (\u20b1)", new Thickness(0, 0, 12, 0)));
             toolWrap.Children.Add(WrapControl(_payBonus, "Bonus (\u20b1)", new Thickness(0, 0, 12, 0)));
-            toolWrap.Children.Add(WrapControl(_payCashAdv, "Cash Advance (\u20b1)", new Thickness(0, 0, 12, 0)));
-            toolWrap.Children.Add(WrapControl(_payLoanDed, "Loan Ded. (\u20b1)", new Thickness(0, 0, 16, 0)));
+            toolWrap.Children.Add(WrapControl(_payCashAdv, "Cash advance (\u20b1)", new Thickness(0, 0, 12, 0)));
+            toolWrap.Children.Add(WrapControl(_payLoanDed, "Loan deduction (\u20b1)", new Thickness(0, 0, 16, 0)));
             toolWrap.Children.Add(_payProcessBtn);
-            toolWrap.Children.Add(CreatePayProcessAllButton());   // Process All (PayrollWorkflowPanel.cs)
+            toolWrap.Children.Add(CreatePayProcessAllButton());
             toolWrap.Children.Add(_payExportBtn);
-            toolWrap.Children.Add(CreatePayNewPeriodButton());   // + New period (PayrollWorkflowPanel.cs)
+            toolWrap.Children.Add(CreatePayNewPeriodButton());
 
             var toolStack = new StackPanel();
             toolStack.Children.Add(toolWrap);
-            toolStack.Children.Add(BuildPayrollWorkflowBar());   // Draft / Approve / Lock + payslips
+            var divider = new Border { Height = 1, Margin = new Thickness(0, 16, 0, 0) };
+            divider.SetResourceReference(Border.BackgroundProperty, "LineBrush");
+            toolStack.Children.Add(divider);
+            toolStack.Children.Add(BuildPayrollWorkflowBar());
             toolbar.Child = toolStack;
             root.Children.Add(toolbar);
 
-            // â”€â”€ ROW 1: Summary cards â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-            var cards = new UniformGrid { Rows = 1, Margin = new Thickness(20, 14, 20, 0) };
+            var cards = new UniformGrid { Rows = 1, Margin = new Thickness(0, 16, 0, 0) };
             Grid.SetRow(cards, 1);
 
-            _payLblGross = new TextBlock { Text = "\u20b10.00", FontSize = 22, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 4, 0, 0), Foreground = new SolidColorBrush(Color.FromRgb(0x1D, 0xB9, 0x54)) };
-            _payLblDed = new TextBlock { Text = "\u20b10.00", FontSize = 22, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 4, 0, 0), Foreground = new SolidColorBrush(Color.FromRgb(0xE0, 0x52, 0x52)) };
-            _payLblNet = new TextBlock { Text = "\u20b10.00", FontSize = 22, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 4, 0, 0), Foreground = new SolidColorBrush(Color.FromRgb(0x4F, 0xC3, 0xF7)) };
-            _payLblDays = new TextBlock { Text = "0", FontSize = 22, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 4, 0, 0), Foreground = ThemeManager.GetBrush("TextPrimaryBrush") };
+            _payLblGross = PaySummaryValue("TextPrimaryBrush");
+            _payLblDed = PaySummaryValue("TextPrimaryBrush");
+            _payLblNet = PaySummaryValue("AccentTextBrush");
+            _payLblDays = PaySummaryValue("TextPrimaryBrush");
+            _payLblDays.Text = "0";
 
-            cards.Children.Add(MakeSummaryCard("GROSS PAY", _payLblGross, new Thickness(0, 0, 8, 0)));
-            cards.Children.Add(MakeSummaryCard("TOTAL DEDUCTIONS", _payLblDed, new Thickness(4, 0, 4, 0)));
-            cards.Children.Add(MakeSummaryCard("NET PAY", _payLblNet, new Thickness(4, 0, 4, 0)));
-            cards.Children.Add(MakeSummaryCard("DAYS PRESENT", _payLblDays, new Thickness(8, 0, 0, 0)));
+            cards.Children.Add(MakeSummaryCard("Gross pay", _payLblGross, new Thickness(0, 0, 8, 0)));
+            cards.Children.Add(MakeSummaryCard("Total deductions", _payLblDed, new Thickness(8, 0, 8, 0)));
+            cards.Children.Add(MakeSummaryCard("Net pay", _payLblNet, new Thickness(8, 0, 8, 0)));
+            cards.Children.Add(MakeSummaryCard("Days present", _payLblDays, new Thickness(8, 0, 0, 0)));
             root.Children.Add(cards);
 
-            // â”€â”€ ROW 2: DataGrid â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
             _payResultGrid = new DataGrid
             {
                 AutoGenerateColumns = false,
                 IsReadOnly = true,
                 Background = Brushes.Transparent,
-                Foreground = ThemeManager.GetBrush("TextSecondaryBrush"),
                 BorderThickness = new Thickness(0),
                 GridLinesVisibility = DataGridGridLinesVisibility.Horizontal,
-                HorizontalGridLinesBrush = ThemeManager.GetBrush("GridLineBrush"),
-                RowBackground = ThemeManager.GetBrush("GridRowBgBrush"),
-                AlternatingRowBackground = ThemeManager.GetBrush("GridRowAltBgBrush"),
                 HeadersVisibility = DataGridHeadersVisibility.Column,
-                ColumnHeaderHeight = 36,
-                RowHeight = 32,
+                ColumnHeaderHeight = 42,
+                RowHeight = 44,
                 SelectionMode = DataGridSelectionMode.Single,
                 CanUserResizeRows = false
             };
+            _payResultGrid.SetResourceReference(Control.ForegroundProperty, "TextSecondaryBrush");
+            _payResultGrid.SetResourceReference(DataGrid.HorizontalGridLinesBrushProperty, "GridLineBrush");
+            _payResultGrid.SetResourceReference(DataGrid.RowBackgroundProperty, "GridRowBgBrush");
+            _payResultGrid.SetResourceReference(DataGrid.AlternatingRowBackgroundProperty, "GridRowAltBgBrush");
+            if (TryFindResource("FadeInRow") is Style payRowStyle) _payResultGrid.RowStyle = payRowStyle;
 
             // Column definitions: (header, binding path, format, width)
             var cols = new (string Header, string Path, string Fmt, double W)[]
@@ -3599,44 +3552,57 @@ namespace Attendance_Payroll
 
             foreach (var col in cols)
             {
-                _payResultGrid.Columns.Add(new DataGridTextColumn
+                if (col.Path == "EmployeeName")
                 {
-                    Header = col.Header,
-                    Binding = new System.Windows.Data.Binding(col.Path)
-                    { StringFormat = col.Fmt },
+                    _payResultGrid.Columns.Add(new DataGridTemplateColumn
+                    {
+                        Header = "EMPLOYEE",
+                        Width = 220,
+                        SortMemberPath = "EmployeeName",
+                        CellTemplate = (DataTemplate)System.Windows.Markup.XamlReader.Parse(
+                            "<DataTemplate xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\">" +
+                            "<StackPanel Orientation=\"Horizontal\" VerticalAlignment=\"Center\">" +
+                            "<Border Width=\"28\" Height=\"28\" CornerRadius=\"9\" Margin=\"0,0,10,0\" Background=\"{DynamicResource DangerBgBrush}\">" +
+                            "<TextBlock Text=\"{Binding Initials}\" FontSize=\"10.5\" FontWeight=\"Bold\" Foreground=\"{DynamicResource AccentTextBrush}\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\"/></Border>" +
+                            "<TextBlock Text=\"{Binding EmployeeName}\" FontWeight=\"SemiBold\" Foreground=\"{DynamicResource TextPrimaryBrush}\" VerticalAlignment=\"Center\" TextTrimming=\"CharacterEllipsis\"/>" +
+                            "</StackPanel></DataTemplate>")
+                    });
+                    continue;
+                }
+                var column = new DataGridTextColumn
+                {
+                    Header = col.Header.ToUpperInvariant(),
+                    Binding = new System.Windows.Data.Binding(col.Path) { StringFormat = col.Fmt },
                     Width = col.W
-                });
+                };
+                if (col.Path == "NetPay")
+                {
+                    var netStyle = new Style(typeof(TextBlock));
+                    netStyle.Setters.Add(new Setter(TextBlock.FontWeightProperty, FontWeights.Bold));
+                    netStyle.Setters.Add(new Setter(TextBlock.ForegroundProperty, new DynamicResourceExtension("TextPrimaryBrush")));
+                    netStyle.Setters.Add(new Setter(TextBlock.VerticalAlignmentProperty, VerticalAlignment.Center));
+                    column.ElementStyle = netStyle;
+                }
+                _payResultGrid.Columns.Add(column);
             }
 
-            // The app's shared rounded table container (clips the grid and its header to the corners)
-            var gridCard = new ContentControl
-            {
-                Style = (Style)FindResource("TableCard"),
-                Background = ThemeManager.GetBrush("CardBgBrush"),
-                BorderBrush = ThemeManager.GetBrush("BorderBrush"),
-                Margin = new Thickness(20, 14, 20, 0),
-                Content = _payResultGrid
-            };
+            var gridCard = new ContentControl { Margin = new Thickness(0, 16, 0, 0), Content = _payResultGrid };
+            gridCard.SetResourceReference(StyleProperty, "TableCard");
             Grid.SetRow(gridCard, 2);
             root.Children.Add(gridCard);
 
-            // â”€â”€ ROW 3: Status bar â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-            _payStatusBar = new TextBlock
-            {
-                Foreground = ThemeManager.GetBrush("TextDimBrush"),
-                FontSize = 12,
-                Text = "Ready."
-            };
+            _payStatusBar = new TextBlock { FontSize = 12, Text = "Ready." };
+            _payStatusBar.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
             var statusBorder = new Border
             {
-                Background = ThemeManager.GetBrush("CardBgBrush"),
-                BorderBrush = ThemeManager.GetBrush("BorderBrush"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(PayrollCornerRadius),
-                Padding = new Thickness(18, 9, 18, 9),
-                Margin = new Thickness(20, 14, 20, 16),
+                CornerRadius = new CornerRadius(12),
+                Padding = new Thickness(16, 9, 16, 9),
+                Margin = new Thickness(0, 12, 0, 0),
                 Child = _payStatusBar
             };
+            statusBorder.SetResourceReference(Border.BackgroundProperty, "GlassBrush");
+            statusBorder.SetResourceReference(Border.BorderBrushProperty, "GlassEdgeBrush");
             Grid.SetRow(statusBorder, 3);
             root.Children.Add(statusBorder);
 
@@ -3645,18 +3611,35 @@ namespace Attendance_Payroll
 
         // â”€â”€ UI factory helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
+        private Button PayToolbarButton(string glyph, string text, string styleKey, Thickness margin)
+        {
+            var b = new Button { Height = 38, Padding = new Thickness(16, 0, 16, 0), Margin = margin, VerticalAlignment = VerticalAlignment.Bottom };
+            b.SetResourceReference(StyleProperty, styleKey);
+            b.Height = 38;
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            row.Children.Add(new TextBlock
+            {
+                Text = glyph,
+                FontFamily = new FontFamily("Segoe MDL2 Assets"),
+                FontSize = 13,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 8, 0)
+            });
+            row.Children.Add(new TextBlock { Text = text, VerticalAlignment = VerticalAlignment.Center });
+            b.Content = row;
+            return b;
+        }
+
+        private static TextBlock PaySummaryValue(string brushKey)
+        {
+            var t = new TextBlock { Text = "\u20b10.00", FontSize = 24, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 6, 0, 0) };
+            t.SetResourceReference(TextBlock.ForegroundProperty, brushKey);
+            return t;
+        }
+
         private static ComboBox MakeCombo(double width, string label)
         {
-            var combo = new ComboBox
-            {
-                Width = width,
-                Height = 32,
-                Background = ThemeManager.GetBrush("InputBgBrush"),
-                Foreground = ThemeManager.GetBrush("TextPrimaryBrush"),
-                BorderBrush = ThemeManager.GetBrush("BorderLightBrush"),
-                IsTextSearchEnabled = true
-            };
-
+            var combo = new ComboBox { Width = width, Height = 38, IsTextSearchEnabled = true };
             try { combo.Style = (Style)Application.Current.FindResource("FormComboStyle"); } catch (Exception ex) { Logger.Warn("Could not apply FormComboStyle to combo box", ex); }
             return combo;
         }
@@ -3667,56 +3650,33 @@ namespace Attendance_Payroll
             {
                 Text = "0",
                 Width = width,
-                Height = 32,
-                Padding = new Thickness(8, 0, 8, 0),
-                Background = ThemeManager.GetBrush("InputBgBrush"),
-                Foreground = ThemeManager.GetBrush("TextPrimaryBrush"),
-                BorderBrush = ThemeManager.GetBrush("BorderLightBrush"),
+                Height = 38,
+                Padding = new Thickness(10, 0, 10, 0),
                 VerticalContentAlignment = VerticalAlignment.Center
             };
         }
 
-        private static StackPanel WrapControl(
-            UIElement ctrl, string labelText, Thickness margin)
+        private static StackPanel WrapControl(UIElement ctrl, string labelText, Thickness margin)
         {
-            var sp = new StackPanel
-            {
-                Orientation = Orientation.Vertical,
-                Margin = margin
-            };
-            sp.Children.Add(new TextBlock
-            {
-                Text = labelText,
-                Foreground = ThemeManager.GetBrush("TextMutedBrush"),
-                FontSize = 10,
-                Margin = new Thickness(0, 0, 0, 3)
-            });
+            var sp = new StackPanel { Orientation = Orientation.Vertical, Margin = margin };
+            var label = new TextBlock { Text = labelText, FontSize = 11, Margin = new Thickness(0, 0, 0, 5) };
+            label.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
+            sp.Children.Add(label);
             sp.Children.Add(ctrl);
             return sp;
         }
 
-        private static Border MakeSummaryCard(
-            string title, TextBlock valueBlock, Thickness margin)
+        private static Border MakeSummaryCard(string title, TextBlock valueBlock, Thickness margin)
         {
             var sp = new StackPanel();
-            sp.Children.Add(new TextBlock
-            {
-                Text = title,
-                Foreground = ThemeManager.GetBrush("TextMutedBrush"),
-                FontSize = 10
-            });
+            var label = new TextBlock { Text = title, FontSize = 12 };
+            label.SetResourceReference(TextBlock.ForegroundProperty, "TextMutedBrush");
+            sp.Children.Add(label);
             sp.Children.Add(valueBlock);
-
-            return new Border
-            {
-                Background = ThemeManager.GetBrush("CardBgBrush"),
-                BorderBrush = ThemeManager.GetBrush("BorderBrush"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(PayrollCornerRadius),
-                Margin = margin,
-                Padding = new Thickness(16, 12, 16, 12),
-                Child = sp
-            };
+            var card = new Border { Margin = margin, Child = sp };
+            card.SetResourceReference(StyleProperty, "StatCardStyle");
+            card.Padding = new Thickness(20, 14, 20, 14);
+            return card;
         }
 
         // â”€â”€ Process Payroll button handler â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
