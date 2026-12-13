@@ -55,6 +55,7 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
     private bool _isEnrolling;
     private int _enrollStep;
     private string _enrollCountText = "";
+    private ImageSource? _enrollImage;
     private CancellationTokenSource? _enrollCts;
     private const int RequiredEnrollmentScans = 5;
     private static readonly TimeSpan EnrollmentScanTimeout = TimeSpan.FromSeconds(20);
@@ -320,6 +321,18 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
     }
 
     public bool[] EnrollSteps => Enumerable.Range(0, RequiredEnrollmentScans).Select(i => i < _enrollStep).ToArray();
+
+    public ImageSource? EnrollImage
+    {
+        get => _enrollImage;
+        set
+        {
+            if (SetProperty(ref _enrollImage, value))
+                OnPropertyChanged(nameof(ShowEnrollPlaceholder));
+        }
+    }
+
+    public bool ShowEnrollPlaceholder => _enrollImage is null;
 
     public string EnrollCountText
     {
@@ -725,6 +738,7 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
         SelectedFingerprintEmployee = Employees.FirstOrDefault();
         EnrollStep = 0;
         EnrollCountText = "";
+        EnrollImage = null;
         ScannerStatus = IsSessionRunning
             ? "Stop the attendance scanner before registering a fingerprint."
             : "Scanner idle.";
@@ -764,6 +778,7 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
         IsEnrolling = true;
         EnrollStep = 0;
         EnrollCountText = "";
+        EnrollImage = null;
         _enrollCts = new CancellationTokenSource();
         var samples = new List<byte[]>();
 
@@ -805,6 +820,12 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
                         ScannerStatus = $"No finger was detected within {EnrollmentScanTimeout.TotalSeconds:0} seconds. Select Register to try again.";
                         return;
                     }
+                }
+
+                if (service is DigitalPersonaFingerprintService reader)
+                {
+                    var preview = CreateFingerprintBitmap(reader.LastRawImage, reader.LastImageWidth, reader.LastImageHeight);
+                    if (preview is not null) EnrollImage = preview;
                 }
 
                 if (template is null || template.Length == 0)
@@ -1081,18 +1102,28 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
         CooldownStatus = "";
     }
 
-    private void DeleteFingerprint()
+    private async void DeleteFingerprint()
     {
-        if (SelectedFingerprintEmployee is null) return;
-        if (MessageBox.Show($"Remove the fingerprint for {SelectedFingerprintEmployee.FullName}?\n\nThey won't be able to clock in by fingerprint until it's registered again.",
+        var target = SelectedFingerprintEmployee;
+        if (target is null || IsEnrolling) return;
+        if (MessageBox.Show($"Remove the fingerprint for {target.FullName}?\n\nThey won't be able to clock in by fingerprint until it's registered again.",
                 "Remove Fingerprint", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             return;
 
+        if (!await AuthorizeAdminAsync("remove a fingerprint")) return;
+
         try
         {
-            _dataService.DeleteBiometricTemplate(SelectedFingerprintEmployee.EmployeeId);
-            _dataService.LogAttendanceActivity("Fingerprint Removed", $"Fingerprint removed for {SelectedFingerprintEmployee.EmployeeId}.");
-            ScannerStatus = "Fingerprint removed.";
+            if (!_dataService.DeleteBiometricTemplate(target.EmployeeId))
+            {
+                ScannerStatus = "Could not remove the fingerprint. Please try again.";
+                return;
+            }
+            _dataService.LogAttendanceActivity("Fingerprint Removed", $"Fingerprint removed for {target.EmployeeId} ({target.FullName}).");
+            EnrollImage = null;
+            EnrollStep = 0;
+            EnrollCountText = "";
+            ScannerStatus = $"Fingerprint removed for {target.FullName}.";
             Refresh();
         }
         catch (Exception ex)

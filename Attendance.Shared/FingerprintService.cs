@@ -167,6 +167,10 @@ namespace Attendance.Shared
             }
         }
 
+        public byte[] LastRawImage { get; private set; }
+        public int LastImageWidth { get; private set; }
+        public int LastImageHeight { get; private set; }
+
         // ── Single capture for enrolment ──────────────────────────────────────
         public async Task<byte[]> CaptureTemplateAsync(CancellationToken ct)
         {
@@ -179,16 +183,15 @@ namespace Attendance.Shared
             {
                 ct.ThrowIfCancellationRequested();
 
-                // Delegates to fingerprint_functions.CaptureSyncPoll().
-                // timeout = -1 → blocks indefinitely until the finger is placed.
-                // Inside CaptureSyncPoll, GetStatus() is called first to check
-                // device health and calibrate if needed — same as original logic.
-                CaptureResult capture = _fp.CaptureSyncPoll(-1);
-
-                ct.ThrowIfCancellationRequested();
-
-                if (capture == null)
-                    throw new Exception("Capture returned null.");
+                CaptureResult capture = null;
+                while (true)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    capture = _fp.CaptureSyncPoll(CapturePollTimeoutMs);
+                    ct.ThrowIfCancellationRequested();
+                    if (capture != null && capture.Data != null && capture.Data.Views.Count > 0)
+                        break;
+                }
 
                 if (capture.ResultCode != Constants.ResultCode.DP_SUCCESS)
                     throw new Exception(
@@ -215,7 +218,21 @@ namespace Attendance.Shared
                     throw new Exception(
                         $"Feature extraction failed ({fmdResult.ResultCode}).");
 
-                RaiseStatus("✅  Scan captured successfully.");
+                try
+                {
+                    var fiv = capture.Data.Views[0];
+                    LastRawImage = fiv.RawImage;
+                    LastImageWidth = fiv.Width;
+                    LastImageHeight = fiv.Height;
+                }
+                catch
+                {
+                    LastRawImage = null;
+                    LastImageWidth = 0;
+                    LastImageHeight = 0;
+                }
+
+                RaiseStatus("Scan captured.");
                 return fmdResult.Data.Bytes;
 
             }, ct);
