@@ -351,6 +351,7 @@ namespace Attendance_Payroll
             LoginButtonText.Text = enabled ? "Sign in" : "Signing in…";
             tabPassword.IsEnabled = enabled;
             tabFingerprint.IsEnabled = enabled;
+            chkRememberMeBio.IsEnabled = enabled;
             btnScanFingerprint.IsEnabled = enabled && _biometricLogin.CanStartScan;
         }
     }

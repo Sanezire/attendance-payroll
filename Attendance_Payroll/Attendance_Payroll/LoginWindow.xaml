@@ -361,7 +361,15 @@
                                     </Grid>
                                 </StackPanel>
                             </Border>
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,14,0,0">
+                            <DockPanel Margin="0,14,0,0">
+                                <TextBlock Text="Admins stay signed in for 1 hour" DockPanel.Dock="Right" FontSize="11.5"
+                                           VerticalAlignment="Center" Foreground="{DynamicResource TextSubtleBrush}"/>
+                                <CheckBox x:Name="chkRememberMeBio" Content="Remember me" FontSize="12.5"
+                                          VerticalAlignment="Center" Foreground="{DynamicResource TextMutedBrush}"
+                                          IsChecked="{Binding IsChecked, ElementName=chkRememberMe, Mode=TwoWay}"
+                                          ToolTip="Skip signing in next time. Admin accounts are remembered for 1 hour."/>
+                            </DockPanel>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,12,0,0">
                                 <TextBlock Text="Scanner busy? Use your" FontSize="13" VerticalAlignment="Center"
                                            Foreground="{DynamicResource TextMutedBrush}"/>
                                 <Button Content="password" Style="{StaticResource QuietDangerButton}"
