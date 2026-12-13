@@ -647,6 +647,7 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
         _scanCts = null;
         IsSessionRunning = false;
         StopScanCooldown();
+        ClearFingerprintDisplay();
         if (wasRunning)
         {
             ScannerStatus = "Attendance scanning stopped.";
