@@ -236,6 +236,16 @@ namespace Attendance_Payroll
             return (first + last).ToUpperInvariant();
         }
 
+        private void SettingsShortcut_Click(object sender, RoutedEventArgs e)
+        {
+            switch ((sender as Button)?.Tag as string)
+            {
+                case "Payroll": tabSettingsPayroll.IsChecked = true; break;
+                case "Holidays": tabSettingsHolidays.IsChecked = true; break;
+                case "Activity": tabSettingsActivity.IsChecked = true; break;
+            }
+        }
+
         private void QuickActions_Click(object sender, RoutedEventArgs e)
         {
             QuickActionsPopup.IsOpen = !QuickActionsPopup.IsOpen;
@@ -1227,13 +1237,13 @@ namespace Attendance_Payroll
                 {
                     conn.Open();
                     SettingsDbStatus.Text = "Connected";
-                    SettingsDbStatus.Foreground = MakeBrush(0x44, 0xCC, 0x44);
+                    SettingsDbStatus.SetResourceReference(TextBlock.ForegroundProperty, "OkFgBrush");
                 }
             }
             catch (Exception ex)
             {
                 SettingsDbStatus.Text = "Unavailable";
-                SettingsDbStatus.Foreground = MakeBrush(0xCC, 0x66, 0x66);
+                SettingsDbStatus.SetResourceReference(TextBlock.ForegroundProperty, "AccentTextBrush");
                 SettingsDbStatus.ToolTip = ex.Message;
             }
 
@@ -1628,13 +1638,13 @@ namespace Attendance_Payroll
             {
                 ThemeModeLabel.Text = "Dark mode";
                 ThemeModeDescription.Text =
-                    "Use dark mode for reduced eye strain in low-light environments.";
+                    "Applies to the admin dashboard only. Employees choose their own mode.";
             }
             else
             {
                 ThemeModeLabel.Text = "Light mode";
                 ThemeModeDescription.Text =
-                    "Use light mode for improved readability in bright environments.";
+                    "Applies to the admin dashboard only. Employees choose their own mode.";
             }
         }
 

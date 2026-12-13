@@ -2625,135 +2625,152 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <StackPanel Grid.Row="0" Margin="28,24,28,12">
-                    <TextBlock Text="System Settings"
-                               Foreground="{DynamicResource TextPrimaryBrush}"
-                               FontSize="22" FontWeight="Bold"/>
-                    <TextBlock Text="Manage appearance, view activity history, and system preferences."
-                               Foreground="{DynamicResource TextDimBrush}"
-                               FontSize="13" Margin="0,6,0,16"/>
-                    <Border Background="{DynamicResource HoverBrush}" CornerRadius="11" Padding="3"
-                            HorizontalAlignment="Left">
-                        <StackPanel Orientation="Horizontal">
-                            <RadioButton x:Name="tabSettingsGeneral" GroupName="SettingsTabs" Content="General" Tag="General" IsChecked="True"
-                                         Style="{StaticResource RangeToggleStyle}" Checked="SettingsTab_Checked"/>
-                            <RadioButton x:Name="tabSettingsPayroll" GroupName="SettingsTabs" Content="Payroll" Tag="Payroll"
-                                         Style="{StaticResource RangeToggleStyle}" Checked="SettingsTab_Checked"/>
-                            <RadioButton x:Name="tabSettingsHolidays" GroupName="SettingsTabs" Content="Holidays" Tag="Holidays"
-                                         Style="{StaticResource RangeToggleStyle}" Checked="SettingsTab_Checked"/>
-                            <RadioButton x:Name="tabSettingsActivity" GroupName="SettingsTabs" Content="Activity Log" Tag="Activity"
-                                         Style="{StaticResource RangeToggleStyle}" Checked="SettingsTab_Checked"/>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
+                <Border Grid.Row="0" Margin="4,18,4,0" HorizontalAlignment="Left"
+                        Background="{DynamicResource GlassBrush}" BorderBrush="{DynamicResource GlassEdgeBrush}" BorderThickness="1"
+                        CornerRadius="12" Padding="3">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="tabSettingsGeneral" GroupName="SettingsTabs" Content="General" Tag="General" IsChecked="True"
+                                     Style="{StaticResource RangeToggleStyle}" Checked="SettingsTab_Checked"/>
+                        <RadioButton x:Name="tabSettingsPayroll" GroupName="SettingsTabs" Content="Payroll rules" Tag="Payroll"
+                                     Style="{StaticResource RangeToggleStyle}" Checked="SettingsTab_Checked"/>
+                        <RadioButton x:Name="tabSettingsHolidays" GroupName="SettingsTabs" Content="Holidays" Tag="Holidays"
+                                     Style="{StaticResource RangeToggleStyle}" Checked="SettingsTab_Checked"/>
+                        <RadioButton x:Name="tabSettingsActivity" GroupName="SettingsTabs" Content="Activity log" Tag="Activity"
+                                     Style="{StaticResource RangeToggleStyle}" Checked="SettingsTab_Checked"/>
+                    </StackPanel>
+                </Border>
 
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
                               Visibility="{Binding IsChecked, ElementName=tabSettingsGeneral, Converter={StaticResource BoolToVis}}">
-                    <StackPanel Margin="28,8,28,28">
-                        <!-- Appearance -->
-                        <Border Style="{StaticResource StatCardStyle}" Margin="0,0,0,20">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0">
-                                    <TextBlock Text="Appearance"
-                                               Foreground="{DynamicResource TextPrimaryBrush}"
-                                               FontSize="15" FontWeight="SemiBold"/>
-                                    <TextBlock x:Name="ThemeModeDescription"
-                                               Text="Use dark mode for reduced eye strain in low-light environments."
-                                               Foreground="{DynamicResource TextDimBrush}"
-                                               FontSize="12" Margin="0,6,0,0"
-                                               TextWrapping="Wrap" MaxWidth="520"/>
-                                    <TextBlock x:Name="ThemeModeLabel" Text="Dark mode"
-                                               Foreground="{DynamicResource AccentBrush}"
-                                               FontSize="11" FontWeight="SemiBold" Margin="0,8,0,0"/>
-                                </StackPanel>
-                                <StackPanel Grid.Column="1" Orientation="Horizontal"
-                                            VerticalAlignment="Center" Margin="16,0,0,0">
-                                    <TextBlock Text="🌙" FontSize="16" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                                    <ToggleButton x:Name="ThemeToggle" Style="{StaticResource ThemeToggleStyle}"
-                                                  Checked="ThemeToggle_Changed" Unchecked="ThemeToggle_Changed"/>
-                                    <TextBlock Text="☀" FontSize="16" VerticalAlignment="Center" Margin="10,0,0,0"/>
-                                </StackPanel>
-                            </Grid>
-                        </Border>
+                    <Grid Margin="4,16,4,28">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
 
-                        <!-- System info -->
-                        <Border Style="{StaticResource StatCardStyle}" Margin="0,0,0,20">
-                            <StackPanel>
-                                <TextBlock Text="System Information"
-                                           Foreground="{DynamicResource TextPrimaryBrush}"
-                                           FontSize="15" FontWeight="SemiBold" Margin="0,0,0,12"/>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="140"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="Auto"/>
-                                    </Grid.RowDefinitions>
-                                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Application"
-                                               Foreground="{DynamicResource TextDimBrush}" FontSize="12" Margin="0,0,0,8"/>
-                                    <TextBlock x:Name="SettingsAppName" Grid.Row="0" Grid.Column="1"
-                                               Text="TTP Attendance &amp; Payroll" Foreground="{DynamicResource TextSecondaryBrush}"
-                                               FontSize="12" Margin="0,0,0,8"/>
-                                    <TextBlock Grid.Row="1" Grid.Column="0" Text="Version"
-                                               Foreground="{DynamicResource TextDimBrush}" FontSize="12" Margin="0,0,0,8"/>
-                                    <TextBlock x:Name="SettingsAppVersion" Grid.Row="1" Grid.Column="1"
-                                               Text="—" Foreground="{DynamicResource TextSecondaryBrush}"
-                                               FontSize="12" Margin="0,0,0,8"/>
-                                    <TextBlock Grid.Row="2" Grid.Column="0" Text="Signed in as"
-                                               Foreground="{DynamicResource TextDimBrush}" FontSize="12" Margin="0,0,0,8"/>
-                                    <TextBlock x:Name="SettingsSignedInUser" Grid.Row="2" Grid.Column="1"
-                                               Text="—" Foreground="{DynamicResource TextSecondaryBrush}"
-                                               FontSize="12" Margin="0,0,0,8"/>
-                                    <TextBlock Grid.Row="3" Grid.Column="0" Text="Database"
-                                               Foreground="{DynamicResource TextDimBrush}" FontSize="12"/>
-                                    <TextBlock x:Name="SettingsDbStatus" Grid.Row="3" Grid.Column="1"
-                                               Text="Connected" Foreground="{DynamicResource OkFgBrush}" FontSize="12"/>
-                                </Grid>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Privacy policy -->
-                        <Border Style="{StaticResource StatCardStyle}" Margin="0,0,0,20">
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="Auto"/>
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0">
-                                    <TextBlock Text="Privacy Policy"
-                                               Foreground="{DynamicResource TextPrimaryBrush}"
-                                               FontSize="15" FontWeight="SemiBold"/>
-                                    <TextBlock Text="Review how employee, attendance, payroll, and fingerprint data are collected, used, stored, and protected."
-                                               Foreground="{DynamicResource TextDimBrush}"
-                                               FontSize="12" Margin="0,6,0,0"
-                                               TextWrapping="Wrap" MaxWidth="620"/>
+                        <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                            <Border Style="{StaticResource DashCard}" Margin="0,0,0,16">
+                                <StackPanel>
+                                    <TextBlock Text="Appearance" Style="{StaticResource DashTitle}" Margin="0,0,0,6"/>
+                                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,0" Padding="0,12">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                                <TextBlock x:Name="ThemeModeLabel" Text="Dark mode" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                                <TextBlock x:Name="ThemeModeDescription" Text="Applies to the admin dashboard only." FontSize="12"
+                                                           Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <TextBlock Text="&#xE708;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{DynamicResource TextMutedBrush}"
+                                                           VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                                <ToggleButton x:Name="ThemeToggle" Style="{StaticResource ThemeToggleStyle}"
+                                                              Checked="ThemeToggle_Changed" Unchecked="ThemeToggle_Changed"/>
+                                                <TextBlock Text="&#xE706;" FontFamily="Segoe MDL2 Assets" FontSize="14" Foreground="{DynamicResource TextMutedBrush}"
+                                                           VerticalAlignment="Center" Margin="10,0,0,0"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
                                 </StackPanel>
-                                <Button Grid.Column="1"
-                                        Content="View Policy"
-                                        Style="{StaticResource EmpActionBtn}"
-                                        Background="{DynamicResource AccentBrush}"
-                                        Foreground="White"
-                                        Height="38"
-                                        MinWidth="120"
-                                        Margin="18,0,0,0"
-                                        VerticalAlignment="Center"
-                                        Click="BtnPrivacyPolicy_Click"/>
-                            </Grid>
-                        </Border>
-                    </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource DashCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Payroll and policy" Style="{StaticResource DashTitle}" Margin="0,0,0,6"/>
+                                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,0" Padding="0,12">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                                <TextBlock Text="Payroll rules" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                                <TextBlock Text="Work schedule, multipliers, contributions and tax brackets" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Content="Open" Style="{StaticResource EmpActionBtn}" Height="34" Padding="14,0" Tag="Payroll"
+                                                    VerticalAlignment="Center" Click="SettingsShortcut_Click"/>
+                                        </Grid>
+                                    </Border>
+                                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,12">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                                <TextBlock Text="Holidays" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                                <TextBlock Text="Regular and special holidays used by attendance and payroll" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Content="Open" Style="{StaticResource EmpActionBtn}" Height="34" Padding="14,0" Tag="Holidays"
+                                                    VerticalAlignment="Center" Click="SettingsShortcut_Click"/>
+                                        </Grid>
+                                    </Border>
+                                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,12">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                                <TextBlock Text="Privacy policy" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                                <TextBlock Text="How employee, attendance, payroll and fingerprint data are handled" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Content="View policy" Style="{StaticResource EmpActionBtn}" Height="34" Padding="14,0"
+                                                    VerticalAlignment="Center" Click="BtnPrivacyPolicy_Click"/>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                            <Border Style="{StaticResource DashCard}" Margin="0,0,0,16">
+                                <StackPanel>
+                                    <TextBlock Text="System" Style="{StaticResource DashTitle}" Margin="0,0,0,6"/>
+                                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,0" Padding="0,12">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Application" FontSize="13" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="SettingsAppName" Grid.Column="1" Text="TTP Attendance &amp; Payroll" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="320"/>
+                                        </Grid>
+                                    </Border>
+                                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,12">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Version" FontSize="13" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="SettingsAppVersion" Grid.Column="1" Text="—" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="320"/>
+                                        </Grid>
+                                    </Border>
+                                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,12">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Signed in as" FontSize="13" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="SettingsSignedInUser" Grid.Column="1" Text="—" FontSize="13" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="320"/>
+                                        </Grid>
+                                    </Border>
+                                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,1,0,0" Padding="0,12">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <TextBlock Text="Database" FontSize="13" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+                                            <TextBlock x:Name="SettingsDbStatus" Grid.Column="1" Text="Connected" FontSize="13" Foreground="{DynamicResource OkFgBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" MaxWidth="320"/>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource DashCard}">
+                                <StackPanel>
+                                    <TextBlock Text="Activity" Style="{StaticResource DashTitle}" Margin="0,0,0,6"/>
+                                    <Border BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,0,0" Padding="0,12">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                                <TextBlock Text="Activity log" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                                <TextBlock Text="View, edit and delete admin actions and system events" FontSize="12" Foreground="{DynamicResource TextMutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Content="Open" Style="{StaticResource EmpActionBtn}" Height="34" Padding="14,0" Tag="Activity"
+                                                    VerticalAlignment="Center" Click="SettingsShortcut_Click"/>
+                                        </Grid>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
                 </ScrollViewer>
 
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
                               Visibility="{Binding IsChecked, ElementName=tabSettingsPayroll, Converter={StaticResource BoolToVis}}">
-                    <StackPanel Margin="28,8,28,28">
+                    <StackPanel Margin="4,16,4,28">
                         <!-- Payroll rules (form built in PayrollRulesPanel.cs) -->
                         <Border Style="{StaticResource StatCardStyle}" Margin="0,0,0,20">
                             <StackPanel x:Name="PayrollRulesHost"/>
@@ -2763,7 +2780,7 @@
 
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
                               Visibility="{Binding IsChecked, ElementName=tabSettingsHolidays, Converter={StaticResource BoolToVis}}">
-                    <StackPanel Margin="28,8,28,28">
+                    <StackPanel Margin="4,16,4,28">
                         <!-- Holidays (form built in HolidaysPanel.cs) -->
                         <Border Style="{StaticResource StatCardStyle}" Margin="0,0,0,20">
                             <StackPanel x:Name="HolidaysHost"/>
@@ -2773,7 +2790,7 @@
 
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
                               Visibility="{Binding IsChecked, ElementName=tabSettingsActivity, Converter={StaticResource BoolToVis}}">
-                    <StackPanel Margin="28,8,28,28">
+                    <StackPanel Margin="4,16,4,28">
                         <!-- Activity log -->
                         <TextBlock Text="Activity Log"
                                    Foreground="{DynamicResource TextPrimaryBrush}"
