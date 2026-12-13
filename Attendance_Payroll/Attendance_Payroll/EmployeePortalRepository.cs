@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using MySql.Data.MySqlClient;
 
 namespace Attendance_Payroll
@@ -91,6 +93,53 @@ namespace Attendance_Payroll
             {
                 start = new DateTime(day.Year, day.Month, 16);
                 end = new DateTime(day.Year, day.Month, DateTime.DaysInMonth(day.Year, day.Month));
+            }
+        }
+    }
+
+    public static class EmployeeThemeStore
+    {
+        private static string FilePath => Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Attendance_Payroll", "employee-themes.txt");
+
+        public static string Load(string employeeId)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(employeeId) || !File.Exists(FilePath)) return null;
+                foreach (var line in File.ReadAllLines(FilePath))
+                {
+                    int eq = line.IndexOf('=');
+                    if (eq > 0 && string.Equals(line.Substring(0, eq).Trim(), employeeId.Trim(), StringComparison.OrdinalIgnoreCase))
+                        return line.Substring(eq + 1).Trim();
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn("Could not read the employee theme preference", ex);
+            }
+            return null;
+        }
+
+        public static void Save(string employeeId, string theme)
+        {
+            if (string.IsNullOrWhiteSpace(employeeId)) return;
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
+                var lines = File.Exists(FilePath) ? File.ReadAllLines(FilePath).ToList() : new List<string>();
+                lines.RemoveAll(l =>
+                {
+                    int eq = l.IndexOf('=');
+                    return eq <= 0 || string.Equals(l.Substring(0, eq).Trim(), employeeId.Trim(), StringComparison.OrdinalIgnoreCase);
+                });
+                lines.Add(employeeId.Trim() + "=" + theme);
+                File.WriteAllLines(FilePath, lines);
+            }
+            catch (Exception ex)
+            {
+                Logger.Warn("Could not save the employee theme preference", ex);
             }
         }
     }

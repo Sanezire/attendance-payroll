@@ -24,6 +24,9 @@ namespace Attendance_Payroll
         private readonly ContentControl _page;
         private readonly List<Button> _navButtons = new List<Button>();
         private WorkSchedule _schedule;
+        private Button _themeButton;
+        private Path _themeIcon;
+        private TextBlock _themeLabel;
         private List<LeaveTypeItem> _types = new List<LeaveTypeItem>();
 
         private ComboBox _lvType;
@@ -35,6 +38,9 @@ namespace Attendance_Payroll
         {
             _empId = DatabaseHelper.CurrentEmployeeId ?? "";
             _name = string.IsNullOrWhiteSpace(DatabaseHelper.CurrentFullName) ? DatabaseHelper.CurrentUsername : DatabaseHelper.CurrentFullName;
+
+            string savedTheme = EmployeeThemeStore.Load(_empId);
+            ThemeManager.ApplyTheme(string.IsNullOrWhiteSpace(savedTheme) ? ThemeManager.Dark : savedTheme, persist: false, logActivity: false);
 
             Title = "TTP Attendance & Payroll";
             Width = 1280;
@@ -103,6 +109,7 @@ namespace Attendance_Payroll
             var rolePill = new Border { CornerRadius = new CornerRadius(16), Padding = new Thickness(14, 6, 14, 6) };
             rolePill.SetResourceReference(Border.BackgroundProperty, "AccentBrush");
             rolePill.Child = new TextBlock { Text = "Employee", FontSize = 13, FontWeight = FontWeights.Bold, Foreground = Brushes.White };
+            chips.Children.Add(BuildThemeButton());
             chips.Children.Add(clockPill);
             chips.Children.Add(rolePill);
             Grid.SetColumn(chips, 1);
@@ -120,7 +127,11 @@ namespace Attendance_Payroll
             _clock.Tick += (s, e) => UpdateClock();
             UpdateClock();
             _clock.Start();
-            Closed += (s, e) => _clock.Stop();
+            Closed += (s, e) =>
+            {
+                _clock.Stop();
+                ThemeManager.Initialize();
+            };
 
             Loaded += (s, e) =>
             {
@@ -131,6 +142,40 @@ namespace Attendance_Payroll
                 catch (Exception ex) { Logger.Warn("Could not load leave types", ex); }
                 ShowPage(0);
             };
+        }
+
+        private Button BuildThemeButton()
+        {
+            _themeButton = new Button { Height = 32, Padding = new Thickness(12, 0, 14, 0), Margin = new Thickness(0, 0, 10, 0), FontSize = 12 };
+            _themeButton.SetResourceReference(StyleProperty, "GlassButton");
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            _themeIcon = new Path { Width = 14, Height = 14, Stretch = Stretch.Uniform, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+            _themeIcon.SetResourceReference(Shape.FillProperty, "TextSecondaryBrush");
+            _themeLabel = new TextBlock { VerticalAlignment = VerticalAlignment.Center };
+            row.Children.Add(_themeIcon);
+            row.Children.Add(_themeLabel);
+            _themeButton.Content = row;
+            _themeButton.Click += (s, e) =>
+            {
+                string target = ThemeManager.IsDark ? ThemeManager.Light : ThemeManager.Dark;
+                ThemeManager.ApplyTheme(target, persist: false, logActivity: false);
+                EmployeeThemeStore.Save(_empId, target);
+                ThemeManager.ApplyToWindow(this);
+                UpdateThemeButton();
+                ShowPage(_currentPage);
+            };
+            UpdateThemeButton();
+            return _themeButton;
+        }
+
+        private void UpdateThemeButton()
+        {
+            bool dark = ThemeManager.IsDark;
+            _themeIcon.Data = Geometry.Parse(dark
+                ? "M12,2 A10,10 0 1 0 22,12 A7.5,7.5 0 1 1 12,2 Z"
+                : "M12,7 A5,5 0 1 1 11.99,7 Z M11,0 H13 V4 H11 Z M11,20 H13 V24 H11 Z M0,11 H4 V13 H0 Z M20,11 H24 V13 H20 Z");
+            _themeLabel.Text = dark ? "Light mode" : "Dark mode";
+            _themeButton.ToolTip = dark ? "Switch to light mode" : "Switch to dark mode";
         }
 
         private static string Greeting()
@@ -264,8 +309,11 @@ namespace Attendance_Payroll
             return (a + b).ToUpperInvariant();
         }
 
+        private int _currentPage;
+
         private void ShowPage(int index)
         {
+            _currentPage = index;
             for (int i = 0; i < _navButtons.Count; i++)
             {
                 var b = _navButtons[i];
@@ -999,6 +1047,7 @@ namespace Attendance_Payroll
             DatabaseHelper.ClearSession();
             RememberedLogin.Clear();
             _clock.Stop();
+            ThemeManager.Initialize();
             new LoginWindow().Show();
             Close();
         }
