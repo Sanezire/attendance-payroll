@@ -52,6 +52,12 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
     private string _manualTime = DateTime.Now.ToString("HH:mm");
     private string _manualNotes = "";
     private bool _fingerprintConsentAccepted;
+    private bool _isEnrolling;
+    private int _enrollStep;
+    private string _enrollCountText = "";
+    private CancellationTokenSource? _enrollCts;
+    private const int RequiredEnrollmentScans = 5;
+    private static readonly TimeSpan EnrollmentScanTimeout = TimeSpan.FromSeconds(20);
     private int _activeEmployees;
     private int _presentToday;
     private int _enrolledFingerprints;
@@ -70,8 +76,11 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
         StopSessionCommand = new RelayCommand(StopSession, () => IsSessionRunning);
         ToggleThemeCommand = new RelayCommand(ToggleTheme);
         OpenFingerprintCommand = new RelayCommand(OpenFingerprintPanel);
-        RegisterFingerprintCommand = new RelayCommand(RegisterFingerprint, () => SelectedFingerprintEmployee is not null && FingerprintConsentAccepted);
-        DeleteFingerprintCommand = new RelayCommand(DeleteFingerprint, () => SelectedFingerprintEmployee is not null);
+        RegisterFingerprintCommand = new RelayCommand(RegisterFingerprint,
+            () => SelectedFingerprintEmployee is not null && FingerprintConsentAccepted && !IsEnrolling && !IsSessionRunning);
+        DeleteFingerprintCommand = new RelayCommand(DeleteFingerprint,
+            () => SelectedFingerprintEmployee is { HasTemplate: true } && !IsEnrolling);
+        CancelEnrollmentCommand = new RelayCommand(CancelEnrollment, () => IsEnrolling);
 
         _clockTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _clockTimer.Tick += (_, _) => ClockText = DateTime.Now.ToString("ddd, MMM d  hh:mm:ss tt");
@@ -102,6 +111,7 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
     public RelayCommand OpenFingerprintCommand { get; }
     public RelayCommand RegisterFingerprintCommand { get; }
     public RelayCommand DeleteFingerprintCommand { get; }
+    public RelayCommand CancelEnrollmentCommand { get; }
 
     public AttendanceLog? SelectedLog
     {
@@ -247,6 +257,7 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
             {
                 StartSessionCommand.RaiseCanExecuteChanged();
                 StopSessionCommand.RaiseCanExecuteChanged();
+                RegisterFingerprintCommand.RaiseCanExecuteChanged();
             }
         }
     }
@@ -279,6 +290,41 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
     {
         get => _manualNotes;
         set => SetProperty(ref _manualNotes, value);
+    }
+
+    public bool IsEnrolling
+    {
+        get => _isEnrolling;
+        set
+        {
+            if (SetProperty(ref _isEnrolling, value))
+            {
+                RegisterFingerprintCommand.RaiseCanExecuteChanged();
+                DeleteFingerprintCommand.RaiseCanExecuteChanged();
+                CancelEnrollmentCommand.RaiseCanExecuteChanged();
+                OnPropertyChanged(nameof(IsNotEnrolling));
+            }
+        }
+    }
+
+    public bool IsNotEnrolling => !_isEnrolling;
+
+    public int EnrollStep
+    {
+        get => _enrollStep;
+        set
+        {
+            if (SetProperty(ref _enrollStep, value))
+                OnPropertyChanged(nameof(EnrollSteps));
+        }
+    }
+
+    public bool[] EnrollSteps => Enumerable.Range(0, RequiredEnrollmentScans).Select(i => i < _enrollStep).ToArray();
+
+    public string EnrollCountText
+    {
+        get => _enrollCountText;
+        set => SetProperty(ref _enrollCountText, value);
     }
 
     public bool FingerprintConsentAccepted
@@ -677,51 +723,157 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
         IsManualFormOpen = false;
         FingerprintConsentAccepted = false;
         SelectedFingerprintEmployee = Employees.FirstOrDefault();
+        EnrollStep = 0;
+        EnrollCountText = "";
+        ScannerStatus = IsSessionRunning
+            ? "Stop the attendance scanner before registering a fingerprint."
+            : "Scanner idle.";
+    }
+
+    public void CancelEnrollment()
+    {
+        if (!IsEnrolling) return;
+        _enrollCts?.Cancel();
+        ScannerStatus = "Cancelling…";
     }
 
     private async void RegisterFingerprint()
     {
-        if (SelectedFingerprintEmployee is null) return;
+        var target = SelectedFingerprintEmployee;
+        if (target is null || IsEnrolling) return;
         if (!FingerprintConsentAccepted)
         {
             ScannerStatus = "Consent is required before biometric fingerprint enrollment.";
             return;
         }
+        if (IsSessionRunning)
+        {
+            ScannerStatus = "Stop the attendance scanner before registering a fingerprint.";
+            return;
+        }
+        if (target.HasTemplate && MessageBox.Show(
+                $"{target.FullName} already has a fingerprint registered.\n\nReplace it with a new one?",
+                "Replace Fingerprint", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+        {
+            ScannerStatus = "Registration cancelled. The existing fingerprint was kept.";
+            return;
+        }
 
         if (!await AuthorizeAdminAsync("register fingerprint enrollment")) return;
+
+        IsEnrolling = true;
+        EnrollStep = 0;
+        EnrollCountText = "";
+        _enrollCts = new CancellationTokenSource();
+        var samples = new List<byte[]>();
 
         try
         {
             using var service = FingerprintServiceFactory.Create();
+            if (service is not DigitalPersonaFingerprintService)
+            {
+                ScannerStatus = FingerprintServiceFactory.FingerprintReaderRequiredMessage;
+                return;
+            }
             service.StatusChanged += (_, message) => Application.Current.Dispatcher.Invoke(() => ScannerStatus = message);
+            ScannerStatus = "Starting the reader…";
             await EnsureReaderReadyAsync(service);
-            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-            var template = await service.CaptureTemplateAsync(cts.Token);
 
-            var target = SelectedFingerprintEmployee;
             var others = _dataService.GetAllBiometricTemplates()
                 .Where(t => !string.Equals(t.EmployeeId, target.EmployeeId, StringComparison.OrdinalIgnoreCase))
                 .Select(t => (t.EmployeeId, t.Template))
                 .ToList();
-            var duplicateOf = FingerprintServiceFactory.FindMatchingEmployee(service, template, others, target.EmployeeId);
-            if (duplicateOf != null)
+
+            while (samples.Count < RequiredEnrollmentScans)
             {
-                var ownerName = Employees.FirstOrDefault(e => string.Equals(e.EmployeeId, duplicateOf, StringComparison.OrdinalIgnoreCase))?.FullName ?? duplicateOf;
-                ScannerStatus = $"This finger is already registered to {ownerName} ({duplicateOf}). Use a different finger, or remove it from that employee first.";
-                _dataService.LogAttendanceActivity("Fingerprint Duplicate Blocked",
-                    $"Registration for {target.EmployeeId} stopped: the finger matches {duplicateOf} ({ownerName}).");
+                EnrollStep = samples.Count;
+                EnrollCountText = $"Scan {samples.Count + 1} of {RequiredEnrollmentScans}";
+                ScannerStatus = samples.Count == 0
+                    ? "Place the finger on the scanner."
+                    : "Lift the finger, then place it on the scanner again.";
+
+                byte[]? template;
+                using (var scanCts = CancellationTokenSource.CreateLinkedTokenSource(_enrollCts.Token))
+                {
+                    scanCts.CancelAfter(EnrollmentScanTimeout);
+                    try
+                    {
+                        template = await service.CaptureTemplateAsync(scanCts.Token);
+                    }
+                    catch (OperationCanceledException) when (!_enrollCts.IsCancellationRequested)
+                    {
+                        ScannerStatus = $"No finger was detected within {EnrollmentScanTimeout.TotalSeconds:0} seconds. Select Register to try again.";
+                        return;
+                    }
+                }
+
+                if (template is null || template.Length == 0)
+                {
+                    ScannerStatus = "Poor quality scan. Lift the finger and try again.";
+                    await Task.Delay(1000, _enrollCts.Token);
+                    continue;
+                }
+
+                var duplicateOf = FingerprintServiceFactory.FindMatchingEmployee(service, template, others, target.EmployeeId);
+                if (duplicateOf != null)
+                {
+                    BlockDuplicate(target, duplicateOf);
+                    return;
+                }
+
+                samples.Add(template);
+                EnrollStep = samples.Count;
+                EnrollCountText = $"{samples.Count} of {RequiredEnrollmentScans} captured";
+                if (samples.Count < RequiredEnrollmentScans)
+                    await Task.Delay(800, _enrollCts.Token);
+            }
+
+            ScannerStatus = "Combining the scans into one template…";
+            var fused = await Task.Run(() => FingerprintServiceFactory.CreateEnrollmentTemplate(service, samples));
+
+            var fusedDuplicate = FingerprintServiceFactory.FindMatchingEmployee(service, fused, others, target.EmployeeId);
+            if (fusedDuplicate != null)
+            {
+                BlockDuplicate(target, fusedDuplicate);
                 return;
             }
 
-            _dataService.SaveBiometricTemplate(SelectedFingerprintEmployee.EmployeeId, template, 95);
-            _dataService.LogAttendanceActivity("Fingerprint Registered", $"Fingerprint enrolled for {SelectedFingerprintEmployee.EmployeeId}.");
-            ScannerStatus = "Fingerprint registered.";
+            if (!_dataService.SaveBiometricTemplate(target.EmployeeId, fused, 95))
+            {
+                ScannerStatus = "Could not save the fingerprint. Please try again.";
+                return;
+            }
+
+            _dataService.LogAttendanceActivity("Fingerprint Registered",
+                $"Fingerprint enrolled for {target.EmployeeId} ({target.FullName}), {RequiredEnrollmentScans} scans combined.");
             Refresh();
+            EnrollCountText = "Fingerprint registered";
+            ScannerStatus = $"{target.FullName} can now clock in with this fingerprint.";
+        }
+        catch (OperationCanceledException)
+        {
+            ScannerStatus = "Registration cancelled. Nothing was saved.";
         }
         catch (Exception ex)
         {
             ScannerStatus = "Enrollment failed: " + ex.Message;
         }
+        finally
+        {
+            _enrollCts?.Dispose();
+            _enrollCts = null;
+            IsEnrolling = false;
+        }
+    }
+
+    private void BlockDuplicate(AttendanceEmployeeItem target, string duplicateOf)
+    {
+        var ownerName = Employees.FirstOrDefault(e => string.Equals(e.EmployeeId, duplicateOf, StringComparison.OrdinalIgnoreCase))?.FullName ?? duplicateOf;
+        EnrollStep = 0;
+        EnrollCountText = "Already registered";
+        ScannerStatus = $"This finger is already registered to {ownerName} ({duplicateOf}). Use a different finger, or remove it from that employee first.";
+        _dataService.LogAttendanceActivity("Fingerprint Duplicate Blocked",
+            $"Registration for {target.EmployeeId} stopped: the finger matches {duplicateOf} ({ownerName}).");
     }
 
     private async Task<bool> AuthorizeAdminAsync(string operation)
@@ -932,6 +1084,9 @@ public sealed class AttendanceViewModel : ObservableObject, IDisposable
     private void DeleteFingerprint()
     {
         if (SelectedFingerprintEmployee is null) return;
+        if (MessageBox.Show($"Remove the fingerprint for {SelectedFingerprintEmployee.FullName}?\n\nThey won't be able to clock in by fingerprint until it's registered again.",
+                "Remove Fingerprint", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            return;
 
         try
         {
