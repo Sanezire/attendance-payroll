@@ -191,10 +191,10 @@ namespace Attendance_Payroll
                 return;
             }
 
-            if (!DatabaseHelper.IsDashboardRole(role))
+            if (!DatabaseHelper.CanSignIn(role))
             {
                 DatabaseHelper.ClearSession();
-                ShowError("This account is not authorized to access the admin dashboard.");
+                ShowError("This account can't sign in. Employee accounts must be linked to an employee record.");
                 SetFormEnabled(true);
                 return;
             }
@@ -228,7 +228,9 @@ namespace Attendance_Payroll
                 _biometricLogin.Dispose();
                 FingerprintDeviceGate.ForceReleaseAll();
 
-                var nextWindow = new MainWindow();
+                Window nextWindow = DatabaseHelper.IsDashboardRole(DatabaseHelper.CurrentUserRole)
+                    ? (Window)new MainWindow()
+                    : new EmployeeDashboardWindow();
                 nextWindow.Show();
                 Close();
             }

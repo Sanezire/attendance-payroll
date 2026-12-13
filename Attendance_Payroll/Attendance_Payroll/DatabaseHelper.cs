@@ -291,7 +291,7 @@ namespace Attendance_Payroll
                             if (!reader.Read()) return null;
                             string role = PopulateSessionFromUserReader(reader);
                             if (role == null) return null;
-                            if (!IsDashboardRole(CurrentUserRole)) return null;
+                            if (!CanSignIn(CurrentUserRole)) return null;
                             return role;
                         }
                     }
@@ -327,7 +327,7 @@ namespace Attendance_Payroll
                         if (!reader.Read()) return null;
                         string stored = reader.GetString("stored_password");
                         string role = PopulateSessionFromUserReader(reader);
-                        if (role == null || !IsDashboardRole(role))
+                        if (role == null || !CanSignIn(role))
                         {
                             ClearSession();
                             return null;
@@ -352,6 +352,12 @@ namespace Attendance_Payroll
                 }
             }
         }
+
+        public static bool IsEmployeePortalRole(string role)
+            => string.Equals(role, "Employee", StringComparison.OrdinalIgnoreCase)
+               && !string.IsNullOrWhiteSpace(CurrentEmployeeId);
+
+        public static bool CanSignIn(string role) => IsDashboardRole(role) || IsEmployeePortalRole(role);
 
         public static bool IsDashboardRole(string role)
         {

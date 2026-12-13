@@ -148,6 +148,8 @@
     <Compile Include="PayrollRulesPanel.cs" />
     <Compile Include="HolidayRepository.cs" />
     <Compile Include="HolidaysPanel.cs" />
+    <Compile Include="EmployeeDashboardWindow.cs" />
+    <Compile Include="EmployeePortalRepository.cs" />
     <Compile Include="LeavePanel.cs" />
     <Compile Include="MarqueeText.cs" />
     <Compile Include="LeaveRepository.cs" />
